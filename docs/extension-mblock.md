@@ -1,0 +1,53 @@
+# Extensión de bloques para mBlock
+
+La extensión añade a la CyberPi siete bloques para preparar el panel sin escribir Python. Está probada con una placa real, por WiFi y por USB, con mBot2 y con mBuild. Tiene su propio número de versión, 0.1.0.
+
+## Instalar
+
+En mBlock 5 para ordenador:
+
+1. Descarga [panel_iot_escolar.mext](../cyberpi/extension-mblock/panel_iot_escolar.mext).
+2. Abre mBlock y añade el dispositivo CyberPi.
+3. Arrastra el archivo a la ventana de mBlock y reinicia el programa.
+4. Si no aparece el grupo Panel IoT, pulsa el botón de extensiones y añádelo.
+5. Pon la CyberPi en modo Subir. En vivo, los bloques no hacen nada.
+
+En mBlock web (ide.mblock.cc) no se puede arrastrar el archivo. La extensión aparecerá en su lista de extensiones cuando Makeblock la apruebe.
+
+## Los bloques
+
+| Bloque | Qué hace |
+| --- | --- |
+| añadir de la placa [elemento] | Botones, joystick, luz, micrófono, movimiento, LED, pantalla y altavoz |
+| añadir de mBot2 [elemento] conector [1 a 4] | Ultrasonidos, siguelíneas, ruedas, servos, motor, bomba y batería |
+| añadir de mBuild [elemento] número [1 a 8] | Los módulos de la cadena; el número es su puesto entre los iguales |
+| clave del panel [1234] | La clave que pide la página por WiFi |
+| usar la WiFi [red] contraseña [contraseña] | Conecta la placa a la WiFi de clase |
+| crear la WiFi [red] contraseña [contraseña] | La placa crea su propia red. La contraseña necesita 8 letras o más |
+| empezar el panel (último bloque) | Pone en marcha el panel y muestra la IP |
+
+Un elemento con varios valores los añade todos. Por ejemplo, «temperatura y humedad del aire» crea CTEMP1 y CHUME1.
+
+El USB funciona siempre. Sin bloque de WiFi, la placa usa solo el USB. A diferencia del programa en Python, no hay que pulsar B al encender: la red se elige con el bloque.
+
+## Primer programa
+
+Coloca estos bloques, en este orden:
+
+1. cuando CyberPi se enciende
+2. añadir de la placa [luz ambiente]
+3. añadir de la placa [los 5 LED a la vez]
+4. crear la WiFi [CyberPi-01] contraseña [12345678]
+5. empezar el panel (último bloque)
+
+Pulsa Home en la placa y sube el programa. Conecta el ordenador a la red CyberPi-01, abre la página, escribe la IP que sale en la pantalla (192.168.4.1) y conéctate. Como el programa no lleva bloque de clave, deja la clave de la página vacía.
+
+Lo que se ponga debajo de «empezar el panel» no se ejecuta. Otros programas de la placa van en su propio bloque de evento.
+
+## Modificar la extensión
+
+La carpeta [fuente](../cyberpi/extension-mblock/fuente) contiene el programa que la genera a partir de `cyberpi_mbot2.py`:
+
+```
+python3 generar.py ../../cyberpi_mbot2.py salida
+```

@@ -1,0 +1,204 @@
+# Guía para preparar las placas
+
+## Antes de empezar
+
+Cada placa necesita un programa que diga a la página qué tiene conectado. Se carga una vez y después todo se maneja desde el panel.
+
+| Placa | Dónde se programa | Archivo | Conexión con la página |
+| --- | --- | --- | --- |
+| Arduino UNO R4 WiFi | IDE de Arduino | [PanelIoT.zip](../arduino/PanelIoT.zip) | USB o WiFi |
+| micro:bit v2 | MakeCode | [0-proyecto-vacio.hex](../microbit/0-proyecto-vacio.hex) | USB |
+| CyberPi con mBot2 | mBlock, Python, modo Subir | [cyberpi_mbot2.py](../cyberpi/cyberpi_mbot2.py) | USB o WiFi |
+| CyberPi con mBuild | mBlock, Python, modo Subir | [cyberpi_mbuild.py](../cyberpi/cyberpi_mbuild.py) | USB o WiFi |
+| CyberPi con bloques | mBlock, modo Subir | [Extensión de mBlock](extension-mblock.md) | USB o WiFi |
+
+Cada elemento tiene un código de seis caracteres, como ALEDM1: la placa (A), el módulo (LEDM) y el número (1). Están todos en la [lista de códigos](codigos.md). El programa solo tiene que nombrar los códigos de lo que hay conectado.
+
+Por USB la página necesita Chrome o Edge en un ordenador. Un programa a la vez puede usar el cable: cierra el IDE, o su monitor serie, antes de conectar la página.
+
+## Arduino UNO R4 WiFi
+
+### Instalar la biblioteca
+
+1. En el IDE de Arduino, abre Programa, Incluir biblioteca, Añadir biblioteca .ZIP.
+2. Elige PanelIoT.zip.
+3. Abre Archivo, Ejemplos, PanelIoT.
+
+Para actualizar la biblioteca, cierra el IDE y borra antes la carpeta PanelIoT. Suele estar en `Documentos\Arduino\libraries` en Windows y en `~/Arduino/libraries` en Ubuntu. Si no la borras, el IDE avisa de que ya hay otra versión instalada.
+
+### Placa y bibliotecas que hay que instalar
+
+Primero instala la placa: abre el Gestor de placas, busca «Arduino UNO R4 Boards» e instálala. Incluye WiFiS3, Wire y Arduino_LED_Matrix.
+
+Las demás bibliotecas están en el Gestor de bibliotecas. Instala solo las de los módulos que uses y acepta sus dependencias.
+
+| Módulo | Biblioteca | Dependencias |
+| --- | --- | --- |
+| Todos los programas | PanelIoT (archivo .ZIP) | Ninguna |
+| Temperatura y humedad DHT11 | DHT sensor library | Adafruit Unified Sensor |
+| Acelerómetro LIS3DH | Adafruit LIS3DH | Adafruit Unified Sensor, Adafruit BusIO |
+| Presión BMP180 | Adafruit BMP085 Library | Adafruit Unified Sensor, Adafruit BusIO |
+| Pantalla OLED | Adafruit SSD1306 | Adafruit GFX Library, Adafruit BusIO |
+| Matriz LED de la propia placa | ArduinoGraphics | Ninguna |
+
+La OLED y la matriz usan bibliotecas distintas: ArduinoGraphics es para la matriz. El pulsador, el LED, el zumbador, la luz, el sonido y el potenciómetro no necesitan ninguna.
+
+04_KitCompleto trae desactivados los módulos que necesitan otra biblioteca. 03_EstacionMeteorologica necesita las de DHT11, BMP180 y OLED.
+
+### Cargar un ejemplo
+
+1. Elige el ejemplo. 01_SinModulos funciona con la placa sola.
+2. En 04_KitCompleto, pon un 1 en los módulos conectados y un 0 en los demás. El programa indica el puerto de cada uno.
+3. Si usas WiFi, escribe el nombre de la red, la contraseña y la clave. Con el nombre vacío solo funciona el USB.
+4. Selecciona la placa Arduino UNO R4 WiFi y pulsa Subir.
+
+### Elegir la conexión
+
+Se decide en las primeras líneas del programa, antes de subirlo:
+
+| Conexión | RED_PROPIA | RED | CONTRASENA |
+| --- | --- | --- | --- |
+| Solo USB | 0 | Vacío | Vacío |
+| WiFi de clase | 0 | El nombre de esa WiFi | Su contraseña |
+| Red propia | 1 | El nombre que quieras, distinto en cada placa | La que quieras, de 8 caracteres o más |
+
+Con la red propia, conecta el ordenador o la tableta a la WiFi de la placa. En la página, escribe la dirección 192.168.4.1. El USB sigue funcionando en los tres casos.
+
+Si dejas RED vacío, la red se llama Arduino-IoT. Si la contraseña tiene menos de 8 caracteres, se usa 12345678. Escribe el nombre y la contraseña solo con letras, números y guiones.
+
+Para comprobar la red propia, abre el monitor serie a 115200 baudios. Cada pocos segundos muestra el nombre, la contraseña y si la red se ha creado, hasta que la página se conecta.
+
+### Escribir tu programa
+
+```cpp
+#include <PanelIoT.h>
+
+PanelIoT panel;
+
+void setup() {
+  panel.sensorDigital("APULS1", 2);
+  panel.actuadorDigital("ALEDM1", 3);
+  panel.empieza("", "", "1234");   // red, contraseña y clave
+}
+
+void loop() {
+  panel.atiende();
+}
+```
+
+No uses delay() largos en loop(), porque la placa deja de contestar mientras espera. Algunos módulos necesitan otra biblioteca: el ejemplo 4 indica cuál.
+
+### Añadir elementos que no están en el kit
+
+| Código | Elemento | Función |
+| --- | --- | --- |
+| ASDIG1 | Sensor digital | `sensorDigital("ASDIG1", 2)` |
+| ASANA1 | Sensor analógico, de 0 a 1023 | `sensorAnalogico("ASANA1", A0)` |
+| ASANA2 | Sensor con un cálculo tuyo | `sensor("ASANA2", tuFuncion)` |
+| AADIG1 | Actuador digital | `actuadorDigital("AADIG1", 4)` |
+| AAANA1 | Actuador analógico, de 0 a 100 % | `actuadorPWM("AAANA1", 5)`, en los pines 3, 5, 6 o 9 |
+
+Puedes usar hasta nueve de cada tipo, cambiando el número final, con un máximo de 24 elementos en total. En la página, pulsa el nombre de la tarjeta para escribir el del elemento. El ejemplo 05_ElementosGenericos los usa todos.
+
+## micro:bit v2
+
+### Extensiones que hay que instalar
+
+Ninguna, para todos los módulos del kit. Los bloques Panel IoT ya incluyen lo necesario para los servos, los motores, la pantalla LCD, el display de 4 dígitos, la tira de LED y los ultrasonidos.
+
+Solo usan la extensión «microphone», que MakeCode añade a todos los proyectos nuevos. Si pegas los bloques en un proyecto antiguo y aparece un error en «soundLevel», añádela en Extensiones.
+
+### Preparar el programa con bloques
+
+1. Abre MakeCode y arrastra 0-proyecto-vacio.hex sobre la página de inicio, o usa Importar.
+2. En la lista de bloques aparece el grupo Panel IoT.
+3. Dentro de «al iniciar», pon un bloque «añadir» por cada módulo. Elige el módulo y el pin en los desplegables.
+4. Deja «empezar el panel por USB» como último bloque.
+5. Descarga el programa en la micro:bit.
+
+Hay tres ejemplos hechos: 1-sin-modulos, 2-huerto y 3-alarma. Los .hex también se pueden copiar directamente en la unidad MICROBIT.
+
+### Añadir los bloques a un proyecto que ya existe
+
+1. En MakeCode, pasa a JavaScript.
+2. Abre el Explorador, debajo del simulador, y pulsa el signo +. Acepta crear custom.ts.
+3. Borra su contenido y pega el de [panel-iot.ts](../microbit/extension/panel-iot.ts).
+4. Vuelve a Bloques.
+
+### Módulos y pines
+
+Los servos y los motores van en sus conectores de la placa de expansión (S1 a S8 y M1 a M4) y no gastan pines. No repitas un pin en dos módulos. Si un módulo no está en la lista, usa los dos bloques de «A tu manera».
+
+Los motores y las bombas se paran solos si la página deja de comunicarse durante 15 segundos.
+
+### Añadir elementos que no están en el kit
+
+En los desplegables de los bloques, elige la última opción:
+
+| Opción | Código | Valores |
+| --- | --- | --- |
+| otro sensor digital | MSDIG1 | 0 o 1 |
+| otro sensor analógico | MSANA1 | De 0 a 1023 |
+| otro actuador digital | MADIG1 | 0 o 1 |
+| otro actuador analógico | MAANA1 | De 0 a 100 % |
+
+Si necesitas un segundo elemento del mismo tipo, despliega el bloque y cambia el número. Para un sensor que da un valor calculado, usa el bloque «el sensor con código… vale…». Si el elemento necesita su propia extensión de MakeCode, añádela y usa los dos bloques de «A tu manera».
+
+## CyberPi con mBot2 o mBuild
+
+Para programar con bloques en lugar de Python, sigue la guía de la [extensión de mBlock](extension-mblock.md).
+
+### Extensiones y bibliotecas que hay que instalar
+
+Ninguna en Python. El programa llama a funciones que ya trae el firmware de la placa para el mBot2 y los módulos mBuild. Las extensiones de mBlock solo hacen falta para programar con bloques.
+
+Si Windows no muestra el puerto USB, falta el controlador CH340. El programa se ha probado con el firmware 44.01.016.
+
+### Cargar el programa
+
+1. En mBlock, añade el dispositivo CyberPi, elige el modo Subir y abre la pestaña Python.
+2. Borra lo que haya y pega cyberpi_mbot2.py o cyberpi_mbuild.py, según el kit.
+3. En ELEMENTOS, quita la almohadilla # de las líneas que uses y pónsela a las que no.
+4. Pulsa el botón Home de la placa y sube el programa.
+
+El número final del código tiene un significado distinto en cada kit:
+
+| Kit | Qué indica el número | Ejemplo |
+| --- | --- | --- |
+| mBot2 | El conector del escudo | CSERV3 es el servo de S3 |
+| mBuild | El puesto entre los módulos iguales de la cadena | CTSEI1 es la tira del primer controlador de LED |
+
+En mBuild, la tira de 6 LED y el anillo de 12 usan el mismo tipo de controlador. Si conectas los dos, uno es el 1 y el otro el 2.
+
+### Elegir la conexión
+
+- USB: deja RED vacío.
+- WiFi de clase: escribe RED y CONTRASENA. La pantalla muestra la dirección IP.
+- Red propia: mantén pulsado B al encender. La placa crea su WiFi, con la contraseña 12345678 y la dirección 192.168.4.1. Pon un RED_PROPIA distinto en cada placa: CyberPi-01, CyberPi-02 y así.
+
+Los motores y las bombas se paran solos si la página deja de comunicarse durante 15 segundos.
+
+### Sonidos grabados
+
+La página pide el nombre en inglés. Por ejemplo: hello, bye, wow, laugh, sad, meow, start, score, ring, right, wrong, laser.
+
+## Usar la página
+
+1. Abre panel-iot.html, que está guardado en el equipo.
+2. Elige la placa y el tipo de conexión. Por WiFi, escribe la IP y la clave.
+3. Pulsa Conectar. El CyberPi por USB tarda unos 14 segundos, porque se reinicia.
+4. En el inventario, marca lo que quieras ver. Las reglas solo actúan sobre actuadores marcados.
+5. Prueba primero cada actuador a mano. Después crea las reglas.
+6. Guarda tu trabajo con Descargar control y tus medidas con Descargar datos.
+
+## Problemas frecuentes
+
+| Qué ocurre | Qué hacer |
+| --- | --- |
+| No se puede abrir el puerto USB o la placa no contesta | Cierra el IDE o su monitor serie y desconecta y conecta el cable |
+| La página no encuentra la placa por WiFi | Comprueba que el equipo está en la misma red que la placa |
+| Clave incorrecta | Escribe en la página la misma CLAVE del programa |
+| Un sensor aparece sin dato | Revisa el cable, el pin y el número del código |
+| Un elemento no aparece | Falta su bloque o su código en el programa |
+| El CyberPi muestra «Mal:» y un código | Ese código está repetido o mal escrito |
+| El CyberPi no acepta el programa | Pulsa Home y vuelve a subirlo |

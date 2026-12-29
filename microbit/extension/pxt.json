@@ -1,0 +1,12 @@
+{
+    "name": "panel-iot",
+    "version": "1.0.0",
+    "description": "Conecta la micro:bit con el Panel IoT escolar por USB",
+    "license": "MIT",
+    "dependencies": { "core": "*", "microphone": "*" },
+    "files": ["README.md", "panel-iot.ts"],
+    "testFiles": ["prueba.ts"],
+    "targetVersions": { "target": "7.0.0" },
+    "supportedTargets": ["microbit"],
+    "public": true
+}

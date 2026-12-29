@@ -1,0 +1,12 @@
+PanelIoT	KEYWORD1
+panel	KEYWORD1
+empieza	KEYWORD2
+atiende	KEYWORD2
+sensorDigital	KEYWORD2
+sensorAnalogico	KEYWORD2
+sensor	KEYWORD2
+actuadorDigital	KEYWORD2
+actuadorPWM	KEYWORD2
+actuador	KEYWORD2
+sinTildes	KEYWORD2
+conectadoWiFi	KEYWORD2

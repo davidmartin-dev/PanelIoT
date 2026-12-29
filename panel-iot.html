@@ -1,0 +1,1925 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel IoT escolar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='9' fill='%2317313a'/><rect x='13' y='22' width='22' height='20' rx='3' fill='%234cc38a'/><rect x='19' y='28' width='10' height='8' rx='1' fill='%2317313a'/><path d='M13 27H8M13 32H8M13 37H8M35 27h5M35 32h5M35 37h5M19 42v4M24 42v4M29 42v4' stroke='%234cc38a' stroke-width='2.4' stroke-linecap='round'/><path d='M17.5 16.5a9.2 9.2 0 0 1 13 0M12.5 11a16.3 16.3 0 0 1 23 0' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/></svg>">
+<style>
+:root{color-scheme:light;--tinta:#17313a;--suave:#50666e;--linea:#cbd7da;--fondo:#eef3f3;--papel:#fff;--marca:#0b6b74;--marca-suave:#e2f0f0;--bien:#1c7a45;--mal:#b3261e;--aviso:#8a5a00;--sensor:#0b5cad;--actuador:#a03c00}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:16px/1.5 system-ui,"Segoe UI",Ubuntu,Roboto,sans-serif}
+header{background:var(--tinta);color:#fff}
+.ancho{max-width:1080px;margin:0 auto;padding:0 16px}
+header .ancho{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding-top:14px;padding-bottom:14px}
+h1{font-size:1.35rem;margin:0}
+h2{font-size:1.2rem;margin:0 0 14px}
+p{margin:0}
+main.ancho{padding-top:20px;padding-bottom:56px}
+section{background:var(--papel);border:1px solid var(--linea);border-radius:10px;padding:20px;margin-bottom:18px}
+#estado{display:flex;align-items:center;gap:9px;font-weight:600}
+#estado::before{content:"";width:12px;height:12px;border-radius:50%;background:#90a4ab;flex:none}
+#estado.conectando::before{background:#f0b429}#estado.conectado::before{background:#4cc38a}#estado.fallo::before{background:#ff8a80}
+.campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+label,.rotulo{display:block;font-weight:600;font-size:.92rem}
+select,input:not([type=checkbox]){display:block;width:100%;height:44px;margin-top:4px;padding:0 11px;font:inherit;font-weight:400;color:inherit;background:#fff;border:1px solid #80969d;border-radius:6px}
+select:disabled,input:disabled{background:#f0f4f4;color:var(--suave)}
+.ayuda{color:var(--suave);font-size:.88rem;font-weight:400}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:6px;border:1px solid var(--marca);background:#fff;color:var(--marca);cursor:pointer}
+button:hover:not(:disabled){background:var(--marca-suave)}
+button.principal{background:var(--marca);color:#fff}
+button.principal:hover:not(:disabled){background:#07545b}
+button:disabled{border-color:var(--linea);color:#66797f;background:#f0f4f4;cursor:not-allowed}
+:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+.botones{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#mensaje{margin-top:14px;padding:11px 14px;border-radius:6px;background:var(--marca-suave)}
+#mensaje.mal{background:#fbe9e7;color:#7d1a14}
+#mensaje.aviso{background:#fdf3dc;color:#614000}
+details{margin-top:16px;border-top:1px solid var(--linea);padding-top:12px}
+summary{cursor:pointer;font-weight:600;color:var(--marca)}
+.fila{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:12px}
+.fila label{flex:1 1 200px;max-width:280px}
+#hallazgos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.barra{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-bottom:12px}
+.barra .grupo{display:flex;flex-wrap:wrap;gap:8px}
+.barra button{min-height:38px;padding:4px 14px}
+.barra button[aria-pressed=true]{background:var(--marca);color:#fff}
+.marco{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:.86rem;color:var(--suave);padding:8px 10px;border-bottom:2px solid var(--linea)}
+td{padding:7px 10px;border-bottom:1px solid var(--linea)}
+td.valor{font-variant-numeric:tabular-nums;font-weight:600;min-width:130px}
+code{font:600 .95rem ui-monospace,"Cascadia Mono","Ubuntu Mono",monospace}
+.tipo{font-weight:600}.tipo.S{color:var(--sensor)}.tipo.A{color:var(--actuador)}
+.raro{color:var(--aviso);font-size:.86rem}
+.muestra{display:inline-block;width:18px;height:18px;border:1px solid #80969d;border-radius:4px;vertical-align:-4px;margin-right:7px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--marca);margin:0;vertical-align:middle}
+td.ver label{display:flex;align-items:center;justify-content:center;min-height:36px;cursor:pointer}
+th.ver{text-align:center}
+#pie{margin-top:12px}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+.marca{display:flex;align-items:center;gap:12px}
+.marca svg{flex:none}
+#version,.version{font-size:.85rem;font-weight:400;opacity:.85;white-space:nowrap}
+.cab{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cab h2{margin:0}
+.cuerpo{margin-top:16px}
+.plegar{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 8px;border-color:transparent}
+.plegar svg{transition:transform .15s}
+.plegar[aria-expanded=false] svg{transform:rotate(180deg)}
+#bajarDatos{margin-left:auto}
+.marco{position:relative;border:1px solid var(--linea);border-radius:8px}
+table{min-width:680px}
+th{padding:0;background:#f6f9f9}
+th button{display:flex;align-items:center;gap:7px;width:100%;min-height:42px;padding:6px 10px;border:0;border-radius:0;background:none;color:var(--suave);font-size:.86rem;text-align:left}
+th.ver button{justify-content:center}
+th button:focus-visible{outline-offset:-3px}
+th path{fill:#a9babf}
+th[aria-sort=ascending] .sube,th[aria-sort=descending] .baja{fill:var(--marca)}
+th[aria-sort=ascending] button,th[aria-sort=descending] button{color:var(--tinta)}
+tbody tr{--banda:#fff;background:var(--banda)}
+tbody tr:nth-child(even of :not([hidden])){--banda:#f3f8f8}
+tbody tr:hover{--banda:#d9ecec}
+tbody tr:last-child td{border-bottom:0}
+footer{border-top:1px solid var(--linea);background:var(--papel);color:var(--suave);font-size:.9rem}
+footer .ancho{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 0;padding-top:12px;padding-bottom:20px}
+footer .ancho>*{padding:8px 9px;border-right:1px solid var(--linea);font-size:.86rem;line-height:1.2;white-space:nowrap}
+footer .ancho>:last-child{border-right:0}
+@media (max-width:900px){footer .ancho{justify-content:flex-start}footer .ancho>*{border-right:0}}
+footer a,.enlace{color:var(--marca);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.enlace{min-height:0;border:0;border-radius:0;background:none}
+.info{display:grid;gap:12px}
+.info h2{margin:0;outline:0}.info h3{margin:4px 0 0;font-size:1rem}
+.info ol,.info ul{display:grid;gap:7px;margin:0;padding-left:1.4em}
+.licencia{display:grid;gap:8px;font-size:.84rem}
+@media (max-width:720px){
+ section{padding:16px}
+ /* La tabla se desplaza en horizontal y el código queda siempre a la vista. */
+ td.cod,th:first-child{position:sticky;left:0;z-index:1;border-right:1px solid var(--linea)}
+ td.cod{background:var(--banda)}
+ .botones button{flex:1 1 45%}
+ #bajarDatos{margin-left:0;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.plegar svg{transition:none}}
+#tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
+.tarjeta{--c-fondo:#fff;--c-tinta:#17313a;--c-suave:#50666e;--c-trazo:#0b6b74;display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--linea);border-radius:10px;background:var(--c-fondo);color:var(--c-tinta)}
+.t-cab{display:flex;align-items:flex-start;gap:8px}
+.t-id{flex:1;min-width:0}
+.t-nombre{display:block;width:100%;min-height:32px;padding:2px 6px;margin-left:-6px;border-color:transparent;background:none;color:inherit;font-size:1.05rem;line-height:1.3;text-align:left;overflow-wrap:anywhere}
+.t-nombre:hover:not(:disabled){background:none;border-color:currentColor}
+.t-id input{height:36px!important;margin:0 0 0 -6px!important;padding:0 6px!important;font-weight:600!important;color:var(--tinta)!important}
+.t-cod{color:var(--c-suave);font-size:.84rem;overflow-wrap:anywhere}
+.t-color{flex:none;display:grid;place-items:center;width:40px;min-height:40px;padding:0}
+.t-ctrl{display:flex;gap:8px}
+.t-ctrl select{flex:1;min-width:0;height:40px;margin:0;color:var(--tinta)}
+.t-ctrl button{flex:none;min-height:40px;padding:4px 12px;font-size:.92rem}
+.t-vista{position:relative;height:150px;color:var(--c-trazo)}
+.t-vista svg{display:block;width:100%;height:100%;overflow:visible}
+.t-vista text{fill:var(--c-suave);font-size:11px;font-variant-numeric:tabular-nums}
+.t-vista .rejilla{stroke:var(--c-suave);stroke-opacity:.28;stroke-width:1}
+.t-vista .linea{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.t-vista .umbral{stroke:var(--c-suave);stroke-width:1.5;stroke-dasharray:6 4}
+.t-vista .punto{fill:currentColor;stroke:var(--c-fondo);stroke-width:2}
+.t-vista .cruz{stroke:var(--c-suave);stroke-width:1}
+.t-vista .vacia{display:grid;place-items:center;height:100%;color:var(--c-suave);font-size:.9rem;text-align:center}
+.dibujo{position:relative;width:124px;height:124px;margin:4px auto 0}
+.dibujo svg{position:absolute;inset:0}
+.dibujo .apagado{color:var(--c-suave);opacity:.4}
+.dibujo .lleno{transition:clip-path .3s}
+.t-escala{display:flex;justify-content:space-between;color:var(--c-suave);font-size:.78rem;line-height:1.2}
+.ico{fill:currentColor;fill-opacity:.2;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.ico .n{fill:none}.ico .m{fill-opacity:1}
+.globo{position:absolute;top:0;padding:3px 8px;border-radius:5px;background:var(--tinta);color:#fff;font-size:.82rem;line-height:1.35;white-space:nowrap;pointer-events:none}
+.globo b{display:block}
+.t-hist{height:100%;overflow-y:auto}
+.t-hist table{min-width:0;font-size:.9rem;font-variant-numeric:tabular-nums}
+.t-hist td{padding:3px 4px;border-color:color-mix(in srgb,var(--c-suave) 30%,transparent);color:var(--c-tinta)}
+.t-hist td:first-child{color:var(--c-suave)}
+.t-hist td:last-child{text-align:right;font-weight:600}
+.t-hist tbody tr,.t-hist tbody tr:nth-child(n){background:none}
+.t-alertas{display:grid;gap:6px;min-height:42px;align-content:start}
+.t-alertas p{display:flex;align-items:center;gap:9px;min-height:42px;padding:5px 10px;border-radius:7px;font-weight:600;line-height:1.25;overflow-wrap:anywhere;min-width:0}
+.t-alertas p svg{flex:none;width:28px;height:28px}
+.tono-bien{background:#ddf1e4;color:#14532f}.tono-aviso{background:#fdeec8;color:#5c3d00}.tono-mal{background:#fbdedb;color:#7d1a14}.tono-frio{background:#dcebfb;color:#0b3f77}
+.t-alertas .nada{padding:0;color:var(--c-suave);font-weight:400;font-size:.88rem}
+.t-pie{margin-top:auto;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--c-suave) 30%,transparent)}
+.t-pie>span{display:block;color:var(--c-suave);font-size:.82rem}
+.t-pie strong{display:block;font-size:1.6rem;line-height:1.25;overflow-wrap:anywhere}
+dialog{width:min(600px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:20px;border:1px solid var(--linea);border-radius:12px;color:var(--tinta);overflow-y:auto}
+dialog::backdrop{background:rgba(23,49,58,.55)}
+dialog h2{margin-bottom:4px;overflow-wrap:anywhere}
+.colores{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:16px 0}
+.colores button{min-height:58px;padding:4px;border-color:#80969d;color:var(--tinta);font-size:.88rem}
+.colores button:hover:not(:disabled){border-color:var(--tinta)}
+.colores button[aria-pressed=true]{box-shadow:0 0 0 3px var(--marca)}
+#otroColor{width:90px;padding:4px}
+fieldset{min-width:0;margin:14px 0 0;padding:12px 14px 14px;border:1px solid var(--linea);border-radius:8px}
+legend{padding:0 6px;font-weight:700}
+.regla{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+.regla .ancha{grid-column:1/-1}
+.iconos{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.iconos label{position:relative;display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--linea);border-radius:7px;cursor:pointer}
+.iconos input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.iconos label:has(:checked){box-shadow:0 0 0 3px var(--marca)}
+.iconos label:has(:focus-visible){outline:3px solid #e0a100;outline-offset:4px}
+.iconos svg{width:30px;height:30px}
+.quitar{min-height:38px;margin-top:12px;padding:4px 14px}
+.error{margin-top:12px;color:var(--mal);font-weight:600}
+@media (prefers-reduced-motion:reduce){.dibujo .lleno{transition:none}}
+.t-vista .halo{paint-order:stroke;stroke:var(--c-fondo);stroke-width:5;stroke-linejoin:round}
+.t-mando{display:grid;gap:10px;min-width:0;margin:0;padding:0;border:0}
+.modos{display:flex}
+.modos button{flex:1;min-height:38px;padding:4px 10px;border-radius:0}
+.modos button:first-child{border-radius:6px 0 0 6px}
+.modos button:last-child{border-radius:0 6px 6px 0;border-left:0}
+.modos button[aria-pressed=true],.modos button[aria-pressed=true]:hover:not(:disabled){background:var(--marca);color:#fff}
+.control{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:44px}
+.control input:not([type=checkbox]){margin:0;color:var(--tinta)}
+.control input[type=range]{flex:1 1 120px;width:auto;min-width:0;padding:0;border:0;background:none;accent-color:var(--c-trazo)}
+.control input.num{flex:none;width:84px;padding:0 6px}
+.control input.txt{flex:1 1 130px;width:auto;min-width:0}
+.control input[type=color]{flex:none;width:64px;padding:4px}
+.control .ayuda{flex-basis:100%;color:var(--c-suave)}
+.control .cero{padding:4px 12px}
+.interruptor{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
+.interruptor input{appearance:none;flex:none;width:58px;height:32px;border:2px solid var(--c-suave);border-radius:16px;background:radial-gradient(circle at 14px 50%,var(--c-suave) 9px,transparent 10px);cursor:pointer}
+.interruptor input:checked{border-color:var(--c-trazo);background:radial-gradient(circle at 40px 50%,var(--c-fondo) 9px,transparent 10px),var(--c-trazo)}
+.interruptor input:disabled{cursor:not-allowed;opacity:.6}
+.frase{display:grid;gap:4px;font-size:.92rem;line-height:1.35}
+.frase p{overflow-wrap:anywhere}
+.frase .cond{display:grid;grid-template-columns:20px 1fr;gap:6px}
+.frase .cond svg{width:18px;height:18px;margin-top:2px}
+.frase .envia{padding:5px 9px;border-left:4px solid transparent}
+.frase .envia.ahora{border-color:var(--c-trazo);font-weight:700}
+.frase .pausa{font-weight:700}
+.barra3{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:16px}
+#parar{border-color:var(--mal);background:var(--mal);color:#fff}
+#parar:hover:not(:disabled){background:#8f1d17}
+#parar:disabled{border-color:var(--linea);background:#f0f4f4;color:#66797f}
+#parar.reanuda{border-color:var(--marca);background:var(--marca)}
+.act{height:100%}
+.act .texto{fill:var(--c-tinta);font-size:13px;font-weight:600}
+.pantalla{display:grid;place-items:center;height:130px;margin-top:8px;padding:10px;border-radius:8px;background:#10222b;color:#8ff0d2;font:600 1.05rem/1.35 ui-monospace,"Cascadia Mono","Ubuntu Mono",monospace;text-align:center;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
+.pantalla.cifras{font-size:2.6rem}
+.gira{transform-box:fill-box;transform-origin:center;animation:gira var(--vel,1s) linear infinite}
+.gira.atras{animation-direction:reverse}
+.fluye{stroke-dasharray:8 8;animation:fluye var(--vel,1s) linear infinite}
+.quieto{animation:none}
+@keyframes gira{to{transform:rotate(360deg)}}
+@keyframes fluye{to{stroke-dashoffset:-32}}
+.casilla{display:flex;align-items:center;gap:10px;font-weight:400}
+.union{width:auto!important;margin:14px 0 0!important}
+@media (prefers-reduced-motion:reduce){.gira,.fluye{animation:none}}
+</style>
+</head>
+<body>
+<header><div class="ancho"><div class="marca"><svg viewBox="4 3 40 45" width="40" height="45" aria-hidden="true"><rect x="13" y="22" width="22" height="20" rx="3" fill="#4cc38a"/><rect x="19" y="28" width="10" height="8" rx="1" fill="#17313a"/><path d="M13 27H8M13 32H8M13 37H8M35 27h5M35 32h5M35 37h5M19 42v4M24 42v4M29 42v4" stroke="#4cc38a" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 16.5a9.2 9.2 0 0 1 13 0M12.5 11a16.3 16.3 0 0 1 23 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><h1>Panel IoT escolar <span id="version"></span></h1></div><p id="estado" role="status">Desconectado</p></div></header>
+<main class="ancho">
+
+<section aria-labelledby="t1">
+<div class="cab"><h2 id="t1">1. Conexión</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c1"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="c1" class="cuerpo">
+<div class="campos" id="campos">
+<label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
+<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="sim">Simulador, sin placa</option></select></label>
+<label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
+<label data-solo="red">Clave de seguridad<input id="clave" maxlength="6" autocomplete="off" placeholder="De 0 a 6 caracteres"></label>
+<label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
+<label>Tiempo de muestreo<select id="muestreo"></select></label>
+<label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="100"></label>
+</div>
+<details data-solo="red" id="busqueda">
+<summary>No sé la dirección IP de la placa</summary>
+<p class="ayuda">La página puede buscarla. Escribe los tres primeros números de la dirección de este equipo. En Windows la muestra <code>ipconfig</code>; en Ubuntu, <code>hostname -I</code>.</p>
+<div class="fila"><label>Comienzo de la dirección<input id="prefijo" inputmode="decimal" autocomplete="off" placeholder="192.168.4"></label><button id="buscar" type="button">Buscar placas</button></div>
+<p id="avance" class="ayuda" role="status"></p><div id="hallazgos"></div>
+</details>
+<div class="botones">
+<button id="conectar" class="principal" type="button">Conectar</button>
+<button id="desconectar" type="button" disabled>Desconectar</button>
+<button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden>
+<button id="bajarControl" type="button" disabled>Descargar control</button>
+<button id="bajarDatos" type="button" disabled>Descargar datos</button>
+</div>
+<p id="mensaje" role="status"></p>
+<button id="todosPuertos" type="button" hidden style="margin-top:10px">Ver todos los puertos USB</button>
+</div>
+</section>
+
+<section id="s2" aria-labelledby="t2" hidden>
+<div class="cab"><h2 id="t2">2. Inventario</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c2"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="c2" class="cuerpo">
+<div class="barra">
+<div class="grupo" role="group" aria-label="Filtrar por tipo" id="filtros"><button type="button" data-f="" aria-pressed="true">Todos</button><button type="button" data-f="S" aria-pressed="false">Sensores</button><button type="button" data-f="A" aria-pressed="false">Actuadores</button></div>
+<div class="grupo"><button type="button" id="marcar">Mostrar todos</button><button type="button" id="desmarcar">No mostrar ninguno</button></div>
+</div>
+<div class="marco" tabindex="0" role="region" aria-label="Tabla del inventario"><table>
+<thead><tr><th scope="col"><button type="button" data-orden="codigo">Código<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col"><button type="button" data-orden="tipo">Tipo<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col"><button type="button" data-orden="nombre">Nombre<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col"><button type="button" data-orden="valor">Valor actual<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col" class="ver"><button type="button" data-orden="ver">Mostrar<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th></tr></thead>
+<tbody id="lista"></tbody>
+</table></div>
+<p id="pie" class="ayuda"></p>
+</div>
+</section>
+
+<section id="s3" aria-labelledby="t3" hidden>
+<div class="cab"><h2 id="t3">3. Tarjetas</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c3"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="c3" class="cuerpo">
+<div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todos los actuadores</button><span id="textoParada" role="status"></span></div>
+<div id="tarjetas"></div>
+</div>
+</section>
+</main>
+
+<dialog id="ventana" aria-labelledby="tv"></dialog>
+
+<footer><div class="ancho">
+<button type="button" class="enlace" data-info="acerca">Acerca de PanelIoT</button>
+<button type="button" class="enlace" data-info="terminos">Términos de uso</button>
+<button type="button" class="enlace" data-info="licencia">Licencia MIT</button>
+<a href="https://github.com/davidmartin-dev/PanelIoT" target="_blank" rel="noopener noreferrer">GitHub</a>
+<span>Autor: David Martín Pascual</span>
+<span>Contacto: <a href="mailto:davidmartin@colegiopablovi.es">davidmartin@colegiopablovi.es</a></span>
+</div></footer>
+
+<template id="info-acerca">
+<h2 id="tv" tabindex="-1">Acerca de PanelIoT</h2>
+<p class="ayuda">Versión <span class="version"></span></p>
+<p>PanelIoT es una página para aprender Internet de las cosas en clase, desde 5.º de primaria hasta 4.º de ESO. Muestra en tarjetas los datos de los sensores de una placa y permite manejar sus actuadores, a mano o con reglas.</p>
+<p>Funciona con Arduino UNO R4 WiFi, CyberPi (mBot2 y mBuild) y micro:bit v2. Es un único archivo: no necesita internet, registro ni servicios externos.</p>
+<h3>Ayuda rápida</h3>
+<ol>
+<li><strong>Prepara la placa.</strong> Carga en ella un programa de PanelIoT. Los programas y las guías están en GitHub.</li>
+<li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa.</li>
+<li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
+<li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
+<li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
+<li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas.</li>
+</ol>
+<h3>Si algo falla</h3>
+<ul>
+<li>Sin placa, elige «Simulador» para probar la página.</li>
+<li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
+<li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
+<li>Si un sensor aparece sin dato, revisa el cable, el conector y su código en el programa.</li>
+<li>«Parar todos los actuadores» detiene los motores y pone las reglas en pausa.</li>
+</ul>
+</template>
+
+<template id="info-terminos">
+<h2 id="tv" tabindex="-1">Términos de uso</h2>
+<p><strong>Finalidad.</strong> PanelIoT es una herramienta educativa y gratuita. No está pensada para controlar instalaciones reales, máquinas peligrosas ni sistemas de seguridad, de alarma o de salud.</p>
+<p><strong>Uso en el aula.</strong> El alumnado debe usarla con la supervisión de una persona adulta. Conecta los módulos con la placa apagada, respeta los límites eléctricos de cada kit y no conectes nada a la red eléctrica. Ten cuidado con los motores, las bombas de agua y los sensores de llama y gas.</p>
+<p><strong>Datos.</strong> La página no envía datos a internet ni usa cookies o estadísticas. Se comunica solo con la placa que elijas. Las tarjetas, las reglas y los ajustes se guardan en este navegador; la clave de la placa, no. Los archivos que descargas quedan en tu equipo. No escribas datos personales en los nombres ni en los mensajes.</p>
+<p><strong>Seguridad de la red.</strong> La conexión por WiFi no va cifrada y la clave es una protección sencilla. Usa una red de clase y no emplees contraseñas que uses en otros sitios.</p>
+<p><strong>Medidas.</strong> Los valores son orientativos. Dependen del sensor, del montaje y de su calibración.</p>
+<p><strong>Sin garantía.</strong> El programa se ofrece tal cual, según la licencia MIT. El autor no responde de los daños que cause su uso, en la medida en que lo permita la ley.</p>
+<p><strong>Marcas.</strong> Arduino, micro:bit, MakeCode, Makeblock, mBlock, CyberPi, mBot2 y mBuild pertenecen a sus propietarios. PanelIoT es un proyecto independiente, sin relación con ellos.</p>
+</template>
+
+<template id="info-licencia">
+<h2 id="tv" tabindex="-1">Licencia MIT</h2>
+<p>Puedes usar, copiar, modificar y compartir PanelIoT, también con fines comerciales, si conservas este aviso. El texto legal está en inglés:</p>
+<div class="licencia" lang="en">
+<p>MIT License</p>
+<p>Copyright (c) 2026 David Martín Pascual</p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+</div>
+</template>
+
+<script>
+"use strict";
+const VERSION = "1.0.0";
+
+/* =====================================================================
+   1. CATÁLOGO DE IDENTIFICADORES
+   abreviatura | tipo (S/A) | kit | nombre | clase | unidad | mín | máx | unidades | rótulos
+   clase: d=digital, n=número, c=color RRGGBB, t=texto, o=nombre de una lista
+   kit:   i=integrado, m=módulo, b=mBot2, d=mBuild, r=reservado (motores de micro:bit)
+   ===================================================================== */
+const TABLA = {
+A: `RSSI|S|i|Intensidad de la señal WiFi|n|dBm|-100|0
+LEDI|A|i|LED integrado|d
+MTEX|A|i|Matriz LED 12×8: texto|t
+MICO|A|i|Matriz LED 12×8: icono|o
+PULS|S|m|Pulsador|d
+TEMP|S|m|DHT11: temperatura|n|°C|0|50
+HUME|S|m|DHT11: humedad del aire|n|%|20|90
+LUZA|S|m|Sensor de luz TEMT6000|n||0|1023
+POTE|S|m|Potenciómetro|n||0|1023
+SONE|S|m|Sensor de sonido|n||0|1023
+ACEX|S|m|Acelerómetro: eje X|n|m/s²|-20|20
+ACEY|S|m|Acelerómetro: eje Y|n|m/s²|-20|20
+ACEZ|S|m|Acelerómetro: eje Z|n|m/s²|-20|20
+PRES|S|m|BMP180: presión atmosférica|n|hPa|300|1100
+TBMP|S|m|BMP180: temperatura|n|°C|-40|85
+LEDM|A|m|Módulo LED: encendido|d
+LEDV|A|m|Módulo LED: brillo variable|n|%|0|100
+ZACT|A|m|Zumbador activo|d
+OLED|A|m|Pantalla OLED 128×64|t
+SDIG|S|m|Sensor digital genérico|d
+SANA|S|m|Sensor analógico genérico|n||0|1023
+ADIG|A|m|Actuador digital genérico|d
+AANA|A|m|Actuador analógico genérico|n|%|0|100`,
+C: `BOTA|S|i|Botón A|d
+BOTB|S|i|Botón B|d
+JARR|S|i|Joystick: arriba|d
+JABA|S|i|Joystick: abajo|d
+JIZQ|S|i|Joystick: izquierda|d
+JDER|S|i|Joystick: derecha|d
+JCEN|S|i|Joystick: pulsación central|d
+LUZI|S|i|Luz ambiente|n||0|100
+SONI|S|i|Micrófono: volumen|n||0|100
+ACEX|S|i|Acelerómetro: eje X|n|m/s²|-20|20
+ACEY|S|i|Acelerómetro: eje Y|n|m/s²|-20|20
+ACEZ|S|i|Acelerómetro: eje Z|n|m/s²|-20|20
+GIRX|S|i|Giroscopio: velocidad en X|n|°/s|-500|500
+GIRY|S|i|Giroscopio: velocidad en Y|n|°/s|-500|500
+GIRZ|S|i|Giroscopio: velocidad en Z|n|°/s|-500|500
+CABE|S|i|Inclinación adelante/atrás (cabeceo)|n|°|-180|180
+ALAB|S|i|Inclinación lateral (alabeo)|n|°|-90|90
+GUIN|S|i|Giro horizontal (guiñada)|n|°|-180|180
+AGIT|S|i|Fuerza de agitación|n||0|100
+LEDR|A|i|LED RGB|c||||5
+LEDT|A|i|Los cinco LED a la vez|c
+PTEX|A|i|Pantalla a color: texto|t
+TONO|A|i|Altavoz: tono|n|Hz|0|5000
+SEFE|A|i|Altavoz: sonido grabado|o
+VOLU|A|i|Altavoz: volumen|n|%|0|100
+BATE|S|b|Batería del escudo|n|%|0|100
+DIST|S|b|Sensor ultrasónico 2: distancia|n|cm|3|300
+LINE|S|b|Sensor RGB cuádruple: estado de la línea|n||0|15
+DESV|S|b|Sensor RGB cuádruple: desviación|n||-100|100
+COLN|S|b|Color detectado|o||||4|L2,L1,R1,R2
+ROJO|S|b|Componente roja|n||0|255|4|L2,L1,R1,R2
+VERD|S|b|Componente verde|n||0|255|4|L2,L1,R1,R2
+AZUL|S|b|Componente azul|n||0|255|4|L2,L1,R1,R2
+GRIS|S|b|Nivel de gris|n||0|100|4|L2,L1,R1,R2
+VENC|S|b|Motor con encoder: velocidad medida|n|rpm|-200|200|2|EM1,EM2
+AENC|S|b|Motor con encoder: ángulo girado|n|°|-3600|3600|2|EM1,EM2
+MENC|A|b|Motor con encoder: velocidad|n|rpm|-200|200|2|EM1,EM2
+ULED|A|b|Luces azules del ultrasónico: brillo|n|%|0|100
+QLED|A|b|Luz de relleno del sensor RGB|o
+MOTO|A|bd|Motor CC|n|%|-100|100|2
+BOMB|A|bd|Bomba de agua|n|%|0|100|2
+SERV|A|bd|Servo|n|°|0|180|4
+DESL|S|d|Deslizador|n|%|0|100
+DISR|S|d|Sensor de rango (infrarrojos)|n|cm|2|200
+LUZE|S|d|Sensor de luz|n||0|100
+TSON|S|d|Sonda de temperatura|n|°C|-55|125
+TEMP|S|d|Sensor de humedad: temperatura del aire|n|°C|-40|125
+HUME|S|d|Sensor de humedad: humedad del aire|n|%|0|100
+HSUE|S|d|Humedad del suelo|n||0|100
+IMAN|S|d|Sensor magnético: imán cerca|d
+JOYX|S|d|Joystick: eje X|n||-100|100
+JOYY|S|d|Joystick: eje Y|n||-100|100
+GASM|S|d|Gas MQ2: concentración|n||0|100
+GASD|S|d|Gas MQ2: detectado|d
+LLAM|S|d|Llama: intensidad|n||0|100
+LLAD|S|d|Llama: detectada|d
+ATON|A|d|Altavoz mBuild: tono|n|Hz|0|5000
+ASON|A|d|Altavoz mBuild: archivo de sonido|o
+AVOL|A|d|Altavoz mBuild: volumen|n|%|0|100
+MTEX|A|d|Matriz LED 8×16: texto|t
+MICO|A|d|Matriz LED 8×16: icono|o
+TSEI|A|d|Tira de 6 LED: color|c||||2
+NSEI|A|d|Tira de 6 LED: LED encendidos|n||0|6|2
+ANIL|A|d|Anillo de 12 LED: color|c||||2
+NANI|A|d|Anillo de 12 LED: LED encendidos|n||0|12|2`,
+M: `BOTA|S|i|Botón A|d
+BOTB|S|i|Botón B|d
+LOGO|S|i|Logotipo táctil|d
+LUZI|S|i|Luz ambiente|n||0|255
+SONI|S|i|Micrófono: volumen|n||0|255
+TEMI|S|i|Temperatura del procesador|n|°C|-40|105
+ACEX|S|i|Acelerómetro: eje X|n|mg|-2000|2000
+ACEY|S|i|Acelerómetro: eje Y|n|mg|-2000|2000
+ACEZ|S|i|Acelerómetro: eje Z|n|mg|-2000|2000
+CABE|S|i|Inclinación adelante/atrás (cabeceo)|n|°|-180|180
+ALAB|S|i|Inclinación lateral (alabeo)|n|°|-180|180
+BRUJ|S|i|Brújula: rumbo|n|°|0|359
+CMAX|S|i|Campo magnético: eje X|n|µT|-100|100
+CMAY|S|i|Campo magnético: eje Y|n|µT|-100|100
+CMAZ|S|i|Campo magnético: eje Z|n|µT|-100|100
+MTEX|A|i|Matriz LED 5×5: texto|t
+MICO|A|i|Matriz LED 5×5: icono|o
+TONO|A|i|Altavoz: tono|n|Hz|0|5000
+VOLU|A|i|Altavoz: volumen|n||0|255
+LEDM|A|m|LED blanco|d
+LEDP|A|m|LED Piranha: brillo|n|%|0|100
+LEDA|A|m|LED de alto brillo: brillo|n|%|0|100
+LRGB|A|m|LED RGB|c
+TNTC|S|m|Temperatura NTC|n|°C|-20|100
+LLDR|S|m|Luz LDR|n||0|1023
+SONE|S|m|Sonido|n||0|1023
+POTE|S|m|Potenciómetro|n||0|1023
+ZPAS|A|m|Zumbador pasivo: tono|n|Hz|0|5000
+ZACT|A|m|Zumbador activo|d
+BARR|S|m|Interruptor de barrera|d
+TACT|S|m|Sensor táctil|d
+SEMR|A|m|Semáforo: luz roja|d
+SEMA|A|m|Semáforo: luz amarilla|d
+SEMV|A|m|Semáforo: luz verde|d
+HALL|S|m|Sensor Hall: imán cerca|d
+SLIN|S|m|Siguelíneas: línea negra|d
+OBST|S|m|Distancia IR: obstáculo|d
+MOVI|S|m|PIR: movimiento|d
+LLAD|S|m|Llama detectada|d
+FCAR|S|m|Final de carrera|d
+GASM|S|m|Gas MQ-2: concentración|n||0|1023
+REED|S|m|Interruptor Reed: imán cerca|d
+AGUA|S|m|Nivel de agua|n||0|1023
+HSUE|S|m|Humedad de la tierra|n||0|1023
+TLMC|S|m|Temperatura LM35|n|°C|0|100
+VIBR|S|m|Vibración|n||0|1023
+FUER|S|m|Fuerza|n||0|1023
+INUV|S|m|Índice ultravioleta|n||0|11
+LUZA|S|m|Luz ambiente (módulo)|n||0|1023
+JOYX|S|m|Joystick: eje X|n||0|1023
+JOYY|S|m|Joystick: eje Y|n||0|1023
+JOYB|S|m|Joystick: pulsador|d
+RELE|A|m|Relé de 3 A|d
+VAPO|S|m|Vapor|n||0|1023
+DISP|A|m|Display de 4 dígitos|n||-999|9999
+REPR|A|m|Reproductor de música: tono|n|Hz|0|5000
+LCDT|A|m|Pantalla LCD 16×2|t
+TTRE|A|m|Tira de 30 LED: color|c
+NTRE|A|m|Tira de 30 LED: LED encendidos|n||0|30
+SERV|A|m|Servo|n|°|0|180|8
+DIST|S|m|Ultrasonidos: distancia|n|cm|2|400
+MOTO|A|r|Motor CC|n|%|-100|100|4
+BOMB|A|r|Bomba de agua|n|%|0|100|4
+SDIG|S|m|Sensor digital genérico|d
+SANA|S|m|Sensor analógico genérico|n||0|1023
+ADIG|A|m|Actuador digital genérico|d
+AANA|A|m|Actuador analógico genérico|n|%|0|100`
+};
+const CATALOGO = new Map();
+for (const placa in TABLA) for (const fila of TABLA[placa].split("\n")) {
+  const [abr, tipo, kit, nombre, clase, unidad = "", min = "", max = "", n = "", rotulos = ""] = fila.split("|");
+  CATALOGO.set(placa + abr, {abr, tipo, kit, nombre, clase, unidad, min: min === "" ? null : +min, max: max === "" ? null : +max,
+    unidades: +n || 1, rotulos: rotulos ? rotulos.split(",") : null});
+}
+const NOMBRES = {A: "Arduino UNO R4 WiFi", C: "CyberPi", M: "micro:bit v2"};
+const FORMATO = /^[ACM][A-Z]{4}[1-9]$/;
+
+/* Descripción de un código recibido. Los desconocidos se tratan como sensores genéricos. */
+function describe(codigo) {
+  const c = CATALOGO.get(codigo.slice(0, 5)), n = +codigo[5];
+  if (!c) return {codigo, tipo: "S", clase: "t", unidad: "", min: null, max: null, nombre: "Elemento desconocido", raro: "Este código no está en el catálogo. Revisa cómo está escrito en el programa."};
+  let nombre = c.nombre;
+  if (c.rotulos && c.rotulos[n - 1]) nombre += ` (${c.rotulos[n - 1]})`;
+  else if (c.unidades > 1 || n > 1) nombre += ` ${n}`;
+  return {codigo, ...c, nombre, raro: ""};
+}
+
+/* =====================================================================
+   2. ENLACES: todos ofrecen abrir(), pide(texto, espera) y cerrar()
+   ===================================================================== */
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+class ErrorPanel extends Error {}
+
+class EnlaceRed {
+  constructor(ip, clave) { this.ip = ip; this.clave = clave; this.espera = 6000; this.corte = new AbortController(); }
+  async abrir() {}
+  async pide(orden, espera = this.espera) {
+    const [ruta, resto] = orden.split("?");
+    const p = [];
+    if (this.clave) p.push("clave=" + encodeURIComponent(this.clave));
+    if (resto) p.push(resto);
+    const plazo = AbortSignal.any([this.corte.signal, AbortSignal.timeout(espera)]);
+    const r = await fetch(`http://${this.ip}/${ruta}${p.length ? "?" + p.join("&") : ""}`, {cache: "no-store", signal: plazo});
+    return (await r.text()).trim();
+  }
+  async cerrar() { this.corte.abort(); }
+}
+
+class EnlaceUsb {
+  constructor(puerto) { this.puerto = puerto; this.bytes = []; this.recibido = []; this.espera = 3000; }
+  async abrir() {
+    try { await this.puerto.open({baudRate: 115200, bufferSize: 8192}); }
+    catch (e) { throw new ErrorPanel("No se puede abrir el puerto USB. Cierra el IDE de Arduino, mBlock o MakeCode y vuelve a intentarlo."); }
+    this.lector = this.puerto.readable.getReader();
+    this.escritor = this.puerto.writable.getWriter();
+    this.leer();
+  }
+  async leer() {
+    try {
+      for (;;) {
+        const {value, done} = await this.lector.read();
+        if (done) break;
+        for (const b of value) { this.bytes.push(b); this.recibido.push(b); }
+        if (this.recibido.length > 4000) this.recibido.splice(0, 2000);
+        if (this.bytes.length > 20000) this.bytes.splice(0, 10000);
+      }
+    } catch (e) { /* el cable se ha desconectado */ }
+    this.roto = true;
+  }
+  async espeta(datos, busca, espera) {
+    if (this.roto) throw new ErrorPanel("Se ha perdido la conexión USB.");
+    this.bytes = [];
+    await this.escritor.write(datos);
+    const limite = performance.now() + espera;
+    while (performance.now() < limite) {
+      const r = busca(this.bytes);
+      if (r !== null) return r;
+      if (this.roto) throw new ErrorPanel("Se ha perdido la conexión USB.");
+      await pausa(8);
+    }
+    throw new Error("La placa no contesta");
+  }
+  // Arduino y micro:bit: una línea de ida y otra de vuelta. Las que empiezan por # se ignoran.
+  pide(orden, espera = this.espera) {
+    const esDatos = orden.startsWith("datos");
+    return this.espeta(new TextEncoder().encode(orden + "\n"), bytes => {
+      const lineas = new TextDecoder().decode(new Uint8Array(bytes)).split("\n");
+      lineas.pop();
+      for (const l of lineas.map(x => x.trim()))
+        if (l.startsWith("ERROR=") || (/^[ACM][A-Z]{4}[1-9]([,=]|$)/.test(l) && /^.{6}=/.test(l) === esDatos)) return l;
+      return null;
+    }, espera);
+  }
+  /* Resumen de lo que ha llegado por el cable, para encontrar la causa de un fallo. */
+  detalle() {
+    const t = new TextDecoder().decode(new Uint8Array(this.recibido)).replace(/[^\x20-\x7e]+/g, " ").trim();
+    return t ? ` Detalle técnico: ${t.slice(-300)}` : " Detalle técnico: no ha llegado ningún dato por el cable.";
+  }
+  async cerrar() {
+    try { await this.lector.cancel(); this.lector.releaseLock(); } catch (e) {}
+    try { this.escritor.releaseLock(); } catch (e) {}
+    try { await this.puerto.close(); } catch (e) {}
+  }
+}
+
+/* CyberPi por USB: el programa del alumno no recibe texto. La página pide a la
+   placa que ejecute la función cyberpi.panel(...), con el formato de Makeblock. */
+class EnlaceCyberPi extends EnlaceUsb {
+  constructor(puerto) { super(puerto); this.n = 0; this.funcion = "panel"; }
+  async abrir() {
+    await super.abrir();
+    try { await this.puerto.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
+    await pausa(2000);
+  }
+  trama(expresion) {
+    const g = [...new TextEncoder().encode(expresion)];
+    this.n = this.n % 0xFFFF + 1;
+    const c = [0x28, 0x01, this.n & 255, this.n >> 8, g.length & 255, g.length >> 8, ...g];
+    const lo = c.length & 255, hi = c.length >> 8;
+    return new Uint8Array([0xF3, (0xF3 + lo + hi) & 255, lo, hi, ...c, c.reduce((a, b) => a + b, 0) & 255, 0xF4]);
+  }
+  static busca(b, n) {
+    for (let i = 0; i + 10 <= b.length; i++) {
+      if (b[i] !== 0xF3 || ((0xF3 + b[i + 2] + b[i + 3]) & 255) !== b[i + 1]) continue;
+      const fin = i + 5 + (b[i + 2] | b[i + 3] << 8);
+      if (fin >= b.length || b[fin] !== 0xF4 || b[i + 4] !== 0x28 || (b[i + 6] | b[i + 7] << 8) !== n) continue;
+      let c = b.slice(i + 8, fin - 1);
+      if (c.length >= 2 && (c[0] | c[1] << 8) === c.length - 2) c = c.slice(2);
+      return new TextDecoder().decode(new Uint8Array(c));
+    }
+    return null;
+  }
+  async pide(orden, espera = this.espera) {
+    // Pedir una función que aún no existe daría un error en la placa. Con getattr(…, str) devuelve la misma orden.
+    const f = this.vale ? `__import__("cyberpi").${this.funcion}` : `getattr(__import__("cyberpi"),"${this.funcion}",str)`;
+    const datos = this.trama(`${f}(${JSON.stringify(orden)})`), n = this.n;
+    let r;
+    try { r = await this.espeta(datos, b => EnlaceCyberPi.busca(b, n), espera); }
+    catch (e) { this.cambia(); throw e; }
+    const m = /^\{\s*"ret"\s*:\s*"([\s\S]*)"\s*\}$/.exec(r);
+    if (!m) { this.cambia(); throw new Error("Respuesta no válida del CyberPi"); }
+    if (!this.vale && m[1].trim() === orden) { this.sinPrograma = true; this.cambia(); throw new Error("El programa del panel no está en marcha"); }
+    this.vale = true;
+    return m[1].trim();
+  }
+  // Los programas de prueba de la fase 1 llaman panel_prueba a la función.
+  cambia() { if (!this.vale) this.funcion = this.funcion === "panel" ? "panel_prueba" : "panel"; }
+}
+
+/* Simulador: una placa inventada con todos los elementos de un kit. */
+class EnlaceSimulado {
+  constructor(placa, kit) {
+    this.codigos = [];
+    for (const [clave, c] of CATALOGO) {
+      if (clave[0] !== placa || c.kit === "r") continue;
+      if (placa === "C" && c.kit !== "i" && !c.kit.includes(kit)) continue;
+      const veces = c.abr === "SERV" && kit === "d" && placa === "C" ? 1 : c.unidades;
+      for (let i = 1; i <= veces; i++) this.codigos.push(clave + i);
+    }
+    this.act = {}; this.t0 = performance.now();
+  }
+  async abrir() { await pausa(400); }
+  valor(codigo, k) {
+    const c = describe(codigo), t = (performance.now() - this.t0) / 1000;
+    if (c.tipo === "A") return this.act[codigo] ?? (c.clase === "c" ? "000000" : c.clase === "n" ? String(Math.max(0, c.min)) : c.clase === "d" ? "0" : "");
+    const onda = (Math.sin(t / (6 + k % 7) + k * 1.7) + Math.sin(t / (2.3 + k % 3) + k)) / 4 + .5;
+    if (c.clase === "d") return onda > .62 ? "1" : "0";
+    if (c.clase === "o") return ["blanco", "rojo", "verde", "azul", "negro"][Math.floor(onda * 4.99)];
+    // Las magnitudes ambientales se mueven en un margen creíble, no en todo su rango.
+    const real = {TEMP: [19, 26], TSON: [18, 40], TBMP: [19, 26], TEMI: [22, 30], TNTC: [19, 26], TLMC: [19, 26], HUME: [40, 60], PRES: [1005, 1020], BATE: [70, 90], RSSI: [-75, -50]}[c.abr];
+    const [a, b] = real || [c.min, c.max];
+    const v = a + (b - a) * onda;
+    return b - a <= 60 && c.abr !== "LINE" && c.abr !== "INUV" ? v.toFixed(1) : String(Math.round(v));
+  }
+  async pide(orden) {
+    await pausa(40 + Math.random() * 80);
+    const [que, resto] = orden.split("?");
+    if (que === "inventario") return this.codigos.join(",");
+    for (const par of (resto || "").split("&")) {
+      const i = par.indexOf("=");
+      if (i > 0 && this.codigos.includes(par.slice(0, i))) this.act[par.slice(0, i)] = par.slice(i + 1);
+    }
+    return this.codigos.map((c, k) => `${c}=${this.valor(c, k)}`).join(",");
+  }
+  async cerrar() {}
+}
+
+/* =====================================================================
+   3. ESTADO Y MUESTREO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const est = {
+  fase: "desconectado",      // desconectado | conectando | conectado
+  sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
+  enlace: null, placa: "", elementos: [], valores: {}, registros: [],
+  tarjetas: {},              // configuración de cada tarjeta, por código
+  cartas: new Map(), claveTarjetas: "",   // tarjetas que están en pantalla
+  ocultos: new Set(),        // códigos que el usuario ha decidido no mostrar
+  pendientes: {},            // cambios de actuadores para la siguiente petición
+  enVuelo: {},               // cambios que viajan en la petición en curso
+  mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
+  parado: false, prisa: false, suelta: null,
+  fallos: 0, filtro: "",
+  orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
+};
+const MAX_PETICION = 180;    // el CyberPi pierde las peticiones más largas
+
+function leeValores(texto) {
+  const v = {};
+  for (const par of texto.split(",")) {
+    const i = par.indexOf("=");
+    if (i !== 6) continue;
+    let dato = par.slice(7);
+    try { dato = decodeURIComponent(dato); } catch (e) {}
+    v[par.slice(0, 6)] = dato;
+  }
+  return v;
+}
+
+/* Reparte los cambios en tantas peticiones como haga falta. */
+function peticiones(cambios) {
+  const lista = [];
+  let actual = "datos";
+  for (const [c, v] of Object.entries(cambios)) {
+    const par = `${c}=${encodeURIComponent(v)}`;
+    if (actual !== "datos" && actual.length + par.length + 1 > MAX_PETICION) { lista.push(actual); actual = "datos"; }
+    actual += (actual === "datos" ? "?" : "&") + par;
+  }
+  lista.push(actual);
+  return lista;
+}
+
+async function pideInventario(enlace, sesion, usb) {
+  // Al abrir el USB la placa puede reiniciarse: se insiste hasta que arranque.
+  const limite = performance.now() + (usb ? 40000 : 0);
+  for (;;) {
+    let error;
+    try {
+      const r = await enlace.pide("inventario", usb ? 1500 : undefined);
+      if (r === "ERROR=CLAVE") throw new ErrorPanel("La clave no es correcta. Escribe la que aparece en el programa de la placa.");
+      if (r.startsWith("ERROR=")) throw new ErrorPanel(`La placa ha respondido ${r}.`);
+      return r;
+    } catch (e) { error = e; }
+    if (sesion !== est.sesion) return null;
+    if (error instanceof ErrorPanel) throw error;
+    if (performance.now() >= limite) throw error;
+    await pausa(200);
+  }
+}
+
+function analizaInventario(texto, placa) {
+  const avisos = [], vistos = new Set(), elementos = [];
+  for (const bruto of texto.split(",")) {
+    const c = bruto.trim();
+    if (!c) continue;
+    if (!FORMATO.test(c)) { avisos.push(`«${c.slice(0, 20)}» no tiene el formato de un código`); continue; }
+    if (vistos.has(c)) { avisos.push(`${c} está repetido`); continue; }
+    vistos.add(c);
+    if (c[0] !== placa) avisos.push(`${c} es de otra placa (${NOMBRES[c[0]]})`);
+    elementos.push(describe(c));
+  }
+  return {elementos, avisos};
+}
+
+async function conectar(enlace, usb) {
+  const sesion = ++est.sesion, placa = $("placa").value;
+  // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
+  if (placa !== est.placa) { est.elementos = []; est.registros = []; $("s2").hidden = $("s3").hidden = true; }
+  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, parado: false, prisa: false});
+  pintaEstado("conectando", "Conectando…");
+  mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
+  bloquea();
+  try {
+    await enlace.abrir();
+    const texto = await pideInventario(enlace, sesion, usb);
+    if (sesion !== est.sesion) return;
+    const {elementos, avisos} = analizaInventario(texto, placa);
+    if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
+    est.elementos = elementos; est.valores = {}; est.registros = [];
+    est.fase = "conectado";
+    const s = elementos.filter(e => e.tipo === "S").length;
+    pintaEstado("conectado", `Conectado: ${NOMBRES[placa]}`);
+    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.` + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length ? "aviso" : "");
+    pintaInventario(); bloquea();
+    muestrea(sesion);
+  } catch (e) {
+    if (sesion !== est.sesion) return;
+    await desconectar(e instanceof ErrorPanel ? e.message : usb
+      ? (enlace.sinPrograma ? "La placa contesta, pero el programa del panel no está en marcha. Súbelo de nuevo en modo Subir y mira si la pantalla muestra «Panel IoT»."
+        : "La placa no contesta. Comprueba que tiene cargado el programa del panel y que has elegido el microcontrolador correcto.") + enlace.detalle()
+      : "No se llega a la placa. Comprueba la dirección IP y que este equipo está en la misma WiFi. En un móvil o tablet, desactiva los datos móviles.", "mal");
+  }
+}
+
+async function muestrea(sesion) {
+  while (sesion === est.sesion && est.fase === "conectado") {
+    const inicio = performance.now();
+    const cambios = est.pendientes;
+    est.pendientes = {}; est.enVuelo = cambios;
+    try {
+      let texto = "", rechazo = "";
+      for (const p of peticiones(cambios)) {
+        texto = await est.enlace.pide(p);
+        if (texto === "ERROR=CLAVE") throw new ErrorPanel("La placa ya no acepta la clave. Vuelve a conectar.");
+        if (texto.startsWith("ERROR=") && p !== "datos") rechazo = [...new URLSearchParams(p.slice(6)).keys()].join(", ");
+      }
+      // Un cambio rechazado no se repite: se avisa y se siguen leyendo los sensores.
+      if (rechazo && texto.startsWith("ERROR=")) texto = await est.enlace.pide("datos");
+      if (texto.startsWith("ERROR=")) throw new Error(`La placa ha respondido ${texto}`);
+      if (sesion !== est.sesion) return;
+      est.enVuelo = {};
+      if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
+      est.valores = leeValores(texto);
+      est.registros.push({t: Date.now(), v: est.valores});
+      recorta();
+      if (est.fallos) { pintaEstado("conectado", `Conectado: ${NOMBRES[est.placa]}`); mensaje("La placa vuelve a contestar."); }
+      est.fallos = 0;
+      aplicaReglas(cambios);
+      pintaValores();
+    } catch (e) {
+      if (sesion !== est.sesion) return;
+      // Los cambios que no han llegado se envían de nuevo, salvo que ya haya otros más recientes.
+      est.pendientes = {...cambios, ...est.pendientes}; est.enVuelo = {};
+      if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
+      est.fallos++;
+      if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
+    }
+    const resto = +$("muestreo").value * 1000 - (performance.now() - inicio);
+    if (!est.prisa) await Promise.race([pausa(Math.max(50, resto)), new Promise(r => { est.suelta = r; })]);
+    est.prisa = false; est.suelta = null;
+  }
+}
+
+function recorta() {
+  const max = numRegistros();
+  if (est.registros.length > max) est.registros.splice(0, est.registros.length - max);
+}
+const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros").value) || 100));
+
+async function desconectar(texto = "Desconectado de la placa.", clase = "") {
+  est.sesion++;
+  Object.assign(est, {fase: "desconectado", pendientes: {}, enVuelo: {}, parado: false});
+  const enlace = est.enlace; est.enlace = null;
+  pintaEstado(clase === "mal" ? "fallo" : "", "Desconectado");
+  mensaje(texto, clase);
+  bloquea();
+  if (enlace) await enlace.cerrar();
+}
+
+/* =====================================================================
+   4. PANTALLA
+   ===================================================================== */
+function pintaEstado(clase, texto) { $("estado").className = clase; $("estado").textContent = texto; }
+function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje").textContent = texto; $("mensaje").hidden = !texto;
+  // Un error no debe quedar escondido en un panel plegado.
+  if (clase === "mal") pliega(document.querySelector("[aria-controls=c1]"), true);
+}
+
+function bloquea() {
+  const libre = est.fase === "desconectado";
+  for (const id of ["placa", "modo", "ip", "clave", "kit", "buscar", "prefijo"]) $(id).disabled = !libre;
+  $("conectar").disabled = !libre; $("desconectar").disabled = libre;
+  $("todosPuertos").hidden = true;
+  if (libre) adapta();
+  pintaParada(); pintaArchivos(); actualizaTarjetas();
+}
+
+function adapta() {
+  const placa = $("placa").value;
+  const red = $("modo").querySelector("[value=red]"), usb = $("modo").querySelector("[value=usb]");
+  red.disabled = placa === "M";
+  usb.disabled = !("serial" in navigator);
+  usb.textContent = usb.disabled ? "USB (no disponible en este navegador)" : "USB";
+  if ($("modo").selectedOptions[0].disabled) $("modo").value = placa === "M" && !usb.disabled ? "usb" : placa === "M" ? "sim" : "red";
+  const modo = $("modo").value;
+  document.querySelectorAll("[data-solo]").forEach(e => {
+    e.hidden = e.dataset.solo === "red" ? modo !== "red" : !(modo === "sim" && placa === "C");
+  });
+}
+
+function pintaInventario() {
+  const cuerpo = $("lista");
+  cuerpo.textContent = "";
+  est.filas = new Map();
+  for (const e of est.elementos) {
+    const tr = document.createElement("tr");
+    tr.dataset.c = e.codigo; tr.dataset.t = e.tipo;
+    tr.innerHTML = `<td class="cod"><code></code></td><td class="t"><span class="tipo ${e.tipo}">${e.tipo === "S" ? "Sensor" : "Actuador"}</span></td><td class="nombre"></td><td class="valor">…</td><td class="ver"><label><span class="oculto"></span><input type="checkbox"></label></td>`;
+    tr.querySelector("code").textContent = e.codigo;
+    tr.querySelector(".nombre").textContent = e.nombre;
+    if (e.raro) { const d = document.createElement("div"); d.className = "raro"; d.textContent = e.raro; tr.querySelector(".nombre").append(d); }
+    tr.querySelector(".oculto").textContent = `Mostrar ${e.nombre}`;
+    tr.querySelector("input").checked = !est.ocultos.has(e.codigo);
+    cuerpo.append(tr);
+    est.filas.set(e.codigo, tr);
+  }
+  $("s2").hidden = false;
+  est.cartas = new Map(); est.claveTarjetas = null;
+  ordena();
+  filtra(); pintaPie();
+}
+
+const PULSABLES = ["PULS", "BOTA", "BOTB", "JARR", "JABA", "JIZQ", "JDER", "JCEN", "JOYB", "LOGO", "TACT", "FCAR"];
+const palabra = (e, v) => (e.tipo === "A" ? ["encendido", "apagado"] : PULSABLES.includes(e.abr) ? ["pulsado", "sin pulsar"] : ["detectado", "no detectado"])[v === "1" ? 0 : 1];
+function escribeValor(td, e, v) {
+  td.textContent = "";
+  if (v === undefined || v === "") { td.textContent = e.tipo === "A" && v === "" ? "vacío" : "sin dato"; return; }
+  if (e.clase === "d") td.textContent = `${v} · ${palabra(e, v)}`;
+  else if (e.clase === "c" && /^[0-9a-f]{6}$/i.test(v)) {
+    const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v;
+    td.append(m, "#" + v.toUpperCase());
+  } else if (e.clase === "n" && v !== "" && isFinite(v)) td.textContent = (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (e.unidad ? " " + e.unidad : "");
+  else td.textContent = v;
+}
+
+function pintaValores() {
+  for (const e of est.elementos) { const tr = est.filas.get(e.codigo); if (tr) escribeValor(tr.querySelector(".valor"), e, est.valores[e.codigo]); }
+  pintaPie(); pintaArchivos(); actualizaTarjetas();
+}
+function pintaPie() {
+  const n = est.elementos.filter(e => !est.ocultos.has(e.codigo)).length;
+  pintaTarjetas();
+  const r = est.registros.at(-1);
+  $("pie").textContent = `Se mostrarán ${n} de ${est.elementos.length} elementos. Registros guardados: ${est.registros.length} de ${numRegistros()}.` + (r ? ` Última lectura: ${new Date(r.t).toLocaleTimeString("es-ES")}.` : "");
+}
+/* Ordena moviendo las filas que ya existen. Los elementos sin dato van siempre al final. */
+function ordena() {
+  const {campo, sentido} = est.orden;
+  const lista = [...est.elementos];
+  if (campo) {
+    const dato = {codigo: e => e.codigo, tipo: e => e.tipo === "S" ? "Sensor" : "Actuador", nombre: e => e.nombre,
+      ver: e => est.ocultos.has(e.codigo) ? 1 : 0,
+      valor: e => { const v = est.valores[e.codigo]; return v === undefined || v === "" ? null : e.clase !== "c" && isFinite(v) ? +v : v; }}[campo];
+    lista.sort((a, b) => {
+      const x = dato(a), y = dato(b);
+      if (x === null || y === null) return (x === null) - (y === null);
+      const r = typeof x === "number" && typeof y === "number" ? x - y : typeof x === "number" ? -1 : typeof y === "number" ? 1 : x.localeCompare(y, "es", {numeric: true});
+      return r * sentido;
+    });
+  }
+  $("lista").append(...lista.map(e => est.filas.get(e.codigo)));
+  for (const b of document.querySelectorAll("[data-orden]"))
+    b.parentElement.setAttribute("aria-sort", b.dataset.orden !== campo ? "none" : sentido === 1 ? "ascending" : "descending");
+}
+
+function pliega(boton, abrir) {
+  boton.setAttribute("aria-expanded", String(abrir));
+  boton.firstElementChild.textContent = abrir ? "Ocultar" : "Mostrar";
+  $(boton.getAttribute("aria-controls")).hidden = !abrir;
+}
+
+function filtra() {
+  for (const tr of $("lista").children) tr.hidden = !!est.filtro && tr.dataset.t !== est.filtro;
+  for (const b of $("filtros").children) b.setAttribute("aria-pressed", String(b.dataset.f === est.filtro));
+}
+function marca(mostrar) {
+  for (const tr of $("lista").children) {
+    if (tr.hidden) continue;
+    tr.querySelector("input").checked = mostrar;
+    mostrar ? est.ocultos.delete(tr.dataset.c) : est.ocultos.add(tr.dataset.c);
+  }
+  pintaPie(); guarda();
+}
+
+/* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
+const ALMACEN = "panel-iot-escolar";
+function guarda() {
+  const d = {tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) d[id] = $(id).value;
+  try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
+}
+function recupera() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(ALMACEN)); } catch (e) {}
+  if (!d || typeof d !== "object") return;
+  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) if (typeof d[id] === "string" && d[id]) {
+    const antes = $(id).value; $(id).value = d[id];
+    if (!$(id).value) $(id).value = antes;
+  }
+  if (Array.isArray(d.plegados)) for (const b of document.querySelectorAll(".plegar")) if (d.plegados.includes(b.getAttribute("aria-controls"))) pliega(b, false);
+  if (d.tarjetas && typeof d.tarjetas === "object") for (const [c, t] of Object.entries(d.tarjetas)) if (FORMATO.test(c)) est.tarjetas[c] = limpiaTarjeta(t);
+  if (Array.isArray(d.ocultos)) est.ocultos = new Set(d.ocultos.filter(c => FORMATO.test(c)));
+}
+
+/* =====================================================================
+   5. TARJETAS
+   ===================================================================== */
+/* Iconos propios, en una cuadrícula de 48 × 48. n = solo línea, m = macizo. */
+const ICONOS = {
+  termometro: '<path d="M19 27V10a5 5 0 0 1 10 0v17a9 9 0 1 1-10 0z"/><circle class="m" cx="24" cy="34" r="3.5"/><path class="n" d="M24 31V17M35 11h5M35 18h5M35 25h5"/>',
+  gota: '<path d="M24 5c7 9 13 15 13 23a13 13 0 0 1-26 0c0-8 6-14 13-23z"/><path class="n" d="M18 29a6 6 0 0 0 6 6"/>',
+  sol: '<circle cx="24" cy="24" r="9"/><path class="n" d="M24 4v5M24 39v5M4 24h5M39 24h5M9.9 9.9l3.5 3.5M34.6 34.6l3.5 3.5M9.9 38.1l3.5-3.5M34.6 13.4l3.5-3.5"/>',
+  sonido: '<rect x="17" y="4" width="14" height="24" rx="7"/><path class="n" d="M9 22a15 15 0 0 0 30 0M24 37v7M16 44h16"/>',
+  ejeX: '<path class="n" d="M5 24h38M13 16l-8 8 8 8M35 16l8 8-8 8"/><circle cx="24" cy="24" r="5"/>',
+  ejeY: '<path class="n" d="M24 5v38M16 13l8-8 8 8M16 35l8 8 8-8"/><circle cx="24" cy="24" r="5"/>',
+  ejeZ: '<path class="n" d="M8 40 40 8M8 28v12h12M28 8h12v12"/><circle cx="24" cy="24" r="5"/>',
+  giro: '<path class="n" d="M40 24a16 16 0 1 1-5-11.600M41 5v9h-9"/><circle cx="24" cy="24" r="6"/>',
+  inclinacion: '<path d="M7 35 38 14l4 6-31 21z"/><path class="n" d="M6 43h36M10 17a22 22 0 0 1 11-9M21 8l-7-1M21 8l-3 6"/>',
+  brujula: '<circle cx="24" cy="24" r="19"/><path class="m" d="M31 14 27 27l-10 7 4-13z"/>',
+  wifi: '<path class="n" d="M5 19a27 27 0 0 1 38 0M12 27a17 17 0 0 1 24 0M18 34a8.500 8.500 0 0 1 12 0"/><circle class="m" cx="24" cy="40" r="2"/>',
+  chip: '<rect x="12" y="12" width="24" height="24" rx="3"/><path class="n" d="M18 12V5M24 12V5M30 12V5M18 43v-7M24 43v-7M30 43v-7M12 18H5M12 24H5M12 30H5M43 18h-7M43 24h-7M43 30h-7"/>',
+  boton: '<path d="M15 25v-9a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v9"/><rect x="6" y="25" width="36" height="14" rx="3"/>',
+  mando: '<circle cx="24" cy="24" r="17"/><path class="n" d="M24 24 33 13"/><circle class="m" cx="24" cy="24" r="3"/>',
+  deslizador: '<rect x="4" y="20" width="40" height="8" rx="4"/><rect x="24" y="11" width="10" height="26" rx="3"/>',
+  palanca: '<circle cx="24" cy="12" r="8"/><path class="n" d="M24 20v14"/><path d="M8 34h32v8H8z"/>',
+  arriba: '<path d="M24 5 42 24H32v19H16V24H6z"/>', abajo: '<path d="M24 43 6 24h10V5h16v19h10z"/>',
+  izquierda: '<path d="M5 24 24 6v10h19v16H24v10z"/>', derecha: '<path d="M43 24 24 42V32H5V16h19V6z"/>',
+  barometro: '<circle cx="24" cy="24" r="19"/><path class="n" d="M12 30a13.500 13.500 0 1 1 24 0M24 25l6-8"/><circle class="m" cx="24" cy="26" r="2.500"/>',
+  bateria: '<rect x="10" y="9" width="28" height="35" rx="4"/><path class="n" d="M19 4h10M26 17l-7 10h10l-7 10"/>',
+  distancia: '<circle cx="14" cy="24" r="9"/><path class="n" d="M29 17a11 11 0 0 1 0 14M35 12a19 19 0 0 1 0 24M41 7a27 27 0 0 1 0 34"/>',
+  linea: '<path class="n" d="M6 42 19 6M42 42 29 6"/><path d="M20 42 23 6h2l3 36z"/>',
+  color: '<path d="M24 5a19 19 0 1 0 0 38c4 0 4-4 2-6-2-3 0-6 4-6h6c5 0 7-4 7-8C43 13 35 5 24 5z"/><circle class="m" cx="15" cy="21" r="2"/><circle class="m" cx="23" cy="14" r="2"/><circle class="m" cx="33" cy="18" r="2"/>',
+  motor: '<rect x="5" y="13" width="27" height="22" rx="4"/><path class="n" d="M32 24h12M12 13v22M12 41h13M12 35v6M25 35v6"/>',
+  iman: '<path d="M8 6h10v19a6 6 0 0 0 12 0V6h10v19a16 16 0 0 1-32 0z"/><path class="n" d="M8 15h10M30 15h10"/>',
+  gas: '<path d="M14 36a9 9 0 0 1-1-18 12 12 0 0 1 23-1 9.500 9.500 0 0 1-1 19z"/><path class="n" d="M14 43h9M29 43h7"/>',
+  llama: '<path d="M25 4c1 9 12 13 12 25a13 13 0 0 1-26 0c0-6 3-9 6-13 1 4 3 5 4 5 1-6 0-11 4-17z"/><path class="n" d="M24 42c-4-3-4-8 0-12 4 4 4 9 0 12z"/>',
+  mano: '<path d="M18 26V9a3 3 0 0 1 6 0v13l11 3a5 5 0 0 1 3 6l-2 7a7 7 0 0 1-7 5h-5a8 8 0 0 1-6-3l-8-10a3 3 0 0 1 5-4z"/>',
+  barrera: '<rect x="6" y="9" width="10" height="30" rx="2"/><rect x="32" y="9" width="10" height="30" rx="2"/><path class="n" d="M16 24h3M22.500 24h3M29 24h3"/>',
+  persona: '<circle cx="27" cy="9" r="5"/><path class="n" d="M26 18l-3 12 8 5 2 9M23 30l-5 13M26 18l-9 4-2 8M27 20l5 6 7 1"/>',
+  tope: '<rect x="5" y="25" width="30" height="16" rx="3"/><path class="n" d="M10 25 36 13"/><circle cx="39" cy="12" r="4.500"/>',
+  deposito: '<path class="n" d="M7 8v32a3 3 0 0 0 3 3h28a3 3 0 0 0 3-3V8"/><path d="M7 23c6-5 11 5 17 0s11 5 17 0v17a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z"/>',
+  planta: '<path class="n" d="M24 44V22"/><path d="M24 27C10 28 6 20 6 11c12 0 18 6 18 16zM24 22c0-9 5-15 18-16 0 10-5 17-18 16z"/><path class="n" d="M11 44h26"/>',
+  vapor: '<path class="n" d="M14 32c-6-7 6-12 0-20M24 32c-6-7 6-15 0-24M34 32c-6-7 6-12 0-20"/><path d="M7 38h34v5H7z"/>',
+  vibracion: '<rect x="16" y="8" width="16" height="32" rx="3"/><path class="n" d="M10 14v20M38 14v20M4 19v10M44 19v10"/>',
+  fuerza: '<path d="M12 19h24l6 24H6z"/><circle class="n" cx="24" cy="12" r="6"/>',
+  dato: '<rect x="7" y="7" width="34" height="34" rx="5"/><path class="n" d="M14 31l7-9 6 5 8-11"/>',
+  // Iconos para las alertas
+  visto: '<circle cx="24" cy="24" r="19"/><path class="n" d="M15 25l6 6 12-13"/>',
+  aviso: '<path d="M24 6 44 41H4z"/><path class="n" d="M24 19v10"/><circle class="m" cx="24" cy="35" r="1"/>',
+  peligro: '<path d="M16 5h16l11 11v16L32 43H16L5 32V16z"/><path class="n" d="M17 17l14 14M31 17 17 31"/>',
+  campana: '<path d="M10 35c4-4 3-9 3-14a11 11 0 0 1 22 0c0 5-1 10 3 14z"/><path class="n" d="M20 41a4.500 4.500 0 0 0 8 0M24 10V5"/>',
+  copo: '<path class="n" d="M24 4v40M6.700 14l34.600 20M41.300 14 6.700 34M19 8l5 5 5-5M19 40l5-5 5 5M8 21l7-3-1-7M40 27l-7 3 1 7M8 27l7 3-1 7M40 21l-7-3 1-7"/>',
+  luna: '<path d="M38 30A18 18 0 1 1 20 8a15 15 0 0 0 18 22z"/>',
+  feliz: '<circle cx="24" cy="24" r="19"/><path class="n" d="M15 28a10 10 0 0 0 18 0"/><circle class="m" cx="17" cy="19" r="1.500"/><circle class="m" cx="31" cy="19" r="1.500"/>',
+  triste: '<circle cx="24" cy="24" r="19"/><path class="n" d="M15 34a10 10 0 0 1 18 0"/><circle class="m" cx="17" cy="19" r="1.500"/><circle class="m" cx="31" cy="19" r="1.500"/>'
+};
+const DE_SENSOR = {};
+for (const [icono, lista] of Object.entries({
+  termometro: "TEMP TBMP TNTC TLMC TSON", chip: "TEMI", gota: "HUME", planta: "HSUE", deposito: "AGUA", vapor: "VAPO",
+  sol: "LUZA LUZI LUZE LLDR INUV", sonido: "SONE SONI", mando: "POTE", deslizador: "DESL", palanca: "JOYX JOYY",
+  ejeX: "ACEX", ejeY: "ACEY", ejeZ: "ACEZ", giro: "GIRX GIRY GIRZ", brujula: "GUIN BRUJ", inclinacion: "CABE ALAB",
+  vibracion: "AGIT VIBR", barometro: "PRES", bateria: "BATE", wifi: "RSSI", distancia: "DIST DISR OBST", linea: "LINE DESV SLIN",
+  color: "COLN ROJO VERD AZUL GRIS", motor: "VENC AENC", iman: "IMAN HALL REED CMAX CMAY CMAZ", gas: "GASM GASD", llama: "LLAM LLAD",
+  mano: "LOGO TACT", barrera: "BARR", persona: "MOVI", tope: "FCAR", fuerza: "FUER", boton: "PULS BOTA BOTB JCEN JOYB",
+  dato: "SDIG SANA", arriba: "JARR", abajo: "JABA", izquierda: "JIZQ", derecha: "JDER"
+})) for (const a of lista.split(" ")) DE_SENSOR[a] = icono;
+const DE_ALERTA = {visto: ["Correcto", "bien"], feliz: ["Cara contenta", "bien"], planta: ["Planta", "bien"], aviso: ["Aviso", "aviso"], campana: ["Campana", "aviso"], sol: ["Sol", "aviso"],
+  triste: ["Cara triste", "mal"], llama: ["Llama", "mal"], peligro: ["Peligro", "mal"], copo: ["Copo de nieve", "frio"], gota: ["Gota de agua", "frio"], luna: ["Luna", "frio"]};
+const icono = nombre => `<svg class="ico" viewBox="0 0 48 48" aria-hidden="true">${ICONOS[nombre]}</svg>`;
+
+/* Márgenes de partida más útiles que el rango completo del sensor. */
+const ESCALA = {PRES: [950, 1050], TBMP: [-10, 50], TNTC: [-10, 50], TLMC: [0, 50], TEMP: [0, 50], TEMI: [0, 60], TSON: [0, 100], DIST: [0, 100], DISR: [0, 100]};
+const VISTAS = {icono: "Icono", medidor: "Medidor", grafica: "Gráfica", historial: "Últimos valores"};
+const vistasDe = e => e.clase === "n" ? ["icono", "medidor", "grafica", "historial"] : e.clase === "d" ? ["icono", "grafica", "historial"] : ["icono", "historial"];
+const COLORES = {Blanco: "#ffffff", Azul: "#dcebfb", Turquesa: "#d5f0ee", Verde: "#dff2df", Amarillo: "#fdf3c7", Naranja: "#fde3cc", Rosa: "#fbdfe8", Lila: "#e9e2f8", Gris: "#e6ebec", Noche: "#1d2f45"};
+const OPERADORES = {"<": "menor que", "<=": "menor o igual que", ">": "mayor que", ">=": "mayor o igual que", "==": "igual a", "!=": "distinto de"};
+const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES);
+const MAX_ALERTAS = 3;
+
+const numero = v => { const t = String(v ?? "").trim().replace(",", "."); return t !== "" && isFinite(t) ? +t : null; };
+/* También servirá para las reglas de los actuadores. Sin dato, nada se cumple. */
+function compara(a, op, b) {
+  if (a === undefined || a === "") return false;
+  let x = numero(a), y = numero(b);
+  if (x === null || y === null) {
+    x = String(a).trim().toLowerCase(); y = String(b).trim().toLowerCase();
+    if (op !== "==" && op !== "!=") return false;
+  }
+  return op === "<" ? x < y : op === "<=" ? x <= y : op === ">" ? x > y : op === ">=" ? x >= y : op === "==" ? x === y : x !== y;
+}
+
+/* Deja solo lo válido: la configuración puede venir de un archivo o de otra versión. */
+function limpiaTarjeta(d) {
+  const t = {nombre: "", color: "#ffffff", vista: "icono", escala: null, alertas: [], reglas: [], si: null, no: null, modo: "manual"};
+  if (!d || typeof d !== "object") return t;
+  if (typeof d.nombre === "string") t.nombre = d.nombre.trim().slice(0, 40);
+  if (/^#[0-9a-f]{6}$/i.test(d.color)) t.color = d.color.toLowerCase();
+  if (Object.hasOwn(VISTAS, d.vista)) t.vista = d.vista;
+  if (Array.isArray(d.escala) && d.escala.length === 2 && d.escala.every(Number.isFinite) && d.escala[0] < d.escala[1]) t.escala = d.escala;
+  if (Array.isArray(d.alertas)) t.alertas = d.alertas.filter(a => a && Object.hasOwn(OPERADORES, a.op) && typeof a.valor === "string" && a.valor.trim() && Object.hasOwn(DE_ALERTA, a.icono))
+    .slice(0, MAX_ALERTAS).map(a => ({op: a.op, valor: a.valor.slice(0, 30), icono: a.icono, texto: String(a.texto ?? "").slice(0, 60)}));
+  return Object.assign(t, limpiaReglas(d));
+}
+const ajustes = c => est.tarjetas[c] ||= limpiaTarjeta();
+const nombreDe = e => ajustes(e.codigo).nombre || e.nombre;
+const escalaDe = e => ajustes(e.codigo).escala || ESCALA[e.abr] || (e.min === null ? [0, 100] : [e.min, e.max]);
+
+const luz = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
+const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+/* La tinta se elige según el fondo, para que se lea con cualquier color. */
+function aplicaColor(nodo, fondo) {
+  const tinta = contraste(fondo, "#17313a") >= contraste(fondo, "#ffffff") ? "#17313a" : "#ffffff";
+  const primero = (lista, min) => lista.find(c => contraste(c, fondo) >= min) || tinta;
+  nodo.style.setProperty("--c-fondo", fondo);
+  nodo.style.setProperty("--c-tinta", tinta);
+  nodo.style.setProperty("--c-suave", primero(["#50666e", "#b9c9d3"], 4.5));
+  nodo.style.setProperty("--c-trazo", primero(["#0b6b74", "#5fd3c8"], 3));
+}
+
+function creaTarjeta(e) {
+  const t = ajustes(e.codigo), raiz = document.createElement("article");
+  if (!vistasDe(e).includes(t.vista)) t.vista = "icono";
+  raiz.className = "tarjeta"; raiz.dataset.c = e.codigo;
+  raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" title="Cambiar el nombre"></button><div class="t-cod"></div></div>
+<button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
+<div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button></div>
+<div class="t-vista"></div><div class="t-alertas" role="status"></div>
+<div class="t-pie"><span>Valor actual</span><strong>…</strong></div>`;
+  const q = s => raiz.querySelector(s);
+  const carta = {e, raiz, vista: q(".t-vista"), alertas: q(".t-alertas"), valor: q("strong"), puntos: [], raton: null, avisos: null};
+  for (const v of vistasDe(e)) q("select").add(new Option(VISTAS[v], v));
+  q("select").value = t.vista;
+  q("select").onchange = ev => { ajustes(e.codigo).vista = ev.target.value; carta.raton = null; dibuja(carta); guarda(); };
+  q(".t-nombre").onclick = () => editaNombre(carta);
+  q(".t-color").onclick = () => abreColor(carta);
+  q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
+  if (e.tipo === "A") creaMando(carta);
+  rotula(carta); aplicaColor(raiz, t.color);
+  return carta;
+}
+function rotula({e, raiz}) {
+  const t = ajustes(e.codigo), act = e.tipo === "A", n = act ? t.reglas.length : t.alertas.length;
+  raiz.querySelector(".t-nombre").textContent = nombreDe(e);
+  raiz.querySelector(".t-cod").textContent = t.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
+  raiz.querySelector(".t-alerta").textContent = `${act ? "Editar reglas" : "Alertas"}${n ? ` (${n})` : ""}`;
+  if (!act) raiz.querySelector(".t-alertas").hidden = !n;
+}
+function editaNombre(carta) {
+  const boton = carta.raiz.querySelector(".t-nombre"), caja = document.createElement("input");
+  const t = ajustes(carta.e.codigo);
+  caja.maxLength = 40; caja.value = nombreDe(carta.e); caja.setAttribute("aria-label", "Nombre de la tarjeta");
+  boton.hidden = true; boton.before(caja); caja.focus(); caja.select();
+  let hecho = false;
+  const fin = (vale, foco) => {
+    if (hecho) return;
+    hecho = true;
+    if (vale) { const n = caja.value.trim(); t.nombre = n === carta.e.nombre ? "" : n; guarda(); }
+    caja.remove(); boton.hidden = false; rotula(carta);
+    if (foco) boton.focus();
+  };
+  caja.onblur = () => fin(true, false);
+  caja.onkeydown = ev => { if (ev.key === "Enter") fin(true, true); else if (ev.key === "Escape") fin(false, true); };
+}
+
+/* Crea o quita tarjetas según los elementos marcados en el inventario. */
+function pintaTarjetas() {
+  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo));
+  const clave = visibles.map(e => e.codigo).join();
+  if (clave !== est.claveTarjetas) {
+    est.claveTarjetas = clave;
+    const nuevas = new Map();
+    for (const e of visibles) nuevas.set(e.codigo, est.cartas.get(e.codigo) || creaTarjeta(e));
+    est.cartas = nuevas;
+    $("tarjetas").replaceChildren(...[...nuevas.values()].map(c => c.raiz));
+    actualizaTarjetas();
+  }
+  $("s3").hidden = !visibles.length;
+  pintaParada();
+}
+function actualizaTarjetas() {
+  if ($("c3").hidden) return;
+  for (const carta of est.cartas.values()) dibuja(carta);
+}
+
+function dibuja(carta) {
+  const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
+  if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
+  ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
+  if (e.tipo === "A") { pintaMando(carta); return; }
+  const activas = t.alertas.filter(a => compara(v, a.op, a.valor)), firma = JSON.stringify(activas);
+  if (firma === carta.avisos) return;   // solo se toca si cambia
+  carta.avisos = firma;
+  carta.alertas.replaceChildren(...(activas.length ? activas.map(a => {
+    const p = document.createElement("p");
+    p.className = "tono-" + DE_ALERTA[a.icono][1];
+    p.innerHTML = icono(a.icono) + "<span></span>";
+    p.lastChild.textContent = a.texto || DE_ALERTA[a.icono][0];
+    return p;
+  }) : [Object.assign(document.createElement("p"), {className: "nada", textContent: "Ninguna alerta activa"})]));
+}
+const vacia = (carta, texto) => { carta.vista.innerHTML = '<div class="vacia"></div>'; carta.vista.firstChild.textContent = texto; };
+const fija = (carta, clase, html) => { if (!carta.vista.firstElementChild?.classList.contains(clase)) carta.vista.innerHTML = html; };
+const corto = n => n.toLocaleString("es-ES", {maximumFractionDigits: Math.abs(n) < 10 ? 2 : 1});
+const parte = (e, v) => { const [a, b] = escalaDe(e), n = numero(v); return n === null ? null : Math.min(1, Math.max(0, (n - a) / (b - a))); };
+
+/* Digital: se enciende. Analógico: se llena según la escala, de abajo arriba o de izquierda a derecha. */
+const HORIZONTALES = ["ACEX", "JOYX", "DESL", "DESV"];
+const TINTES = {blanco: "#ffffff", rojo: "#d92d20", naranja: "#f07c12", amarillo: "#f2c200", verde: "#23994b", cian: "#16b1c4", azul: "#1f63d6", morado: "#8a3fd1", violeta: "#8a3fd1", rosa: "#e85a9b", negro: "#111111", white: "#ffffff", red: "#d92d20", yellow: "#f2c200", green: "#23994b", cyan: "#16b1c4", blue: "#1f63d6", purple: "#8a3fd1", black: "#111111"};
+function vistaIcono(carta, v) {
+  const {e} = carta, tinte = e.clase === "o" ? TINTES[String(v).toLowerCase()] : null;
+  if (e.clase === "o") {
+    fija(carta, "tinte", '<svg class="tinte" viewBox="0 0 48 48"><circle cx="24" cy="24" r="17" stroke="var(--c-suave)" stroke-width="1.5"/></svg>');
+    carta.vista.querySelector("circle").setAttribute("fill", tinte || "none");
+    return;
+  }
+  const dib = icono(DE_SENSOR[e.abr] || "dato");
+  fija(carta, "dibujo", `<div class="dibujo"><div class="apagado">${dib}</div><div class="lleno">${dib}</div></div>${e.clase === "n" ? '<div class="t-escala"><span></span><span></span></div>' : ""}`);
+  const p = e.clase === "n" ? parte(e, v) ?? 0 : v === undefined || v === "" || (e.clase === "d" && v !== "1") ? 0 : 1;
+  // El dibujo no llega al borde de su cuadro: el llenado va del 8 % al 92 %.
+  const falta = p === 0 ? 100 : p === 1 ? 0 : 92 - 84 * p;
+  const lleno = carta.vista.querySelector(".lleno");
+  lleno.style.cssText = `position:absolute;inset:0;clip-path:inset(${HORIZONTALES.includes(e.abr) ? `0 ${falta}% 0 0` : `${falta}% 0 0 0`})`;
+  if (e.clase === "n") { const s = carta.vista.querySelectorAll(".t-escala span"), [a, b] = escalaDe(e); s[0].textContent = `Mín. ${corto(a)}`; s[1].textContent = `Máx. ${corto(b)}`; }
+}
+
+const punto = (cx, cy, r, g) => [cx + r * Math.sin(g * Math.PI / 180), cy - r * Math.cos(g * Math.PI / 180)].map(x => x.toFixed(1)).join(" ");
+const esAngulo = e => e.unidad === "°" && ["CABE", "ALAB", "GUIN", "BRUJ"].includes(e.abr);
+function vistaMedidor(carta, v) {
+  const {e} = carta, n = numero(v);
+  if (esAngulo(e)) {
+    const r = e.abr === "BRUJ" ? ["N", "E", "S", "O"] : ["0", "90", "180", "−90"];
+    carta.vista.innerHTML = `<svg viewBox="0 0 300 150" aria-hidden="true"><circle cx="150" cy="75" r="52" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-opacity=".35" stroke-width="2"/>
+<text x="150" y="16" text-anchor="middle">${r[0]}</text><text x="210" y="79">${r[1]}</text><text x="150" y="142" text-anchor="middle">${r[2]}</text><text x="90" y="79" text-anchor="end">${r[3]}</text>
+${n === null ? "" : `<g transform="rotate(${n} 150 75)"><path d="M150 30 159 78h-18z" fill="currentColor"/><path d="M150 116 141 78h18z" fill="currentColor" fill-opacity=".3"/></g><circle class="punto" cx="150" cy="75" r="5"/>`}</svg>`;
+    return;
+  }
+  const [a, b] = escalaDe(e), p = parte(e, v), g = p === null ? -90 : -90 + 180 * p;
+  const cero = -90 + 180 * (a < 0 && b > 0 ? -a / (b - a) : 0), [ini, fin] = g < cero ? [g, cero] : [cero, g];   // el arco parte de cero
+  carta.vista.innerHTML = `<svg viewBox="0 0 300 150" aria-hidden="true"><path d="M${punto(150, 124, 84, -90)}A84 84 0 0 1 ${punto(150, 124, 84, 90)}" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="18"/>
+${p !== null && fin - ini > .5 ? `<path d="M${punto(150, 124, 84, ini)}A84 84 0 0 1 ${punto(150, 124, 84, fin)}" fill="none" stroke="currentColor" stroke-width="18"/>` : ""}
+${p === null ? "" : `<g transform="rotate(${g.toFixed(1)} 150 124)"><path d="M150 56 155 124h-10z" fill="var(--c-tinta)"/></g><circle cx="150" cy="124" r="8" fill="var(--c-tinta)"/>`}
+<text x="66" y="146" text-anchor="middle">${corto(a)}</text><text x="150" y="20" text-anchor="middle">${corto((a + b) / 2)}</text><text x="234" y="146" text-anchor="middle">${corto(b)}</text></svg>`;
+}
+
+const hora = t => new Date(t).toLocaleTimeString("es-ES", $("muestreo").value === "0.5" ? {hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 1} : undefined);
+/* Con muchos registros se dibujan el mínimo y el máximo de cada tramo: no se pierde ningún pico. */
+function resume(pts, max = 220) {
+  if (pts.length <= max) return pts;
+  const paso = Math.ceil(pts.length / (max / 2)), r = [];
+  for (let i = 0; i < pts.length; i += paso) {
+    const tramo = pts.slice(i, i + paso), con = tramo.filter(p => p.y !== null);
+    if (!con.length) { r.push(tramo[0]); continue; }
+    const lo = con.reduce((a, p) => p.y < a.y ? p : a), hi = con.reduce((a, p) => p.y > a.y ? p : a);
+    r.push(...(lo === hi ? [lo] : lo.t < hi.t ? [lo, hi] : [hi, lo]));
+  }
+  if (r.at(-1) !== pts.at(-1)) r.push(pts.at(-1));
+  return r;
+}
+function marcas(lo, hi) {
+  const bruto = (hi - lo) / 3, base = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 5, 10].find(m => m * base >= bruto) * base;
+  const a = Math.floor(lo / paso + 1e-9), b = Math.ceil(hi / paso - 1e-9);
+  return Array.from({length: b - a + 1}, (_, i) => +((a + i) * paso).toPrecision(10));
+}
+function vistaGrafica(carta) {
+  const {e} = carta, dig = e.clase === "d";
+  const pts = est.registros.map(r => ({t: r.t, y: numero(r.v[e.codigo])})), con = pts.filter(p => p.y !== null);
+  if (con.length < 2) { carta.puntos = []; vacia(carta, "La gráfica empieza con la segunda lectura"); return; }
+  const W = Math.max(220, carta.vista.clientWidth || 290), H = 150, ab = 128, ar = 10;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of con) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+  // Un margen mínimo evita que el ruido parezca un gran cambio.
+  const minimo = e.min === null ? 1 : (e.max - e.min) * .04, falta = minimo - (hi - lo);
+  if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
+  const ys = dig ? [0, 1] : marcas(lo, hi), y0 = ys[0], y1 = ys.at(-1);
+  const rot = ys.map(y => dig ? (y ? "Sí" : "No") : y.toLocaleString("es-ES", {maximumFractionDigits: 3}));
+  const iz = Math.max(...rot.map(r => r.length)) * 6.5 + 9, de = W - 8;
+  const t0 = pts[0].t, t1 = pts.at(-1).t, X = t => iz + (t - t0) / (t1 - t0 || 1) * (de - iz), Y = y => ab - (y - y0) / (y1 - y0) * (ab - ar);
+  let d = "", corte = true, previo = null;
+  for (const p of resume(pts, dig ? Infinity : 220)) {
+    if (p.y === null) { corte = true; continue; }
+    const x = X(p.t).toFixed(1), y = Y(p.y).toFixed(1);
+    if (dig && !corte && previo === p.y && p.t !== t1) continue;
+    d += corte ? `M${x} ${y}` : dig ? `H${x}V${y}` : `L${x} ${y}`;
+    corte = false; previo = p.y;
+  }
+  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.map(a => numero(a.valor)))].filter(u => u !== null && u >= y0 && u <= y1);
+  const u = con.at(-1);
+  carta.puntos = con.map(p => ({...p, x: X(p.t), alto: Y(p.y)}));
+  const antes = carta.vista.querySelector(".grafica"), foco = antes && antes === document.activeElement;
+  carta.vista.innerHTML = `<svg class="grafica" viewBox="0 0 ${W} ${H}" tabindex="0" role="img">
+${ys.map((y, i) => `<path class="rejilla" d="M${iz} ${Y(y)}H${de}"/><text x="${iz - 6}" y="${Y(y) + 4}" text-anchor="end">${rot[i]}</text>`).join("")}
+${umbrales.map(x => `<path class="umbral" d="M${iz} ${Y(x)}H${de}"/>`).join("")}
+<text x="${iz}" y="147">${hora(t0)}</text><text x="${de}" y="147" text-anchor="end">${hora(t1)}</text>
+<path class="linea" d="${d}"/><circle class="punto" cx="${X(u.t)}" cy="${Y(u.y)}" r="5"/>${umbrales.map(x => `<text x="${de}" y="${Y(x) < 24 ? Y(x) + 13 : Y(x) - 5}" text-anchor="end" class="halo">alerta: ${corto(x)}</text>`).join("")}<g class="lupa"></g></svg><div class="globo" hidden></div>`;
+  const svg = carta.vista.firstElementChild;
+  svg.setAttribute("aria-label", `Gráfica de ${nombreDe(e)}. Usa las flechas izquierda y derecha para recorrer los valores.`);
+  svg.onpointermove = ev => { const r = svg.getBoundingClientRect(); carta.raton = (ev.clientX - r.left) / r.width * W; lupa(carta); };
+  svg.onpointerleave = () => { carta.raton = null; lupa(carta); };
+  svg.onkeydown = ev => {
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    ev.preventDefault();
+    const i = carta.raton === null ? carta.puntos.length - 1 : cercano(carta) + (ev.key === "ArrowLeft" ? -1 : 1);
+    carta.raton = carta.puntos[Math.min(carta.puntos.length - 1, Math.max(0, i))].x; lupa(carta);
+  };
+  if (foco) svg.focus({preventScroll: true});
+  svg.onblur = () => { if (svg.isConnected) { carta.raton = null; lupa(carta); } };
+  lupa(carta);
+}
+const cercano = c => c.puntos.reduce((m, p, i) => Math.abs(p.x - c.raton) < Math.abs(c.puntos[m].x - c.raton) ? i : m, 0);
+function lupa(carta) {
+  const g = carta.vista.querySelector(".lupa"), globo = carta.vista.querySelector(".globo");
+  if (!g) return;
+  globo.hidden = carta.raton === null;
+  if (carta.raton === null) { g.innerHTML = ""; return; }
+  const p = carta.puntos[cercano(carta)], ancho = carta.vista.clientWidth;
+  g.innerHTML = `<path class="cruz" d="M${p.x} 10V128"/><circle class="punto" cx="${p.x}" cy="${p.alto}" r="5"/>`;
+  const b = document.createElement("b"); escribeValor(b, carta.e, String(p.y));
+  globo.replaceChildren(b, hora(p.t));
+  globo.style.left = Math.min(ancho - globo.offsetWidth, Math.max(0, p.x < ancho / 2 ? p.x + 10 : p.x - globo.offsetWidth - 10)) + "px";
+}
+
+function vistaHistorial(carta) {
+  if (!est.registros.length) { vacia(carta, "Todavía no hay lecturas"); return; }
+  fija(carta, "t-hist", '<div class="t-hist" tabindex="0" role="region" aria-label="Últimos valores"><table><tbody></tbody></table></div>');
+  carta.vista.querySelector("tbody").replaceChildren(...est.registros.slice(-50).reverse().map(r => {
+    const tr = document.createElement("tr"), a = tr.insertCell(), b = tr.insertCell();
+    a.textContent = hora(r.t); escribeValor(b, carta.e, r.v[carta.e.codigo]);
+    return tr;
+  }));
+}
+
+/* Ventana del color de fondo: se aplica al momento. */
+function abreColor(carta) {
+  const v = $("ventana"), t = ajustes(carta.e.codigo);
+  v.innerHTML = `<h2 id="tv">Color de fondo</h2><p class="ayuda"></p><div class="colores">${Object.entries(COLORES).map(([n, c]) => `<button type="button" data-color="${c}" aria-pressed="${c === t.color}">${n}</button>`).join("")}</div>
+<label>Otro color<input type="color" id="otroColor" value="${t.color}"></label><div class="botones"><button type="button" class="principal" data-cierra>Listo</button></div>`;
+  v.querySelector(".ayuda").textContent = nombreDe(carta.e);
+  const pon = c => { t.color = c; aplicaColor(carta.raiz, c); for (const b of v.querySelectorAll("[data-color]")) b.setAttribute("aria-pressed", String(b.dataset.color === c)); guarda(); };
+  for (const b of v.querySelectorAll("[data-color]")) { b.style.background = b.dataset.color; if (b.dataset.color === COLORES.Noche) b.style.color = "#fff"; b.onclick = () => { pon(b.dataset.color); $("otroColor").value = b.dataset.color; }; }
+  $("otroColor").oninput = ev => pon(ev.target.value);
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* Ventana de alertas: se guarda solo si todo es correcto. */
+function abreAlertas(carta) {
+  const {e} = carta, t = ajustes(e.codigo), v = $("ventana");
+  v.innerHTML = `<form novalidate><h2 id="tv">Alertas</h2><p class="ayuda"></p><div id="reglas"></div><button type="button" id="otraAlerta" class="quitar">Añadir alerta</button>
+${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><div class="regla" style="grid-template-columns:1fr 1fr"><label>Mínimo<input id="escMin" inputmode="decimal" autocomplete="off"></label><label>Máximo<input id="escMax" inputmode="decimal" autocomplete="off"></label></div></fieldset>' : ""}
+<p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
+  v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Se muestran todas las alertas que se cumplan, hasta ${MAX_ALERTAS}.`;
+  const reglas = $("reglas"), otra = $("otraAlerta");
+  const renumera = () => {
+    [...reglas.children].forEach((f, i) => { f.querySelector("legend").textContent = `Alerta ${i + 1}`; });
+    otra.hidden = reglas.children.length >= MAX_ALERTAS;
+  };
+  let serie = 0;
+  const pon = a => {
+    const f = document.createElement("fieldset"), grupo = "ico" + serie++;
+    f.innerHTML = `<legend></legend><div class="regla"><label>Si el valor es<select class="op">${operadoresDe(e).map(o => `<option value="${o}">${OPERADORES[o]}</option>`).join("")}</select></label>
+<label>${e.unidad ? `Valor (${e.unidad})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : ""}>`}</label>
+<div class="ancha" role="group" aria-label="Icono"><span class="rotulo">Mostrar este icono</span><div class="iconos">${Object.entries(DE_ALERTA).map(([k, [n, tono]]) => `<label class="tono-${tono}" title="${n}"><input type="radio" name="${grupo}" value="${k}" aria-label="${n}">${icono(k)}</label>`).join("")}</div></div>
+<label class="ancha">Con este mensaje<input class="txt" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Hace mucho calor"></label></div><button type="button" class="quitar">Quitar alerta</button>`;
+    if (a.op) f.querySelector(".op").value = a.op;
+    if (a.valor !== undefined) f.querySelector(".val").value = e.clase === "n" ? a.valor.replace(".", ",") : a.valor;
+    f.querySelector(".txt").value = a.texto || "";
+    f.querySelector(`[value="${a.icono || "aviso"}"]`).checked = true;
+    f.querySelector(".quitar").onclick = () => { f.remove(); renumera(); otra.focus(); };
+    reglas.append(f); renumera();
+    return f;
+  };
+  (t.alertas.length ? t.alertas : [{}]).forEach(pon);
+  otra.onclick = () => pon({}).querySelector("select").focus();
+  if (e.clase === "n") { const [a, b] = escalaDe(e); $("escMin").value = String(a).replace(".", ","); $("escMax").value = String(b).replace(".", ","); }
+  const falla = (texto, campo) => { const p = v.querySelector(".error"); p.textContent = texto; p.hidden = false; campo.focus(); };
+  v.querySelector("form").onsubmit = ev => {
+    ev.preventDefault();
+    const alertas = [];
+    for (const [i, f] of [...reglas.children].entries()) {
+      const campo = f.querySelector(".val"), valor = campo.value.trim(), texto = f.querySelector(".txt").value.trim();
+      // Una única alerta sin rellenar equivale a no poner ninguna.
+      if (!valor && !texto && reglas.children.length === 1) continue;
+      if (!valor) return falla(`Escribe el valor de la alerta ${i + 1}, o quítala.`, campo);
+      if (e.clase === "n" && numero(valor) === null) return falla(`El valor de la alerta ${i + 1} tiene que ser un número.`, campo);
+      alertas.push({op: f.querySelector(".op").value, valor: e.clase === "n" ? String(numero(valor)) : valor, icono: f.querySelector(":checked[type=radio]").value, texto});
+    }
+    if (e.clase === "n") {
+      const a = numero($("escMin").value), b = numero($("escMax").value);
+      if (a === null || b === null || a >= b) return falla("En la escala, el mínimo tiene que ser un número menor que el máximo.", $("escMin"));
+      const [x, y] = escalaDe(e);
+      if (a !== x || b !== y) t.escala = [a, b];
+    }
+    t.alertas = alertas; carta.avisos = null;
+    rotula(carta); dibuja(carta); guarda(); v.close();
+  };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* =====================================================================
+   6. ACTUADORES: ENVÍOS Y REGLAS
+   ===================================================================== */
+const MAX_REGLAS = 3, MAX_TEXTO = 150;   // texto ya codificado: tiene que caber en una petición
+const LISTAS = {MICO: ["corazon", "feliz", "triste", "si", "no", "arriba", "abajo", "izquierda", "derecha", "nada"], QLED: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"], COLN: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"]};
+const listaDe = e => LISTAS[e.abr] || [];
+
+function limpiaEnvio(d) {
+  if (!d || typeof d !== "object") return null;
+  if (d.tipo === "fijo" && typeof d.valor === "string") return {tipo: "fijo", valor: d.valor.slice(0, 100)};
+  if (d.tipo === "sensor" && FORMATO.test(d.sensor)) return {tipo: "sensor", sensor: d.sensor, ajusta: d.ajusta === true, delante: String(d.delante ?? "").slice(0, 40)};
+  return null;
+}
+function limpiaReglas(d) {
+  const reglas = Array.isArray(d.reglas) ? d.reglas.filter(r => r && FORMATO.test(r.sensor) && Object.hasOwn(OPERADORES, r.op) && typeof r.valor === "string" && r.valor.trim())
+    .slice(0, MAX_REGLAS).map(r => ({union: r.union === "O" ? "O" : "Y", sensor: r.sensor, op: r.op, valor: r.valor.slice(0, 30)})) : [];
+  const si = limpiaEnvio(d.si);
+  return {reglas, si, no: limpiaEnvio(d.no), modo: d.modo === "reglas" && si ? "reglas" : "manual"};
+}
+
+/* Deja el valor en el formato y los límites del actuador. null = no se puede enviar. */
+function normaliza(e, v) {
+  if (e.clase === "d") return numero(v) > 0 ? "1" : "0";
+  if (e.clase === "n") { const n = numero(v); return n === null ? null : String(Math.round(Math.min(e.max, Math.max(e.min, n)))); }
+  if (e.clase === "c") { const c = String(v).replace("#", "").toUpperCase(); return /^[0-9A-F]{6}$/.test(c) ? c : null; }
+  let t = [...String(v).trim()];
+  while (encodeURIComponent(t.join("")).length > MAX_TEXTO) t.pop();
+  return t.join("");
+}
+function calculaEnvio(e, envio) {
+  if (envio.tipo === "fijo") return normaliza(e, envio.valor);
+  const v = est.valores[envio.sensor];
+  if (v === undefined || v === "") return null;
+  if (e.clase === "c") return TINTES[v.toLowerCase()] ? normaliza(e, TINTES[v.toLowerCase()]) : null;
+  if (e.clase === "n" && envio.ajusta) { const p = parte(describe(envio.sensor), v); return p === null ? null : normaliza(e, e.min + p * (e.max - e.min)); }
+  return normaliza(e, e.clase === "t" && envio.delante ? `${envio.delante} ${v}` : v);
+}
+/* De izquierda a derecha: A Y B O C se lee (A Y B) O C. Sin reglas, se cumple siempre. */
+function evalua(t) {
+  const cada = t.reglas.map(r => { const v = est.valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
+  return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : t.reglas[i].union === "O" ? a || c : a && c, true)};
+}
+
+/* Apunta un cambio para la siguiente petición. */
+function manda(codigo, valor) {
+  if (est.fase !== "conectado" || valor === null) return;
+  est.pendientes[codigo] = valor; est.mando[codigo] = valor;
+}
+const actuadores = () => est.elementos.filter(e => e.tipo === "A");
+/* Después de cada lectura. Solo se envía lo que cambia. */
+function aplicaReglas(cambios) {
+  for (const e of actuadores()) {
+    const c = e.codigo, t = ajustes(c), v = est.valores[c];
+    if (Object.hasOwn(cambios, c)) est.eco[c] = v;
+    // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
+    else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
+    if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
+    const r = evalua(t);
+    if (r.falta) continue;
+    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio);
+    if (valor !== null && valor !== est.mando[c]) manda(c, valor);
+  }
+}
+
+/* Los servos, los volúmenes y las pantallas se quedan como están: ponerlos a cero movería o borraría algo. */
+const PARADA_NO = ["SERV", "VOLU", "AVOL", "DISP", "MICO"];
+const valorParada = e => PARADA_NO.includes(e.abr) || e.clase === "t" ? null : e.clase === "c" ? "000000" : e.abr === "QLED" ? "negro" : e.clase === "o" ? "" : "0";
+function despierta() { est.prisa = true; if (est.suelta) est.suelta(); }
+function para(lista) {
+  est.pendientes = {};
+  for (const e of lista) manda(e.codigo, valorParada(e));
+  despierta();
+}
+function pintaParada() {
+  const b = $("parar"), hay = actuadores().length > 0;
+  $("barra3").hidden = !hay;
+  b.disabled = est.fase !== "conectado";
+  b.classList.toggle("reanuda", est.parado);
+  b.textContent = est.parado ? "Reanudar las reglas" : "Parar todos los actuadores";
+  $("textoParada").textContent = est.parado ? "Las reglas están en pausa." : "";
+}
+
+/* Al desconectar, los motores y las bombas no deben quedarse en marcha. */
+async function despide() {
+  const lista = actuadores().filter(e => ["MOTO", "MENC", "BOMB"].includes(e.abr) && numero(est.valores[e.codigo]));
+  if (est.fase === "conectado" && (lista.length || Object.keys(est.pendientes).length) && !est.fallos) {
+    $("desconectar").disabled = true;
+    if (lista.length) mensaje("Parando los motores antes de desconectar…");
+    est.parado = true; para(lista);
+    const limite = performance.now() + 3000, sesion = est.sesion;
+    while (sesion === est.sesion && performance.now() < limite && lista.some(e => Object.hasOwn(est.pendientes, e.codigo) || Object.hasOwn(est.enVuelo, e.codigo))) await pausa(30);
+    if (sesion !== est.sesion) return;
+  }
+  desconectar();
+}
+
+/* ---------- Dibujos ---------- */
+const DIBUJOS_5x5 = {corazon: "01010 11111 11111 01110 00100", feliz: "00000 01010 00000 10001 01110", triste: "00000 01010 00000 01110 10001", si: "00000 00001 00010 10100 01000", no: "10001 01010 00100 01010 10001",
+  arriba: "00100 01110 10101 00100 00100", abajo: "00100 00100 10101 01110 00100", izquierda: "00100 01000 11111 01000 00100", derecha: "00100 00010 11111 00010 00100", nada: "00000 00000 00000 00000 00000"};
+const APAGADO = "#c3ccd0";
+const hexDe = v => /^[0-9a-f]{6}$/i.test(v || "") && !/^0{6}$/.test(v) ? "#" + v : null;
+const bombilla = (x, color, fuerza) => `<g transform="translate(${x} 10)"><circle cx="0" cy="50" r="62" fill="${color}" opacity="${(fuerza * .3).toFixed(2)}"/><path d="M-20 88c0-12-16-20-16-42a36 36 0 0 1 72 0c0 22-16 30-16 42z" fill="${APAGADO}" stroke="var(--c-suave)" stroke-width="2.500"/><path d="M-20 88c0-12-16-20-16-42a36 36 0 0 1 72 0c0 22-16 30-16 42z" fill="${color}" opacity="${fuerza.toFixed(2)}"/><path d="M-17 97h34M-13 106h26M-7 115h14" stroke="var(--c-suave)" stroke-width="5" stroke-linecap="round"/></g>`;
+const led = (x, y, r, color) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${color || APAGADO}" stroke="var(--c-suave)" stroke-width="1.500"/>`;
+/* Color y número de LED encendidos son dos códigos del mismo módulo: el dibujo usa los dos. */
+const PAREJAS = {TSEI: ["NSEI", 6], ANIL: ["NANI", 12], TTRE: ["NTRE", 30]};
+const DE_PAREJA = Object.fromEntries(Object.entries(PAREJAS).map(([c, [n]]) => [n, c]));
+
+function dibujaTira(e) {
+  const abrColor = DE_PAREJA[e.abr] || e.abr, [abrNum, total] = PAREJAS[abrColor];
+  const cod = a => e.codigo[0] + a + e.codigo[5], hay = c => est.elementos.some(x => x.codigo === c);
+  const color = hay(cod(abrColor)) ? hexDe(est.valores[cod(abrColor)]) : "#f5b800";
+  const n = hay(cod(abrNum)) ? numero(est.valores[cod(abrNum)]) ?? 0 : total;
+  let s = "";
+  for (let i = 0; i < total; i++) {
+    const c = i < n ? color : null;
+    if (total === 12) { const [x, y] = punto(150, 75, 54, i * 30).split(" ").map(Number); s += led(x, y, 11, c); }
+    else if (total === 6) s += led(45 + i * 42, 75, 16, c);
+    else s += led(33 + (i % 10) * 26, 45 + Math.floor(i / 10) * 30, 10, c);
+  }
+  return s;
+}
+function dibujoActuador(e, v) {
+  const n = numero(v) ?? 0, a = e.abr, encendido = e.clase === "d" ? v === "1" : n !== 0;
+  if (a === "MOTO" || a === "MENC") {
+    const r = Math.abs(n) / e.max;
+    return `<g class="gira ${n < 0 ? "atras" : ""} ${n ? "" : "quieto"}" style="--vel:${(.5 / Math.max(.08, r)).toFixed(2)}s"><circle cx="150" cy="62" r="50" fill="currentColor" fill-opacity=".15" stroke="currentColor" stroke-width="9"/><path d="M150 18v88M112 40l76 44M112 84l76-44" stroke="currentColor" stroke-width="5"/><circle cx="150" cy="24" r="6" fill="var(--c-tinta)"/></g><circle cx="150" cy="62" r="9" fill="var(--c-tinta)"/><text class="texto" x="150" y="142" text-anchor="middle">${!n ? "Parado" : n > 0 ? "Hacia delante" : "Hacia atrás"}</text>`;
+  }
+  if (a === "BOMB") {
+    const vel = (.7 / Math.max(.1, n / e.max)).toFixed(2), agua = n ? `<path class="fluye" style="--vel:${vel}s" d="M34 86H112M188 50H246V116" fill="none" stroke="#1f78c8" stroke-width="8"/>` : "";
+    return `<path d="M34 86H112M188 50H246V100" fill="none" stroke="var(--c-suave)" stroke-opacity=".35" stroke-width="18"/>${agua}<circle cx="150" cy="68" r="44" fill="var(--c-fondo)" stroke="currentColor" stroke-width="7"/><g class="gira ${n ? "" : "quieto"}" style="--vel:${vel}s"><circle cx="150" cy="68" r="31" fill="currentColor" fill-opacity=".12"/><path d="M150 68c0-14 8-24 18-26M150 68c12 7 17 19 13 29M150 68c-12 7-25 6-32-3" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></g><circle cx="150" cy="68" r="7" fill="var(--c-tinta)"/><text class="texto" x="150" y="142" text-anchor="middle">${n ? "Bombeando" : "Parada"}</text>`;
+  }
+  if (a === "SERV") return `<path d="M${punto(150, 112, 84, -90)}A84 84 0 0 1 ${punto(150, 112, 84, 90)}" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="6"/>${[0, 45, 90, 135, 180].map(g => { const [x, y] = punto(150, 112, 100, g - 90).split(" "); return `<text x="${x}" y="${+y + 4}" text-anchor="middle">${g}</text>`; }).join("")}<rect x="120" y="98" width="60" height="42" rx="6" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="3"/><g transform="rotate(${n - 90} 150 112)"><path d="M144 112V40a6 6 0 0 1 12 0v72z" fill="currentColor"/></g><circle cx="150" cy="112" r="11" fill="var(--c-tinta)"/>`;
+  if (PAREJAS[a] || DE_PAREJA[a]) return dibujaTira(e);
+  if (a === "LEDT") return [0, 1, 2, 3, 4].map(i => led(54 + i * 48, 75, 18, hexDe(v))).join("");
+  if (a === "ULED") return [100, 200].map(x => `<circle cx="${x}" cy="75" r="40" fill="${APAGADO}" stroke="var(--c-suave)" stroke-width="2"/><circle cx="${x}" cy="75" r="40" fill="#1f63d6" opacity="${n / 100}"/><circle cx="${x}" cy="75" r="22" fill="var(--c-fondo)" stroke="var(--c-suave)" stroke-width="2"/>`).join("");
+  if (/^SEM[RAV]$/.test(a)) return `<rect x="120" y="4" width="60" height="142" rx="12" fill="#22343c"/>` + [["R", "#ff4034"], ["A", "#ffc21a"], ["V", "#3bd06b"]].map(([l, c], i) => `<circle cx="150" cy="${29 + i * 46}" r="18" fill="${est.valores["MSEM" + l + e.codigo[5]] === "1" ? c : "#4a5b63"}"${a[3] === l ? ' stroke="#fff" stroke-width="3"' : ""}/>`).join("");
+  if (/^LED[IM]$/.test(a)) return bombilla(150, "#f5b800", encendido ? 1 : 0);
+  if (/^LED[VPA]$/.test(a)) return bombilla(150, "#f5b800", n / 100);
+  if (a === "LEDR" || a === "LRGB") return bombilla(150, hexDe(v) || APAGADO, hexDe(v) ? 1 : 0);
+  if (a === "QLED") { const c = String(v).toLowerCase(), h = c === "negro" ? null : TINTES[c]; return bombilla(150, h || APAGADO, h ? 1 : 0); }
+  if (a === "ADIG") return `<circle cx="150" cy="75" r="58" fill="${encendido ? "#2e9e5b" : APAGADO}" stroke="var(--c-suave)" stroke-width="3"/><path d="M150 42v34M128 56a31 31 0 1 0 44 0" fill="none" stroke="${encendido ? "#fff" : "#4a5b63"}" stroke-width="8" stroke-linecap="round"/>`;
+  if (a === "AANA") return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => `<rect x="${32 + i * 24}" y="${108 - i * 9}" width="18" height="${28 + i * 9}" rx="3" fill="${n > i * 10 ? "#2e9e5b" : APAGADO}" stroke="var(--c-suave)" stroke-width="1.500"/>`).join("");
+  if (a === "RELE") return `<path d="M30 100h75M195 100h75" stroke="currentColor" stroke-width="7" stroke-linecap="round"/><g transform="rotate(${encendido ? 0 : -32} 105 100)"><path d="M105 100h90" stroke="currentColor" stroke-width="7" stroke-linecap="round"/></g><circle cx="105" cy="100" r="9" fill="var(--c-tinta)"/><circle cx="195" cy="100" r="9" fill="var(--c-tinta)"/><text class="texto" x="150" y="140" text-anchor="middle">${encendido ? "Circuito cerrado" : "Circuito abierto"}</text>`;
+  // Zumbadores, altavoces y volumen: hasta tres ondas.
+  const ondas = e.clase === "d" ? (encendido ? 3 : 0) : e.clase === "o" ? (v ? 3 : 0) : Math.ceil(n / e.max * 3);
+  return `<g transform="translate(70 11) scale(2.600)"><path d="M4 18h9l12-10v32L13 30H4z" fill="currentColor" fill-opacity=".2" stroke="currentColor" stroke-width="2.500" stroke-linejoin="round"/>${["M31 18a9 9 0 0 1 0 12", "M36 13a17 17 0 0 1 0 22", "M41 8a25 25 0 0 1 0 32"].map((d, i) => `<path d="${d}" fill="none" stroke="${i < ondas ? "currentColor" : "var(--c-suave)"}" stroke-opacity="${i < ondas ? 1 : .3}" stroke-width="3" stroke-linecap="round"/>`).join("")}</g>`;
+}
+function vistaActuador(carta, v) {
+  const {e} = carta, dig = e.abr === "DISP";
+  const mapa = e.abr === "MICO" ? DIBUJOS_5x5[String(v || "nada").toLowerCase()] : null;
+  // Los módulos con varios códigos dependen también de los valores de sus compañeros.
+  const firma = "x" + v + (PAREJAS[e.abr] || DE_PAREJA[e.abr] || e.abr.startsWith("SEM") ? JSON.stringify(est.valores) : "");
+  if (carta.vista.firstElementChild?.classList.contains("act") && carta.firma === firma) return;
+  carta.firma = firma;
+  if (e.clase === "t" || dig || (e.abr === "MICO" && !mapa)) {
+    carta.vista.innerHTML = `<div class="act"><div class="pantalla ${dig ? "cifras" : ""}"></div></div>`;
+    carta.vista.querySelector(".pantalla").textContent = String(v ?? "").replaceAll("|", "\n");
+    return;
+  }
+  const dentro = mapa ? `<rect x="84" y="4" width="132" height="142" rx="10" fill="#10222b"/>` + mapa.split(" ").map((f, y) => [...f].map((p, x) => `<rect x="${95 + x * 23}" y="${20 + y * 23}" width="18" height="18" rx="4" fill="${p === "1" ? "#ff5a4d" : "#2c424c"}"/>`).join("")).join("") : dibujoActuador(e, v);
+  carta.vista.innerHTML = `<div class="act"><svg viewBox="0 0 300 150" aria-hidden="true">${dentro}</svg></div>`;
+}
+
+/* ---------- Control manual ---------- */
+function creaMando(carta) {
+  const {e, raiz} = carta, c = e.codigo, caja = document.createElement("fieldset");
+  caja.className = "t-mando";
+  caja.innerHTML = `<legend class="oculto">Control</legend><div class="modos"><button type="button" data-modo="manual">Manual</button><button type="button" data-modo="reglas">Reglas</button></div><div class="control"></div><div class="frase"></div>`;
+  raiz.querySelector(".t-alertas").replaceWith(caja);
+  carta.mando = caja; carta.control = caja.querySelector(".control"); carta.frase = caja.querySelector(".frase");
+  for (const b of caja.querySelectorAll("[data-modo]")) b.onclick = () => {
+    const t = ajustes(c);
+    if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
+    t.modo = b.dataset.modo; delete est.mando[c]; guarda(); dibuja(carta);
+  };
+  const envia = v => { manda(c, normaliza(e, v)); dibuja(carta); }, k = carta.control;
+  if (e.clase === "d") {
+    k.innerHTML = '<label class="interruptor"><input type="checkbox" role="switch"><span></span></label>';
+    const i = k.querySelector("input"), s = k.querySelector("span");
+    i.onchange = () => { s.textContent = i.checked ? "Encendido" : "Apagado"; envia(i.checked ? "1" : "0"); };
+    carta.sincroniza = v => { i.checked = v === "1"; s.textContent = i.checked ? "Encendido" : "Apagado"; };
+  } else if (e.clase === "n") {
+    k.innerHTML = `<input type="range" min="${e.min}" max="${e.max}" step="${e.max >= 5000 ? 10 : 1}"><input class="num" type="number" min="${e.min}" max="${e.max}">${e.min < 0 ? '<button type="button" class="cero">Cero</button>' : ""}`;
+    const [r, n] = k.querySelectorAll("input"), cero = k.querySelector("button");
+    r.setAttribute("aria-label", "Valor"); n.setAttribute("aria-label", `Valor de ${e.min} a ${e.max}`);
+    r.onpointerdown = () => { carta.arrastra = true; }; r.onpointerup = r.onpointercancel = () => { carta.arrastra = false; };
+    r.oninput = () => { n.value = r.value; envia(r.value); };
+    n.onchange = () => { const v = normaliza(e, n.value); if (v !== null) { n.value = r.value = v; envia(v); } };
+    if (cero) cero.onclick = () => { n.value = r.value = 0; envia("0"); };
+    carta.sincroniza = v => { if (carta.arrastra || document.activeElement === n || numero(v) === null) return; r.value = v; n.value = v; };
+  } else if (e.clase === "c") {
+    k.innerHTML = '<input type="color" aria-label="Color" value="#ff0000"><button type="button">Encender</button><button type="button">Apagar</button>';
+    const i = k.querySelector("input"), [on, off] = k.querySelectorAll("button");
+    i.oninput = () => envia(i.value); on.onclick = () => envia(i.value); off.onclick = () => envia("000000");
+    carta.sincroniza = v => { if (hexDe(v) && document.activeElement !== i) i.value = hexDe(v).toLowerCase(); };
+  } else {
+    const l = listaDe(e);
+    k.innerHTML = `<input class="txt" maxlength="100" autocomplete="off" aria-label="${e.clase === "o" ? "Nombre" : "Texto"}"${l.length ? ` list="l-${c}"` : ""}><button type="button">Enviar</button>${l.length ? `<datalist id="l-${c}">${l.map(x => `<option value="${x}">`).join("")}</datalist>` : ""}${/^(OLED|PTEX|LCDT)$/.test(e.abr) ? '<span class="ayuda">El signo | separa las líneas.</span>' : ""}`;
+    const i = k.querySelector("input"), ok = () => envia(i.value);
+    k.querySelector("button").onclick = ok; i.onkeydown = ev => { if (ev.key === "Enter") ok(); };
+    carta.sincroniza = () => {};
+  }
+}
+
+const textoValor = (e, v) => { if (v === "") return "vacío"; const s = document.createElement("span"); escribeValor(s, e, v); return e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : s.textContent; };
+const textoRegla = r => { const s = describe(r.sensor); return `«${nombreDe(s)}» es ${OPERADORES[r.op]} ${s.clase === "o" || s.clase === "t" ? r.valor : textoValor(s, r.valor)}`; };
+const textoEnvio = (e, x) => x.tipo === "fijo" ? textoValor(e, normaliza(e, x.valor) ?? "") : `${x.delante ? `«${x.delante}» y ` : ""}el valor de «${nombreDe(describe(x.sensor))}»${x.ajusta && e.clase === "n" ? ", ajustado a su escala" : ""}`;
+
+function pintaMando(carta) {
+  const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo], auto = t.modo === "reglas";
+  const espera = Object.hasOwn(est.pendientes, e.codigo) || Object.hasOwn(est.enVuelo, e.codigo);
+  carta.raiz.querySelector(".t-pie span").textContent = espera ? "Valor actual · enviando un cambio" : "Valor actual";
+  carta.mando.disabled = est.fase !== "conectado";
+  for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
+  carta.control.hidden = auto; carta.frase.hidden = !auto;
+  if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
+  const r = evalua(t), vivo = est.fase === "conectado" && !est.parado;
+  const firma = JSON.stringify([t, r, vivo, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
+  if (firma === carta.firmaFrase) return;
+  carta.firmaFrase = firma;
+  const p = (clase, texto) => Object.assign(document.createElement("p"), {className: clase, textContent: texto}), partes = [];
+  if (est.parado) partes.push(p("pausa", "En pausa"));
+  if (!t.reglas.length) partes.push(p("", "Siempre:"));
+  t.reglas.forEach((x, i) => {
+    const d = document.createElement("div"), tres = t.reglas.length === 3;
+    d.className = "cond";
+    d.innerHTML = `<svg viewBox="0 0 20 20" role="img" aria-label="${r.cada[i] === null ? "Sin dato" : r.cada[i] ? "Se cumple" : "No se cumple"}">${r.cada[i] ? '<circle cx="10" cy="10" r="9" fill="var(--c-trazo)"/><path d="M5.500 10.500l3 3 6-7" fill="none" stroke="var(--c-fondo)" stroke-width="2.200"/>' : `<circle cx="10" cy="10" r="8" fill="none" stroke="var(--c-suave)" stroke-width="2"/>${r.cada[i] === null ? "" : '<path d="M7 7l6 6M13 7l-6 6" stroke="var(--c-suave)" stroke-width="2"/>'}`}</svg><span></span>`;
+    d.lastChild.textContent = `${i ? x.union : "Si"} ${tres && !i ? "(" : ""}${textoRegla(x)}${tres && i === 1 ? ")" : ""}${r.cada[i] === null ? " (sin dato)" : ""}`;
+    partes.push(d);
+  });
+  const ahora = vivo && !r.falta && est.registros.length > 0;
+  partes.push(p("envia" + (ahora && r.cumple ? " ahora" : ""), `Enviar ${textoEnvio(e, t.si)}`));
+  if (t.reglas.length) partes.push(p("envia" + (ahora && !r.cumple ? " ahora" : ""), t.no ? `Si no, enviar ${textoEnvio(e, t.no)}` : "Si no, no enviar nada"));
+  carta.frase.replaceChildren(...partes);
+}
+
+/* ---------- Ventana de reglas ---------- */
+const opcion = (valor, texto, elegido) => { const o = new Option(texto, valor); o.selected = valor === elegido; return o; };
+function rellenaSensores(sel, elegido, filtro = () => true) {
+  const lista = est.elementos.filter(x => x.tipo === "S" && filtro(x));
+  for (const s of lista) sel.add(opcion(s.codigo, `${nombreDe(s)} (${s.codigo})`, elegido));
+  if (elegido && !lista.some(s => s.codigo === elegido)) sel.add(opcion(elegido, `${nombreDe(describe(elegido))} (${elegido}), no conectado`, elegido));
+}
+/* Campo para escribir un valor de un sensor o de un actuador, según su naturaleza. */
+function campoValor(e, valor) {
+  let c;
+  if (e.clase === "d") { c = document.createElement("select"); c.add(new Option(palabra(e, "1"), "1")); c.add(new Option(palabra(e, "0"), "0")); if (valor !== undefined) c.value = valor === "0" ? "0" : "1"; }
+  else {
+    c = document.createElement("input"); c.autocomplete = "off"; c.maxLength = e.tipo === "A" ? 100 : 30;
+    if (e.clase === "c") { c.type = "color"; c.value = hexDe(valor)?.toLowerCase() || (valor ? "#000000" : "#ff0000"); }
+    else if (e.clase === "n") { c.inputMode = "decimal"; c.value = (valor ?? "").replace(".", ","); }
+    else { c.value = valor ?? ""; if (listaDe(e).length) { c.setAttribute("list", "l-ventana-" + e.abr); if (!$("l-ventana-" + e.abr)) { const d = document.createElement("datalist"); d.id = "l-ventana-" + e.abr; for (const x of listaDe(e)) d.append(new Option("", x)); $("ventana").firstElementChild.append(d); } } }
+  }
+  c.classList.add("val");
+  return c;
+}
+const etiqueta = (texto, campo, clase = "") => { const l = document.createElement("label"); l.className = clase; l.append(texto, campo); return l; };
+class ErrorCampo extends Error { constructor(texto, campo) { super(texto); this.campo = campo; } }
+
+function editorEnvio(e, titulo, envio, conNada) {
+  const f = document.createElement("fieldset"), tipo = document.createElement("select"), hueco = document.createElement("div");
+  f.innerHTML = "<legend></legend>"; f.firstChild.textContent = titulo; hueco.className = "regla"; hueco.style.marginTop = "12px";
+  const cabe = x => e.clase === "c" ? x.abr === "COLN" : e.clase === "n" ? x.clase === "n" : e.clase === "d" ? x.clase === "n" || x.clase === "d" : true;
+  const actual = envio ? envio.tipo : conNada ? "nada" : "fijo";
+  if (conNada) tipo.add(opcion("nada", "No enviar nada", actual));
+  tipo.add(opcion("fijo", {d: "Encendido o apagado", n: "Un número fijo", c: "Un color fijo", t: "Un texto fijo", o: "Un nombre fijo"}[e.clase], actual));
+  if (actual === "sensor" || est.elementos.some(x => x.tipo === "S" && cabe(x))) tipo.add(opcion("sensor", "El valor de un sensor", actual));
+  f.append(etiqueta("Enviar", tipo), hueco);
+  let lee;
+  const pinta = () => {
+    hueco.textContent = ""; hueco.hidden = tipo.value === "nada";
+    if (tipo.value === "nada") lee = () => null;
+    else if (tipo.value === "fijo") {
+      const c = campoValor(e, envio?.tipo === "fijo" ? envio.valor : undefined);
+      hueco.append(etiqueta(e.clase === "n" ? `Número de ${corto(e.min)} a ${corto(e.max)}${e.unidad ? ` (${e.unidad})` : ""}` : "Valor", c, "ancha"));
+      lee = () => {
+        const n = numero(c.value);
+        if (e.clase === "n" && (n === null || n < e.min || n > e.max)) throw new ErrorCampo(`Escribe un número de ${corto(e.min)} a ${corto(e.max)}.`, c);
+        if (e.clase === "o" && !c.value.trim()) throw new ErrorCampo("Escribe el nombre que se envía.", c);
+        return {tipo: "fijo", valor: normaliza(e, c.value)};
+      };
+    } else {
+      const s = document.createElement("select"), previo = envio?.tipo === "sensor" ? envio : null;
+      rellenaSensores(s, previo?.sensor, cabe);
+      hueco.append(etiqueta("Sensor", s, "ancha"));
+      const extra = document.createElement("input");
+      if (e.clase === "n") { extra.type = "checkbox"; extra.checked = previo ? previo.ajusta : true; const l = etiqueta("", extra, "ancha casilla"); l.append(`Ajustar la escala del sensor a la del actuador (${corto(e.min)} a ${corto(e.max)})`); hueco.append(l); }
+      if (e.clase === "t") { extra.maxLength = 40; extra.value = previo?.delante || ""; extra.placeholder = "Por ejemplo: Temperatura:"; hueco.append(etiqueta("Texto delante del valor (opcional)", extra, "ancha")); }
+      if (e.clase === "d") hueco.append(Object.assign(document.createElement("p"), {className: "ayuda ancha", textContent: "Cero apaga. Cualquier valor mayor que cero enciende."}));
+      lee = () => ({tipo: "sensor", sensor: s.value, ajusta: e.clase === "n" && extra.checked, delante: e.clase === "t" ? extra.value.trim() : ""});
+    }
+  };
+  tipo.onchange = pinta; pinta();
+  return {nodo: f, lee: () => lee()};
+}
+
+function abreReglas(carta) {
+  const {e} = carta, t = ajustes(e.codigo), v = $("ventana");
+  v.innerHTML = `<form novalidate><h2 id="tv">Reglas</h2><p class="ayuda"></p><div id="reglas"></div><p id="sinReglas" class="ayuda" style="margin-top:12px">Sin reglas, el valor se envía siempre.</p><button type="button" id="otraRegla" class="quitar">Añadir regla</button><div id="envios"></div>
+<p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
+  v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Hasta ${MAX_REGLAS} reglas, que se leen en orden: (1 y 2) o 3.`;
+  const caja = $("reglas"), otra = $("otraRegla"), hay = est.elementos.some(x => x.tipo === "S");
+  const renumera = () => {
+    [...caja.children].forEach((d, i) => { d.querySelector("legend").textContent = `Regla ${i + 1}`; d.querySelector(".union").parentElement.hidden = i === 0; });
+    otra.hidden = caja.children.length >= MAX_REGLAS || !hay; $("sinReglas").hidden = caja.children.length > 0;
+  };
+  const pon = r => {
+    const d = document.createElement("div");
+    d.innerHTML = `<label><span class="oculto">Unión con la regla anterior</span><select class="union"><option value="Y">Y además</option><option value="O">O bien</option></select></label><fieldset><legend></legend><div class="regla"><label class="ancha">Sensor<select class="sensor"></select></label><label>Es<select class="op"></select></label></div><button type="button" class="quitar">Quitar regla</button></fieldset>`;
+    const s = d.querySelector(".sensor"), op = d.querySelector(".op"), g = d.querySelector(".regla");
+    d.querySelector(".union").value = r.union || "Y";
+    rellenaSensores(s, r.sensor);
+    const cambia = (o, valor) => {
+      const x = describe(s.value);
+      op.replaceChildren(...operadoresDe(x).map(k => opcion(k, OPERADORES[k], o)));
+      g.querySelector(".cv")?.remove();
+      g.append(etiqueta(x.unidad ? `Valor (${x.unidad})` : "Valor", campoValor(x, valor), "cv"));
+    };
+    s.onchange = () => cambia(op.value); cambia(r.op, r.valor);
+    d.querySelector(".quitar").onclick = () => { d.remove(); renumera(); otra.focus(); };
+    caja.append(d); renumera();
+    return d;
+  };
+  (t.si ? t.reglas : hay ? [{}] : []).forEach(pon);
+  renumera();
+  otra.onclick = () => pon({}).querySelector(".sensor").focus();
+  const si = editorEnvio(e, "Si se cumple", t.si, false), no = editorEnvio(e, "Si no se cumple", t.no, true);
+  $("envios").append(si.nodo, no.nodo);
+  v.querySelector("form").onsubmit = ev => {
+    ev.preventDefault();
+    try {
+      const reglas = [...caja.children].map((d, i) => {
+        const x = describe(d.querySelector(".sensor").value), campo = d.querySelector(".val"), valor = campo.value.trim();
+        if (!valor) throw new ErrorCampo(`Escribe el valor de la regla ${i + 1}, o quítala.`, campo);
+        if (x.clase === "n" && numero(valor) === null) throw new ErrorCampo(`El valor de la regla ${i + 1} tiene que ser un número.`, campo);
+        return {union: d.querySelector(".union").value, sensor: x.codigo, op: d.querySelector(".op").value, valor: x.clase === "n" ? String(numero(valor)) : valor};
+      });
+      Object.assign(t, {si: si.lee(), no: reglas.length ? no.lee() : null, reglas, modo: "reglas"});
+    } catch (x) {
+      if (!(x instanceof ErrorCampo)) throw x;
+      const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;
+    }
+    delete est.mando[e.codigo]; delete est.pendientes[e.codigo];
+    rotula(carta); dibuja(carta); guarda(); v.close();
+  };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* =====================================================================
+   7. ARCHIVOS: DATOS EN CSV Y CONTROL
+   ===================================================================== */
+const FORMATO_CONTROL = "panel-iot-escolar", MARCA_ORDEN = "\uFEFF";   // la marca hace que Excel lea bien las tildes
+const dos = n => String(n).padStart(2, "0");
+
+function descarga(nombre, contenido, tipo) {
+  const url = URL.createObjectURL(new Blob([contenido], {type: tipo})), a = document.createElement("a");
+  a.href = url; a.download = nombre;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+function nombreArchivo(que, extension) {
+  const f = new Date(), placa = {A: "arduino", C: "cyberpi", M: "microbit"}[est.placa || $("placa").value];
+  return `${que}-${placa}-${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}-${dos(f.getHours())}${dos(f.getMinutes())}.${extension}`;
+}
+
+/* Punto y coma y coma decimal: así lo abre bien un Excel en español. */
+function celda(e, v) {
+  if (v === undefined || v === "") return "";
+  if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v)).replace(".", ",");
+  // Sin la almohadilla, Excel convertiría un color como 001E10 en un número.
+  if (e.clase === "c") return "#" + v;
+  let t = String(v);
+  if (/^[=+\-@\t\r]/.test(t) && numero(t) === null) t = "'" + t;   // que no se tome por una fórmula
+  return /[;"\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+}
+function creaCsv() {
+  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos;
+  // Las décimas solo se escriben si hay más de una lectura por segundo.
+  const decimas = est.registros.some((r, i) => i && r.t - est.registros[i - 1].t < 950);
+  const fecha = t => { const f = new Date(t); return `${dos(f.getDate())}/${dos(f.getMonth() + 1)}/${f.getFullYear()} ${dos(f.getHours())}:${dos(f.getMinutes())}:${dos(f.getSeconds())}${decimas ? "," + Math.floor(f.getMilliseconds() / 100) : ""}`; };
+  const filas = [["Fecha y hora", ...columnas.map(e => e.codigo)].join(";")];
+  for (const r of est.registros) filas.push([fecha(r.t), ...columnas.map(e => celda(e, r.v[e.codigo]))].join(";"));
+  return MARCA_ORDEN + filas.join("\r\n") + "\r\n";
+}
+
+function creaControl() {
+  const placa = est.placa || $("placa").value, mia = c => c[0] === placa;
+  const codigos = est.elementos.length ? est.elementos.map(e => e.codigo) : [];
+  const elementos = Object.fromEntries([...new Set([...codigos, ...[...est.ocultos].filter(mia)])].map(c => [c, !est.ocultos.has(c)]));
+  return {formato: FORMATO_CONTROL, version: 1, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
+    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c)))};
+}
+
+/* Todo se comprueba antes de cambiar nada: un archivo erróneo no estropea lo que hay. */
+function leeControl(texto) {
+  let d;
+  try { d = JSON.parse(texto.replace(MARCA_ORDEN, "")); } catch (e) { throw new ErrorPanel("El archivo no se puede leer. Elige uno guardado con «Descargar control»."); }
+  if (!d || d.formato !== FORMATO_CONTROL || !Object.hasOwn(NOMBRES, d.placa)) throw new ErrorPanel("Este archivo no es un control del panel. Elige uno guardado con «Descargar control».");
+  if (d.version > 1) throw new ErrorPanel("Este control se guardó con una versión más nueva del panel.");
+  const mios = o => Object.entries(o && typeof o === "object" ? o : {}).filter(([c]) => FORMATO.test(c) && c[0] === d.placa);
+  return {placa: d.placa, muestreo: [...$("muestreo").options].some(o => +o.value === d.muestreo) ? String(d.muestreo) : null,
+    registros: Number.isFinite(d.registros) ? Math.min(5000, Math.max(10, Math.round(d.registros))) : null,
+    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)])};
+}
+function aplicaControl(d) {
+  if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
+  const otra = c => c[0] !== d.placa;
+  est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
+  est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
+  if (d.muestreo) $("muestreo").value = d.muestreo;
+  if (d.registros) $("registros").value = d.registros;
+  if (est.fase === "desconectado") {
+    $("placa").value = d.placa; adapta();
+    if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; est.registros = []; est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
+  }
+  est.mando = {}; est.pendientes = {};
+  recorta();
+  if (est.elementos.length) { pintaInventario(); if (est.registros.length) pintaValores(); }
+  bloquea(); guarda();
+  const faltan = est.elementos.length ? d.elementos.filter(([c, ver]) => ver && !est.elementos.some(e => e.codigo === c)).map(([c]) => c) : [];
+  mensaje(`Control cargado para ${NOMBRES[d.placa]}.` + (faltan.length ? ` La placa conectada no tiene: ${faltan.join(", ")}.` : est.elementos.length ? "" : " Se aplicará al conectar la placa."), faltan.length ? "aviso" : "");
+}
+function pintaArchivos() {
+  $("bajarDatos").disabled = !est.registros.length;
+  $("bajarControl").disabled = !est.elementos.length;
+  $("cargarControl").disabled = est.fase === "conectando";
+}
+
+/* =====================================================================
+   8. ACCIONES
+   ===================================================================== */
+const FABRICANTE = {A: [0x2341, 0x2a03], C: [0x1a86], M: [0x0d28]};
+async function conectarUsb(todos) {
+  const placa = $("placa").value;
+  let puerto;
+  try {
+    puerto = await navigator.serial.requestPort(todos ? {} : {filters: FABRICANTE[placa].map(usbVendorId => ({usbVendorId}))});
+  } catch (e) {
+    mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos.", "aviso");
+    $("todosPuertos").hidden = false;
+    return;
+  }
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+}
+$("conectar").onclick = () => {
+  guarda();
+  const modo = $("modo").value;
+  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value), false);
+  else if (modo === "usb") conectarUsb(false);
+  else {
+    const ip = $("ip").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!/^[\w.-]+(:\d+)?$/.test(ip)) { mensaje("Escribe la dirección IP de la placa.", "mal"); $("ip").focus(); return; }
+    conectar(new EnlaceRed(ip, $("clave").value), false);
+  }
+};
+$("todosPuertos").onclick = () => conectarUsb(true);
+$("desconectar").onclick = despide;
+$("bajarDatos").onclick = () => descarga(nombreArchivo("datos", "csv"), creaCsv(), "text/csv;charset=utf-8");
+$("bajarControl").onclick = () => descarga(nombreArchivo("control", "json"), JSON.stringify(creaControl(), null, 1), "application/json");
+$("cargarControl").onclick = () => $("archivo").click();
+$("archivo").onchange = async () => {
+  const f = $("archivo").files[0];
+  $("archivo").value = "";
+  if (!f) return;
+  try {
+    if (f.size > 1e6) throw new ErrorPanel("El archivo es demasiado grande para ser un control del panel.");
+    aplicaControl(leeControl(await f.text()));
+  } catch (e) {
+    if (!(e instanceof ErrorPanel)) throw e;
+    mensaje(e.message, "mal");
+  }
+};
+$("parar").onclick = () => {
+  if (est.parado) { est.parado = false; est.mando = {}; despierta(); }
+  else { para(actuadores()); est.parado = actuadores().some(e => ajustes(e.codigo).modo === "reglas" && !est.ocultos.has(e.codigo)); }
+  pintaParada(); actualizaTarjetas();
+};
+$("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
+$("muestreo").onchange = $("ip").onchange = $("prefijo").onchange = guarda;
+$("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); if (est.elementos.length) pintaPie(); guarda(); };
+$("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };
+$("marcar").onclick = () => marca(true);
+$("desmarcar").onclick = () => marca(false);
+$("lista").onchange = e => {
+  const c = e.target.closest("tr").dataset.c;
+  e.target.checked ? est.ocultos.delete(c) : est.ocultos.add(c);
+  pintaPie(); guarda();
+};
+
+for (const b of document.querySelectorAll(".plegar")) b.onclick = () => { pliega(b, b.getAttribute("aria-expanded") === "false"); actualizaTarjetas(); guarda(); };
+// Primer clic: ascendente. Segundo: descendente. Tercero: orden original.
+for (const b of document.querySelectorAll("[data-orden]")) b.onclick = () => {
+  const o = est.orden, c = b.dataset.orden;
+  est.orden = o.campo !== c ? {campo: c, sentido: 1} : o.sentido === 1 ? {campo: c, sentido: -1} : {campo: "", sentido: 1};
+  ordena();
+};
+
+/* Busca placas llamando a las 254 direcciones de la red. */
+$("buscar").onclick = async () => {
+  const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})(\.\d{0,3})?$/.exec($("prefijo").value.trim());
+  if (!m) { $("avance").textContent = "Escribe tres números separados por puntos, por ejemplo 192.168.4."; return; }
+  $("buscar").disabled = $("conectar").disabled = true;
+  $("hallazgos").textContent = "";
+  const clave = $("clave").value, vistas = new Map();
+  for (const plazo of [2500, 5000]) {
+    const cola = Array.from({length: 254}, (_, i) => `${m[1]}.${i + 1}`), total = cola.length;
+    await Promise.all(Array.from({length: 50}, async () => {
+      while (cola.length) {
+        const ip = cola.shift();
+        try {
+          const r = await new EnlaceRed(ip, clave).pide("inventario", plazo);
+          if (r === "ERROR=CLAVE" || FORMATO.test(r.split(",")[0])) vistas.set(ip, r);
+        } catch (e) { /* ahí no hay ninguna placa */ }
+        $("avance").textContent = `Buscando: ${total - cola.length} de ${total} direcciones.`;
+      }
+    }));
+    if (vistas.size) break;
+  }
+  bloquea();
+  $("avance").textContent = vistas.size ? "Elige tu placa:" : "No aparece ninguna placa. Comprueba que está encendida y que este equipo está en la misma WiFi.";
+  for (const [ip, r] of vistas) {
+    const b = document.createElement("button"), otra = r === "ERROR=CLAVE";
+    b.type = "button"; b.textContent = `${ip} · ${otra ? "tiene otra clave" : NOMBRES[r[0]]}`;
+    b.onclick = () => { if (est.fase !== "desconectado") return; $("ip").value = ip; if (!otra) $("placa").value = r[0]; adapta(); guarda(); mensaje(`Dirección elegida: ${ip}. Pulsa Conectar.`); };
+    $("hallazgos").append(b);
+  }
+};
+
+/* La gráfica se dibuja a la medida de la tarjeta. */
+let anchoPrevio = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; actualizaTarjetas(); } });
+
+/* Inicio */
+$("version").textContent = "v" + VERSION;
+/* Ventanas del pie: Acerca de, Términos de uso y Licencia. */
+for (const b of document.querySelectorAll("[data-info]")) b.onclick = () => {
+  const v = $("ventana"), caja = document.createElement("div");
+  caja.className = "info";
+  caja.append($("info-" + b.dataset.info).content.cloneNode(true));
+  caja.insertAdjacentHTML("beforeend", `<div class="botones"><button type="button" class="principal">Cerrar</button></div>`);
+  for (const x of caja.querySelectorAll(".version")) x.textContent = VERSION;
+  caja.querySelector(".botones button").onclick = () => v.close();
+  v.replaceChildren(caja);
+  v.showModal();
+  // El foco va al título: así la ventana se abre por el principio.
+  $("tv").focus(); v.scrollTop = 0;
+};
+$("muestreo").add(new Option("0,5 segundos", "0.5"));
+for (let i = 1; i <= 10; i++) $("muestreo").add(new Option(i === 1 ? "1 segundo" : `${i} segundos`, i));
+$("muestreo").value = 2;
+recupera(); bloquea();
+mensaje("Elige tu placa y pulsa Conectar. Si no tienes ninguna a mano, usa el simulador.");
+</script>
+</body>
+</html>

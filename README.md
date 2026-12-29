@@ -1,0 +1,84 @@
+# PanelIoT
+
+Una página para aprender Internet de las cosas en clase, desde 5.º de primaria hasta 4.º de ESO. Muestra los datos de los sensores de una placa y permite manejar sus actuadores, a mano o con reglas.
+
+Es un único archivo HTML. No necesita instalación, registro ni conexión a internet.
+
+![El panel con tarjetas de sensores y actuadores](docs/imagenes/panel.png)
+
+## Placas compatibles
+
+| Placa | Se programa con | Conexión con la página |
+| --- | --- | --- |
+| Arduino UNO R4 WiFi | IDE de Arduino | USB o WiFi |
+| CyberPi, con mBot2 o módulos mBuild | mBlock, en Python o con bloques | USB o WiFi |
+| micro:bit v2 | MakeCode | USB |
+
+## Empezar
+
+1. Descarga el proyecto con el botón **Code**, opción **Download ZIP**, y descomprímelo.
+2. Abre `panel-iot.html` en el ordenador con Chrome o Edge.
+3. En **Conexión**, elige **Simulador, sin placa** para conocer la página.
+4. Carga en tu placa uno de los programas de ejemplo. La [guía de las placas](docs/guia-placas.md) explica cada paso.
+5. Elige tu placa y la conexión, y pulsa **Conectar**.
+
+La conexión por USB necesita un ordenador. Las tabletas y los móviles se conectan por WiFi, en la misma red que la placa. Abre la página desde el archivo descargado: publicada en una web con HTTPS, el navegador puede bloquear la conexión WiFi con la placa.
+
+## Qué se puede hacer
+
+- Ver cada sensor como icono, medidor, gráfica o lista de últimos valores, con nombre, color y alertas propias.
+- Manejar cada actuador a mano o con reglas, como «si la luz es menor que 200, enciende el LED».
+- Guardar las medidas en un archivo CSV para la hoja de cálculo.
+- Guardar las tarjetas y las reglas en un archivo, y recuperarlas otro día.
+- Añadir sensores y actuadores que no vienen en los kits.
+
+## Ejemplos para clase
+
+### Arduino UNO R4 WiFi
+
+Vienen dentro de la biblioteca [PanelIoT.zip](arduino/PanelIoT.zip), en Archivo > Ejemplos > PanelIoT.
+
+| Ejemplo | Qué necesita |
+| --- | --- |
+| [01_SinModulos](arduino/PanelIoT/examples/01_SinModulos/01_SinModulos.ino) | Solo la placa |
+| [02_LuzYPulsador](arduino/PanelIoT/examples/02_LuzYPulsador/02_LuzYPulsador.ino) | Pulsador, LED, zumbador, sensor de luz y potenciómetro |
+| [03_EstacionMeteorologica](arduino/PanelIoT/examples/03_EstacionMeteorologica/03_EstacionMeteorologica.ino) | DHT11, BMP180 y pantalla OLED |
+| [04_KitCompleto](arduino/PanelIoT/examples/04_KitCompleto/04_KitCompleto.ino) | Los módulos que elijas |
+| [05_ElementosGenericos](arduino/PanelIoT/examples/05_ElementosGenericos/05_ElementosGenericos.ino) | Elementos que no vienen en el kit |
+
+### micro:bit v2
+
+Arrastra el archivo a la página de inicio de MakeCode para ver y cambiar sus bloques.
+
+| Ejemplo | Qué necesita |
+| --- | --- |
+| [0-proyecto-vacio](microbit/0-proyecto-vacio.hex) | Es el punto de partida, con los bloques Panel IoT |
+| [1-sin-modulos](microbit/1-sin-modulos.hex) | Solo la placa |
+| [2-huerto](microbit/2-huerto.hex) | Humedad de la tierra, temperatura NTC, luz LDR, bomba y servo |
+| [3-alarma](microbit/3-alarma.hex) | Movimiento, ultrasonidos, LED, zumbador y display |
+| [4-elementos-genericos](microbit/4-elementos-genericos.hex) | Elementos que no vienen en el kit |
+
+### CyberPi
+
+| Archivo | Para qué |
+| --- | --- |
+| [cyberpi_mbot2.py](cyberpi/cyberpi_mbot2.py) | Programa en Python para el mBot2 |
+| [cyberpi_mbuild.py](cyberpi/cyberpi_mbuild.py) | Programa en Python para los módulos mBuild |
+| [panel_iot_escolar.mext](cyberpi/extension-mblock/panel_iot_escolar.mext) | [Extensión de mBlock](docs/extension-mblock.md) para programar con bloques |
+
+## Guías
+
+- [Preparar las placas](docs/guia-placas.md)
+- [Extensión de bloques para mBlock](docs/extension-mblock.md)
+- [Sesión de clase de 55 minutos](docs/sesion-de-clase.md), con hoja de comprobación
+- [Códigos de los elementos y comunicación con la placa](docs/codigos.md)
+
+## Privacidad y seguridad
+
+La página no envía datos a internet. Se comunica solo con la placa, y guarda los ajustes en el propio navegador. La conexión WiFi con la placa no va cifrada, así que conviene usar una red de clase. PanelIoT es una herramienta educativa: no sirve para controlar instalaciones reales ni sistemas de seguridad.
+
+## Autor y licencia
+
+Autor: David Martín Pascual. Contacto: [davidmartin@colegiopablovi.es](mailto:davidmartin@colegiopablovi.es)
+
+PanelIoT es software libre con [licencia MIT](LICENSE). Las marcas Arduino, micro:bit, MakeCode, Makeblock, mBlock, CyberPi, mBot2 y mBuild pertenecen a sus propietarios. Este proyecto no tiene relación con ellos.
