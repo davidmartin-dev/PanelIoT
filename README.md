@@ -70,6 +70,7 @@ Arrastra el archivo a la página de inicio de MakeCode para ver y cambiar sus bl
 
 - [Preparar las placas](docs/guia-placas.md)
 - [Extensión de bloques para mBlock](docs/extension-mblock.md)
+- [Situaciones de aprendizaje para ESO](docs/situaciones-de-aprendizaje/README.md), con rúbricas y fichas para el profesor y el alumno
 - [Sesión de clase de 55 minutos](docs/sesion-de-clase.md), con hoja de comprobación
 - [Códigos de los elementos y comunicación con la placa](docs/codigos.md)
 

@@ -10,5 +10,6 @@ Primera versión pública.
 - Programas de Python para CyberPi con mBot2 y con mBuild.
 - Extensión de bloques para mBlock 0.1.0, pendiente de la revisión de Makeblock.
 - Guías para preparar las placas y una sesión de clase.
+- Cinco situaciones de aprendizaje para ESO y una plantilla en blanco, con rúbricas y fichas del profesor y del alumno.
 
 Probada con placas reales y en una sesión con alumnado.

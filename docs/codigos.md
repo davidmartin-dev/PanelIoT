@@ -210,5 +210,7 @@ Por USB, Arduino y micro:bit reciben la misma petición como una línea de texto
 | `MTTRE1` | Tira de 30 LED: color | Módulo | Color RRGGBB |
 | `MNTRE1` | Tira de 30 LED: LED encendidos | Módulo | De 0 a 30 |
 | `MSERV1` a `MSERV8` | Servo | Módulo | De 0 a 180 ° |
+| `MMOTO1` a `MMOTO4` | Motor CC | Módulo | De −100 a 100 % |
+| `MBOMB1` a `MBOMB4` | Bomba de agua | Módulo | De 0 a 100 % |
 | `MADIG1` | Actuador digital genérico | Módulo | 0 o 1 |
 | `MAANA1` | Actuador analógico genérico | Módulo | De 0 a 100 % |
