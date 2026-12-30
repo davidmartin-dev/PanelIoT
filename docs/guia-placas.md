@@ -98,6 +98,8 @@ No uses delay() largos en loop(), porque la placa deja de contestar mientras esp
 | AADIG1 | Actuador digital | `actuadorDigital("AADIG1", 4)` |
 | AAANA1 | Actuador analógico, de 0 a 100 % | `actuadorPWM("AAANA1", 5)`, en los pines 3, 5, 6 o 9 |
 
+Los elementos genéricos no se paran solos si se corta la conexión. No los uses para motores o bombas que no puedan quedarse en marcha.
+
 Puedes usar hasta nueve de cada tipo, cambiando el número final, con un máximo de 24 elementos en total. En la página, pulsa el nombre de la tarjeta para escribir el del elemento. El ejemplo 05_ElementosGenericos los usa todos.
 
 ## micro:bit v2
@@ -158,7 +160,7 @@ Si Windows no muestra el puerto USB, falta el controlador CH340. El programa se 
 
 1. En mBlock, añade el dispositivo CyberPi, elige el modo Subir y abre la pestaña Python.
 2. Borra lo que haya y pega cyberpi_mbot2.py o cyberpi_mbuild.py, según el kit.
-3. En ELEMENTOS, quita la almohadilla # de las líneas que uses y pónsela a las que no.
+3. En ELEMENTOS, quita la primera almohadilla # de las líneas que uses y pónsela a las que no. La explicación del final lleva su propia almohadilla: déjala.
 4. Pulsa el botón Home de la placa y sube el programa.
 
 El número final del código tiene un significado distinto en cada kit:
@@ -199,6 +201,7 @@ La página pide el nombre en inglés. Por ejemplo: hello, bye, wow, laugh, sad, 
 | La página no encuentra la placa por WiFi | Comprueba que el equipo está en la misma red que la placa |
 | Clave incorrecta | Escribe en la página la misma CLAVE del programa |
 | Un sensor aparece sin dato | Revisa el cable, el pin y el número del código |
-| Un elemento no aparece | Falta su bloque o su código en el programa |
+| Un elemento no aparece | Falta su bloque o su código en el programa. En Arduino, abre el monitor serie a 115200 baudios: avisa de los códigos no válidos o repetidos |
+| La micro:bit no contesta al usar la brújula | Puede estar pidiendo la calibración: inclínala hasta encender todos los LED y vuelve a conectar |
 | El CyberPi muestra «Mal:» y un código | Ese código está repetido o mal escrito |
 | El CyberPi no acepta el programa | Pulsa Home y vuelve a subirlo |

@@ -193,7 +193,7 @@ legend{padding:0 6px;font-weight:700}
 .frase .envia{padding:5px 9px;border-left:4px solid transparent}
 .frase .envia.ahora{border-color:var(--c-trazo);font-weight:700}
 .frase .pausa{font-weight:700}
-.barra3{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:16px}
+.barra3{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:16px}
 #parar{border-color:var(--mal);background:var(--mal);color:#fff}
 #parar:hover:not(:disabled){background:#8f1d17}
 #parar:disabled{border-color:var(--linea);background:#f0f4f4;color:#66797f}
@@ -264,8 +264,9 @@ legend{padding:0 6px;font-weight:700}
 
 <section id="s3" aria-labelledby="t3" hidden>
 <div class="cab"><h2 id="t3">3. Tarjetas</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c3"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-<div id="c3" class="cuerpo">
 <div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todos los actuadores</button><span id="textoParada" role="status"></span></div>
+<div id="c3" class="cuerpo">
+<p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
 <div id="tarjetas"></div>
 </div>
 </section>
@@ -331,13 +332,13 @@ legend{padding:0 6px;font-weight:700}
 
 <script>
 "use strict";
-const VERSION = "1.0.0";
+const VERSION = "1.0.1";
 
 /* =====================================================================
    1. CATÁLOGO DE IDENTIFICADORES
    abreviatura | tipo (S/A) | kit | nombre | clase | unidad | mín | máx | unidades | rótulos
    clase: d=digital, n=número, c=color RRGGBB, t=texto, o=nombre de una lista
-   kit:   i=integrado, m=módulo, b=mBot2, d=mBuild, r=reservado (motores de micro:bit)
+   kit:   i=integrado, m=módulo, b=mBot2, d=mBuild
    ===================================================================== */
 const TABLA = {
 A: `RSSI|S|i|Intensidad de la señal WiFi|n|dBm|-100|0
@@ -489,8 +490,8 @@ TTRE|A|m|Tira de 30 LED: color|c
 NTRE|A|m|Tira de 30 LED: LED encendidos|n||0|30
 SERV|A|m|Servo|n|°|0|180|8
 DIST|S|m|Ultrasonidos: distancia|n|cm|2|400
-MOTO|A|r|Motor CC|n|%|-100|100|4
-BOMB|A|r|Bomba de agua|n|%|0|100|4
+MOTO|A|m|Motor CC|n|%|-100|100|4
+BOMB|A|m|Bomba de agua|n|%|0|100|4
 SDIG|S|m|Sensor digital genérico|d
 SANA|S|m|Sensor analógico genérico|n||0|1023
 ADIG|A|m|Actuador digital genérico|d
@@ -642,7 +643,7 @@ class EnlaceSimulado {
   constructor(placa, kit) {
     this.codigos = [];
     for (const [clave, c] of CATALOGO) {
-      if (clave[0] !== placa || c.kit === "r") continue;
+      if (clave[0] !== placa) continue;
       if (placa === "C" && c.kit !== "i" && !c.kit.includes(kit)) continue;
       const veces = c.abr === "SERV" && kit === "d" && placa === "C" ? 1 : c.unidades;
       for (let i = 1; i <= veces; i++) this.codigos.push(clave + i);
@@ -695,6 +696,10 @@ const est = {
 };
 const MAX_PETICION = 180;    // el CyberPi pierde las peticiones más largas
 
+/* La CyberPi da los colores en inglés; la página los muestra y los compara en español. */
+const COLOR_ES = {white: "blanco", red: "rojo", orange: "naranja", yellow: "amarillo", green: "verde", cyan: "cian", blue: "azul", purple: "morado", violet: "morado", violeta: "morado", pink: "rosa", black: "negro"};
+const enEspanol = v => { const c = String(v).trim().toLowerCase(); return Object.hasOwn(COLOR_ES, c) ? COLOR_ES[c] : c; };
+
 function leeValores(texto) {
   const v = {};
   for (const par of texto.split(",")) {
@@ -702,7 +707,7 @@ function leeValores(texto) {
     if (i !== 6) continue;
     let dato = par.slice(7);
     try { dato = decodeURIComponent(dato); } catch (e) {}
-    v[par.slice(0, 6)] = dato;
+    v[par.slice(0, 6)] = par.slice(1, 5) === "COLN" && dato ? enEspanol(dato) : dato;
   }
   return v;
 }
@@ -946,6 +951,7 @@ function filtra() {
 function marca(mostrar) {
   for (const tr of $("lista").children) {
     if (tr.hidden) continue;
+    if (!mostrar) paraOculto(tr.dataset.c);
     tr.querySelector("input").checked = mostrar;
     mostrar ? est.ocultos.delete(tr.dataset.c) : est.ocultos.add(tr.dataset.c);
   }
@@ -1053,7 +1059,7 @@ function compara(a, op, b) {
   if (a === undefined || a === "") return false;
   let x = numero(a), y = numero(b);
   if (x === null || y === null) {
-    x = String(a).trim().toLowerCase(); y = String(b).trim().toLowerCase();
+    x = enEspanol(a); y = enEspanol(b);
     if (op !== "==" && op !== "!=") return false;
   }
   return op === "<" ? x < y : op === "<=" ? x <= y : op === ">" ? x > y : op === ">=" ? x >= y : op === "==" ? x === y : x !== y;
@@ -1144,7 +1150,9 @@ function pintaTarjetas() {
     $("tarjetas").replaceChildren(...[...nuevas.values()].map(c => c.raiz));
     actualizaTarjetas();
   }
-  $("s3").hidden = !visibles.length;
+  // Con actuadores conectados, la sección se queda: contiene el botón de parada.
+  $("s3").hidden = !visibles.length && !actuadores().length;
+  $("sinTarjetas").hidden = visibles.length > 0;
   pintaParada();
 }
 function actualizaTarjetas() {
@@ -1315,7 +1323,7 @@ function abreColor(carta) {
 /* Ventana de alertas: se guarda solo si todo es correcto. */
 function abreAlertas(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = $("ventana");
-  v.innerHTML = `<form novalidate><h2 id="tv">Alertas</h2><p class="ayuda"></p><div id="reglas"></div><button type="button" id="otraAlerta" class="quitar">Añadir alerta</button>
+  v.innerHTML = `<form novalidate><h2 id="tv">Alertas</h2><p class="ayuda"></p><div id="reglas"></div><button type="button" id="otraAlerta" class="quitar">Añadir alerta</button>${listaDe(e).length ? `<datalist id="l-alerta">${listaDe(e).map(x => `<option value="${x}">`).join("")}</datalist>` : ""}
 ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><div class="regla" style="grid-template-columns:1fr 1fr"><label>Mínimo<input id="escMin" inputmode="decimal" autocomplete="off"></label><label>Máximo<input id="escMax" inputmode="decimal" autocomplete="off"></label></div></fieldset>' : ""}
 <p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
   v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Se muestran todas las alertas que se cumplan, hasta ${MAX_ALERTAS}.`;
@@ -1328,7 +1336,7 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
   const pon = a => {
     const f = document.createElement("fieldset"), grupo = "ico" + serie++;
     f.innerHTML = `<legend></legend><div class="regla"><label>Si el valor es<select class="op">${operadoresDe(e).map(o => `<option value="${o}">${OPERADORES[o]}</option>`).join("")}</select></label>
-<label>${e.unidad ? `Valor (${e.unidad})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : ""}>`}</label>
+<label>${e.unidad ? `Valor (${e.unidad})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : listaDe(e).length ? ' list="l-alerta"' : ""}>`}</label>
 <div class="ancha" role="group" aria-label="Icono"><span class="rotulo">Mostrar este icono</span><div class="iconos">${Object.entries(DE_ALERTA).map(([k, [n, tono]]) => `<label class="tono-${tono}" title="${n}"><input type="radio" name="${grupo}" value="${k}" aria-label="${n}">${icono(k)}</label>`).join("")}</div></div>
 <label class="ancha">Con este mensaje<input class="txt" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Hace mucho calor"></label></div><button type="button" class="quitar">Quitar alerta</button>`;
     if (a.op) f.querySelector(".op").value = a.op;
@@ -1415,6 +1423,7 @@ function manda(codigo, valor) {
   if (est.fase !== "conectado" || valor === null) return;
   est.pendientes[codigo] = valor; est.mando[codigo] = valor;
 }
+const SONIDOS = ["SEFE", "ASON"];
 const actuadores = () => est.elementos.filter(e => e.tipo === "A");
 /* Después de cada lectura. Solo se envía lo que cambia. */
 function aplicaReglas(cambios) {
@@ -1426,6 +1435,8 @@ function aplicaReglas(cambios) {
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
     const r = evalua(t);
     if (r.falta) continue;
+    // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
+    if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
     const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio);
     if (valor !== null && valor !== est.mando[c]) manda(c, valor);
   }
@@ -1439,6 +1450,14 @@ function para(lista) {
   est.pendientes = {};
   for (const e of lista) manda(e.codigo, valorParada(e));
   despierta();
+}
+/* Un actuador sin tarjeta no se puede manejar: se para al ocultarlo. Se llama antes de añadirlo a los ocultos. */
+function paraOculto(codigo) {
+  const e = est.elementos.find(x => x.codigo === codigo);
+  if (!e || e.tipo !== "A" || est.ocultos.has(codigo)) return;
+  delete est.pendientes[codigo];
+  const valor = valorParada(e);
+  if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
 }
 function pintaParada() {
   const b = $("parar"), hay = actuadores().length > 0;
@@ -1776,6 +1795,8 @@ function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
+  est.mando = {}; est.pendientes = {};
+  for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
   if (d.muestreo) $("muestreo").value = d.muestreo;
   if (d.registros) $("registros").value = d.registros;
@@ -1783,7 +1804,6 @@ function aplicaControl(d) {
     $("placa").value = d.placa; adapta();
     if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; est.registros = []; est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
   }
-  est.mando = {}; est.pendientes = {};
   recorta();
   if (est.elementos.length) { pintaInventario(); if (est.registros.length) pintaValores(); }
   bloquea(); guarda();
@@ -1853,6 +1873,7 @@ $("marcar").onclick = () => marca(true);
 $("desmarcar").onclick = () => marca(false);
 $("lista").onchange = e => {
   const c = e.target.closest("tr").dataset.c;
+  if (!e.target.checked) paraOculto(c);
   e.target.checked ? est.ocultos.delete(c) : est.ocultos.add(c);
   pintaPie(); guarda();
 };

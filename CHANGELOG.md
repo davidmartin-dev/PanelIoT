@@ -1,5 +1,20 @@
 # Cambios
 
+## 1.0.1 (30 de diciembre de 2026)
+
+Correcciones. Para actualizar, sustituye `panel-iot.html`, la biblioteca de Arduino y los programas de CyberPi. Los archivos de control guardados siguen sirviendo.
+
+- Página: los colores del sensor del mBot2 se muestran y se comparan en español, aunque la placa los envíe en inglés.
+- Página: al ocultar un actuador en el inventario, se para. Los servos, los volúmenes y las pantallas se quedan como están.
+- Página: el botón «Parar todos los actuadores» está siempre a la vista si hay actuadores conectados.
+- Página: un sonido grabado con regla vuelve a sonar cada vez que se cumple la condición.
+- Página: el simulador de micro:bit incluye los motores y las bombas.
+- Programas de CyberPi: al quitar la primera almohadilla de una línea, su explicación ya no produce avisos «Mal:».
+- Biblioteca de Arduino 1.0.1: el monitor serie avisa de los códigos no válidos o repetidos.
+- Guía: calibración de la brújula de la micro:bit y parada de los elementos genéricos.
+
+La extensión de MakeCode, sus proyectos y la extensión de mBlock no cambian.
+
 ## 1.0.0 (29 de diciembre de 2026)
 
 Primera versión pública.

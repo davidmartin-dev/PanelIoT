@@ -1,4 +1,4 @@
-# Panel IoT escolar 1.0.0 - CyberPi con mBot2. Licencia MIT.
+# Panel IoT escolar 1.0.1 - CyberPi con mBot2. Licencia MIT.
 # mBlock: dispositivo CyberPi, pestaña Python, modo "Subir" (Upload).
 import event
 import cyberpi
@@ -7,33 +7,33 @@ import time
 # ================= CAMBIA ESTOS DATOS =================
 RED = ""                    # nombre de la WiFi de clase (2,4 GHz). Vacío = solo USB
 CONTRASENA = ""             # contraseña de esa WiFi
-CLAVE = "1234"              # clave del panel (solo para WiFi), hasta 6 letras o números
+CLAVE = "1234"              # clave del panel (solo para WiFi), hasta 6 letras o números, sin tildes ni ñ
 RED_PROPIA = "CyberPi-01"   # WiFi que crea la placa si mantienes B al encender.
                             # Pon un número distinto en cada placa. Contraseña: 12345678
 
-# Escribe los códigos de lo que has conectado. Quita la almohadilla # para usar una línea.
+# Escribe los códigos de lo que has conectado. Quita la primera almohadilla # para usar una línea.
 # El número final es el conector: CSERV3 es el servo de S3.
 ELEMENTOS = """
 CBOTA1 CBOTB1               # botones A y B
 CLUZI1 CSONI1               # luz ambiente y micrófono
 CLEDT1                      # los cinco LED a la vez
-# CJARR1 CJABA1 CJIZQ1 CJDER1 CJCEN1   (joystick de la placa)
-# CACEX1 CACEY1 CACEZ1      (acelerómetro)
-# CGIRX1 CGIRY1 CGIRZ1      (giroscopio)
-# CCABE1 CALAB1 CGUIN1 CAGIT1          (inclinaciones, giro y agitación)
-# CLEDR1 CLEDR2 CLEDR3 CLEDR4 CLEDR5   (LED uno a uno)
-# CPTEX1                    (texto en la pantalla)
-# CTONO1 CSEFE1 CVOLU1      (altavoz: tono, sonido y volumen)
+# CJARR1 CJABA1 CJIZQ1 CJDER1 CJCEN1 # (joystick de la placa)
+# CACEX1 CACEY1 CACEZ1    # (acelerómetro)
+# CGIRX1 CGIRY1 CGIRZ1    # (giroscopio)
+# CCABE1 CALAB1 CGUIN1 CAGIT1        # (inclinaciones, giro y agitación)
+# CLEDR1 CLEDR2 CLEDR3 CLEDR4 CLEDR5 # (LED uno a uno)
+# CPTEX1                  # (texto en la pantalla)
+# CTONO1 CSEFE1 CVOLU1    # (altavoz: tono, sonido y volumen)
 CDIST1                      # sensor ultrasónico 2
-# CULED1                    (luces azules del ultrasónico)
-# CLINE1 CDESV1 CQLED1      (siguelíneas: línea, desviación y luz)
-# CCOLN1 CCOLN2 CCOLN3 CCOLN4          (color en L2, L1, R1 y R2)
-# CROJO1 CVERD1 CAZUL1 CGRIS1          (componentes en L2; con 2, 3 o 4, en L1, R1 y R2)
-# CMENC1 CMENC2             (motores de las ruedas EM1 y EM2)
-# CVENC1 CVENC2 CAENC1 CAENC2          (velocidad y ángulo de las ruedas)
-# CMOTO1 CBOMB2             (motor en M1 y bomba en M2; no repitas conector)
-# CSERV1 CSERV2 CSERV3 CSERV4          (servos en S1 a S4)
-# CBATE1                    (batería del escudo)
+# CULED1                  # (luces azules del ultrasónico)
+# CLINE1 CDESV1 CQLED1    # (siguelíneas: línea, desviación y luz)
+# CCOLN1 CCOLN2 CCOLN3 CCOLN4        # (color en L2, L1, R1 y R2)
+# CROJO1 CVERD1 CAZUL1 CGRIS1        # (componentes en L2; con 2, 3 o 4, en L1, R1 y R2)
+# CMENC1 CMENC2           # (motores de las ruedas EM1 y EM2)
+# CVENC1 CVENC2 CAENC1 CAENC2        # (velocidad y ángulo de las ruedas)
+# CMOTO1 CBOMB2           # (motor en M1 y bomba en M2; no repitas conector)
+# CSERV1 CSERV2 CSERV3 CSERV4        # (servos en S1 a S4)
+# CBATE1                  # (batería del escudo)
 """
 
 # Para añadir un sensor calculado por ti: PROPIOS = {"CTSON2": lambda: 20 + 1}
