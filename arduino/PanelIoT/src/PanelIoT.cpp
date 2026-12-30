@@ -6,8 +6,9 @@ PanelIoT::Elemento *PanelIoT::nuevo(const char *codigo, Tipo tipo) {
   for (uint8_t i = 1; bien && i < 5; i++) bien = codigo[i] >= 'A' && codigo[i] <= 'Z';
   for (uint8_t i = 0; bien && i < _cuantos; i++) bien = strcmp(_lista[i].codigo, codigo) != 0;
   if (!bien || _cuantos >= MAXIMO) {
-    Serial.print("# CODIGO NO VALIDO O REPETIDO ");
-    Serial.println(codigo);
+    // El puerto serie todavia no esta abierto: se apunta y se avisa en atiende().
+    size_t n = strlen(_malos);
+    snprintf(_malos + n, sizeof(_malos) - n, " %.10s", codigo);
     return nullptr;
   }
   Elemento *e = &_lista[_cuantos++];
@@ -81,7 +82,17 @@ void PanelIoT::empieza(const char *red, const char *contrasena, const char *clav
   Serial.begin(115200);
 }
 
+void PanelIoT::escribeMalos() {
+  Serial.print("# CODIGO NO VALIDO, REPETIDO O DE MAS:");
+  Serial.println(_malos);
+}
+
 void PanelIoT::atiende() {
+  // Se repite hasta la primera peticion de la pagina: asi se ve al abrir el monitor serie.
+  if (_malos[0] && !_preguntado && (_ultimoMalos == 0 || millis() - _ultimoMalos > 6000)) {
+    _ultimoMalos = millis();
+    escribeMalos();
+  }
   atiendeUSB();
   atiendeWiFi();
   // Preguntar el estado de la WiFi es lento: basta con hacerlo cada 3 segundos.

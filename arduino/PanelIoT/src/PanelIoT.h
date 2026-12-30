@@ -46,15 +46,17 @@ private:
   WiFiServer _servidor{80};
   bool _servidorActivo = false, _propia = false, _preguntado = false;
   int _estadoRed = 0;
-  unsigned long _ultimoIntento = 0, _ultimaRevision = 0, _ultimoAviso = 0;
+  unsigned long _ultimoIntento = 0, _ultimaRevision = 0, _ultimoAviso = 0, _ultimoMalos = 0;
   char _linea[LINEA];
   size_t _largo = 0;
   char _salida[RESPUESTA];
+  char _malos[64] = "";                       // codigos no validos, para avisar por el monitor serie
 
   Elemento *nuevo(const char *codigo, Tipo tipo);
   void aplica(const char *codigo, const char *valor);
   void responde(char *peticion, bool pedirClave);
   void anade(const char *texto, bool codificado);
+  void escribeMalos();
   void escribeIP();
   void creaRed();
   void escribeRed();
