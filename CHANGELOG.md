@@ -1,5 +1,12 @@
 # Cambios
 
+## Documentación (31 de diciembre de 2026)
+
+- Guía visual con capturas de todas las secciones y ventanas de la página.
+- Todas las guías en PDF, por separado y en un manual completo.
+
+La página y los programas no cambian: siguen en la versión 1.0.1.
+
 ## 1.0.1 (30 de diciembre de 2026)
 
 Correcciones. Para actualizar, sustituye `panel-iot.html`, la biblioteca de Arduino y los programas de CyberPi. Los archivos de control guardados siguen sirviendo.

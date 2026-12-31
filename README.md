@@ -18,7 +18,7 @@ Es un único archivo HTML. No necesita instalación, registro ni conexión a int
 
 1. Descarga el proyecto con el botón **Code**, opción **Download ZIP**, y descomprímelo.
 2. Abre `panel-iot.html` en el ordenador con Chrome o Edge.
-3. En **Conexión**, elige **Simulador, sin placa** para conocer la página.
+3. En **Conexión**, elige **Simulador, sin placa** para conocer la página. La [guía visual](docs/guia-visual.md) enseña cada pantalla.
 4. Carga en tu placa uno de los programas de ejemplo. La [guía de las placas](docs/guia-placas.md) explica cada paso.
 5. Elige tu placa y la conexión, y pulsa **Conectar**.
 
@@ -66,13 +66,20 @@ Arrastra el archivo a la página de inicio de MakeCode para ver y cambiar sus bl
 | [cyberpi_mbuild.py](cyberpi/cyberpi_mbuild.py) | Programa en Python para los módulos mBuild |
 | [panel_iot_escolar.mext](cyberpi/extension-mblock/panel_iot_escolar.mext) | [Extensión de mBlock](docs/extension-mblock.md) para programar con bloques |
 
-## Guías
+## Guías y manuales
 
-- [Preparar las placas](docs/guia-placas.md)
-- [Extensión de bloques para mBlock](docs/extension-mblock.md)
-- [Situaciones de aprendizaje para ESO](docs/situaciones-de-aprendizaje/README.md), con rúbricas y fichas para el profesor y el alumno
-- [Sesión de clase de 55 minutos](docs/sesion-de-clase.md), con hoja de comprobación
-- [Códigos de los elementos y comunicación con la placa](docs/codigos.md)
+Todo se puede leer aquí o descargar en PDF para imprimirlo o usarlo sin internet. Para tenerlo junto, descarga el [manual completo en PDF](docs/pdf/PanelIoT-manual-completo.pdf).
+
+| Guía | Leer | Descargar |
+| --- | --- | --- |
+| Presentación y primeros pasos | Esta página | [PDF](docs/pdf/PanelIoT-presentacion.pdf) |
+| Guía visual, con capturas de todas las pantallas | [Abrir](docs/guia-visual.md) | [PDF](docs/pdf/PanelIoT-guia-visual.pdf) |
+| Preparar las placas | [Abrir](docs/guia-placas.md) | [PDF](docs/pdf/PanelIoT-guia-placas.pdf) |
+| Extensión de bloques para mBlock | [Abrir](docs/extension-mblock.md) | [PDF](docs/pdf/PanelIoT-extension-mblock.pdf) |
+| Biblioteca de Arduino y extensión de MakeCode | [Arduino](arduino/PanelIoT/README.md) y [MakeCode](microbit/extension/README.md) | [PDF](docs/pdf/PanelIoT-bibliotecas.pdf) |
+| Códigos de los elementos y comunicación con la placa | [Abrir](docs/codigos.md) | [PDF](docs/pdf/PanelIoT-codigos.pdf) |
+| Sesión de clase de 55 minutos, con hoja de comprobación | [Abrir](docs/sesion-de-clase.md) | [PDF](docs/pdf/PanelIoT-sesion-de-clase.pdf) |
+| Situaciones de aprendizaje para ESO, con rúbricas y fichas | [Abrir](docs/situaciones-de-aprendizaje/README.md) | [PDF y Word](docs/situaciones-de-aprendizaje) |
 
 ## Privacidad y seguridad
 
