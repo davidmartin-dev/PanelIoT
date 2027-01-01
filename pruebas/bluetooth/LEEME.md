@@ -12,9 +12,10 @@ Sirve para saber si las tres placas funcionan bien por Bluetooth antes de añadi
 
 **micro:bit v2**
 
-1. En MakeCode, crea un proyecto nuevo. En Extensiones, añade **bluetooth** y acepta que quite la radio.
-2. En la rueda dentada, Configuración del proyecto, activa **No Pairing Required** (sin emparejamiento) y guarda.
-3. Cambia a JavaScript, borra lo que haya, pega el contenido de `microbit_bluetooth.ts` y descarga el programa a la placa. Aparece un rombo pequeño.
+1. Conecta la placa por USB y copia `microbit_bluetooth.hex` en la unidad MICROBIT.
+2. Cuando termina, aparece un rombo pequeño en la placa.
+
+El programa está en `microbit_bluetooth.ts`. Para cambiarlo en MakeCode hacen falta la extensión **bluetooth** y la opción **No Pairing Required** en la configuración del proyecto.
 
 **CyberPi**
 
