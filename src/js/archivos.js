@@ -1,7 +1,9 @@
 /* =====================================================================
-   7. ARCHIVOS: DATOS EN CSV Y CONTROL
+   8. ARCHIVOS: DATOS EN CSV Y CONTROL
    ===================================================================== */
 const FORMATO_CONTROL = "panel-iot-escolar", MARCA_ORDEN = "\uFEFF";   // la marca hace que Excel lea bien las tildes
+// Súbela solo si un panel anterior leería mal el archivo. leeControl() tiene que seguir abriendo las anteriores.
+const VERSION_CONTROL = 1;
 const dos = n => String(n).padStart(2, "0");
 
 function descarga(nombre, contenido, tipo) {
@@ -39,7 +41,7 @@ function creaControl() {
   const placa = est.placa || $("placa").value, mia = c => c[0] === placa;
   const codigos = est.elementos.length ? est.elementos.map(e => e.codigo) : [];
   const elementos = Object.fromEntries([...new Set([...codigos, ...[...est.ocultos].filter(mia)])].map(c => [c, !est.ocultos.has(c)]));
-  return {formato: FORMATO_CONTROL, version: 1, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
+  return {formato: FORMATO_CONTROL, version: VERSION_CONTROL, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
     tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c)))};
 }
 
@@ -48,7 +50,7 @@ function leeControl(texto) {
   let d;
   try { d = JSON.parse(texto.replace(MARCA_ORDEN, "")); } catch (e) { throw new ErrorPanel("El archivo no se puede leer. Elige uno guardado con «Descargar control»."); }
   if (!d || d.formato !== FORMATO_CONTROL || !Object.hasOwn(NOMBRES, d.placa)) throw new ErrorPanel("Este archivo no es un control del panel. Elige uno guardado con «Descargar control».");
-  if (d.version > 1) throw new ErrorPanel("Este control se guardó con una versión más nueva del panel.");
+  if (d.version > VERSION_CONTROL) throw new ErrorPanel("Este control se guardó con una versión más nueva del panel.");
   const mios = o => Object.entries(o && typeof o === "object" ? o : {}).filter(([c]) => FORMATO.test(c) && c[0] === d.placa);
   return {placa: d.placa, muestreo: [...$("muestreo").options].some(o => +o.value === d.muestreo) ? String(d.muestreo) : null,
     registros: Number.isFinite(d.registros) ? Math.min(5000, Math.max(10, Math.round(d.registros))) : null,
@@ -58,7 +60,7 @@ function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
-  est.mando = {}; est.pendientes = {};
+  olvida(); est.pendientes = {};
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
   if (d.muestreo) $("muestreo").value = d.muestreo;

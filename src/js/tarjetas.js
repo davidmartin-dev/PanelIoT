@@ -69,21 +69,8 @@ const ESCALA = {PRES: [950, 1050], TBMP: [-10, 50], TNTC: [-10, 50], TLMC: [0, 5
 const VISTAS = {icono: "Icono", medidor: "Medidor", grafica: "Gráfica", historial: "Últimos valores"};
 const vistasDe = e => e.clase === "n" ? ["icono", "medidor", "grafica", "historial"] : e.clase === "d" ? ["icono", "grafica", "historial"] : ["icono", "historial"];
 const COLORES = {Blanco: "#ffffff", Azul: "#dcebfb", Turquesa: "#d5f0ee", Verde: "#dff2df", Amarillo: "#fdf3c7", Naranja: "#fde3cc", Rosa: "#fbdfe8", Lila: "#e9e2f8", Gris: "#e6ebec", Noche: "#1d2f45"};
-const OPERADORES = {"<": "menor que", "<=": "menor o igual que", ">": "mayor que", ">=": "mayor o igual que", "==": "igual a", "!=": "distinto de"};
 const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES);
 const MAX_ALERTAS = 3;
-
-const numero = v => { const t = String(v ?? "").trim().replace(",", "."); return t !== "" && isFinite(t) ? +t : null; };
-/* También servirá para las reglas de los actuadores. Sin dato, nada se cumple. */
-function compara(a, op, b) {
-  if (a === undefined || a === "") return false;
-  let x = numero(a), y = numero(b);
-  if (x === null || y === null) {
-    x = enEspanol(a); y = enEspanol(b);
-    if (op !== "==" && op !== "!=") return false;
-  }
-  return op === "<" ? x < y : op === "<=" ? x <= y : op === ">" ? x > y : op === ">=" ? x >= y : op === "==" ? x === y : x !== y;
-}
 
 /* Deja solo lo válido: la configuración puede venir de un archivo o de otra versión. */
 function limpiaTarjeta(d) {

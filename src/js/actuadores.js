@@ -1,50 +1,18 @@
 /* =====================================================================
-   6. ACTUADORES: ENVÍOS Y REGLAS
+   7. ACTUADORES: ENVÍOS, TARJETAS Y VENTANA DE REGLAS
    ===================================================================== */
-const MAX_REGLAS = 3, MAX_TEXTO = 150;   // texto ya codificado: tiene que caber en una petición
 const LISTAS = {MICO: ["corazon", "feliz", "triste", "si", "no", "arriba", "abajo", "izquierda", "derecha", "nada"], QLED: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"], COLN: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"]};
 const listaDe = e => LISTAS[e.abr] || [];
-
-function limpiaEnvio(d) {
-  if (!d || typeof d !== "object") return null;
-  if (d.tipo === "fijo" && typeof d.valor === "string") return {tipo: "fijo", valor: d.valor.slice(0, 100)};
-  if (d.tipo === "sensor" && FORMATO.test(d.sensor)) return {tipo: "sensor", sensor: d.sensor, ajusta: d.ajusta === true, delante: String(d.delante ?? "").slice(0, 40)};
-  return null;
-}
-function limpiaReglas(d) {
-  const reglas = Array.isArray(d.reglas) ? d.reglas.filter(r => r && FORMATO.test(r.sensor) && Object.hasOwn(OPERADORES, r.op) && typeof r.valor === "string" && r.valor.trim())
-    .slice(0, MAX_REGLAS).map(r => ({union: r.union === "O" ? "O" : "Y", sensor: r.sensor, op: r.op, valor: r.valor.slice(0, 30)})) : [];
-  const si = limpiaEnvio(d.si);
-  return {reglas, si, no: limpiaEnvio(d.no), modo: d.modo === "reglas" && si ? "reglas" : "manual"};
-}
-
-/* Deja el valor en el formato y los límites del actuador. null = no se puede enviar. */
-function normaliza(e, v) {
-  if (e.clase === "d") return numero(v) > 0 ? "1" : "0";
-  if (e.clase === "n") { const n = numero(v); return n === null ? null : String(Math.round(Math.min(e.max, Math.max(e.min, n)))); }
-  if (e.clase === "c") { const c = String(v).replace("#", "").toUpperCase(); return /^[0-9A-F]{6}$/.test(c) ? c : null; }
-  let t = [...String(v).trim()];
-  while (encodeURIComponent(t.join("")).length > MAX_TEXTO) t.pop();
-  return t.join("");
-}
-function calculaEnvio(e, envio) {
-  if (envio.tipo === "fijo") return normaliza(e, envio.valor);
-  const v = est.valores[envio.sensor];
-  if (v === undefined || v === "") return null;
-  if (e.clase === "c") return TINTES[v.toLowerCase()] ? normaliza(e, TINTES[v.toLowerCase()]) : null;
-  if (e.clase === "n" && envio.ajusta) { const p = parte(describe(envio.sensor), v); return p === null ? null : normaliza(e, e.min + p * (e.max - e.min)); }
-  return normaliza(e, e.clase === "t" && envio.delante ? `${envio.delante} ${v}` : v);
-}
-/* De izquierda a derecha: A Y B O C se lee (A Y B) O C. Sin reglas, se cumple siempre. */
-function evalua(t) {
-  const cada = t.reglas.map(r => { const v = est.valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
-  return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : t.reglas[i].union === "O" ? a || c : a && c, true)};
-}
 
 /* Apunta un cambio para la siguiente petición. */
 function manda(codigo, valor) {
   if (est.fase !== "conectado" || valor === null) return;
   est.pendientes[codigo] = valor; est.mando[codigo] = valor;
+}
+/* Sus reglas empiezan de nuevo: se olvida lo enviado y lo que se cumplía. Sin código, las de todos. */
+function olvida(codigo) {
+  if (codigo) { delete est.mando[codigo]; delete est.memoria[codigo]; }
+  else { est.mando = {}; est.memoria = {}; }
 }
 const SONIDOS = ["SEFE", "ASON"];
 const actuadores = () => est.elementos.filter(e => e.tipo === "A");
@@ -56,11 +24,12 @@ function aplicaReglas(cambios) {
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const r = evalua(t);
+    const r = evalua(t.reglas, est.valores);
+    est.memoria[c] = recuerda(est.memoria[c], r, est.registros.at(-1).t);
     if (r.falta) continue;
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
-    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio);
+    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio, est.valores);
     if (valor !== null && valor !== est.mando[c]) manda(c, valor);
   }
 }
@@ -78,7 +47,7 @@ function para(lista) {
 function paraOculto(codigo) {
   const e = est.elementos.find(x => x.codigo === codigo);
   if (!e || e.tipo !== "A" || est.ocultos.has(codigo)) return;
-  delete est.pendientes[codigo];
+  delete est.pendientes[codigo]; delete est.memoria[codigo];
   const valor = valorParada(e);
   if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
 }
@@ -182,7 +151,7 @@ function creaMando(carta) {
   for (const b of caja.querySelectorAll("[data-modo]")) b.onclick = () => {
     const t = ajustes(c);
     if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
-    t.modo = b.dataset.modo; delete est.mando[c]; guarda(); dibuja(carta);
+    t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta);
   };
   const envia = v => { manda(c, normaliza(e, v)); dibuja(carta); }, k = carta.control;
   if (e.clase === "d") {
@@ -225,7 +194,7 @@ function pintaMando(carta) {
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
-  const r = evalua(t), vivo = est.fase === "conectado" && !est.parado;
+  const r = evalua(t.reglas, est.valores), vivo = est.fase === "conectado" && !est.parado;
   const firma = JSON.stringify([t, r, vivo, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
   if (firma === carta.firmaFrase) return;
   carta.firmaFrase = firma;
@@ -351,7 +320,7 @@ function abreReglas(carta) {
       if (!(x instanceof ErrorCampo)) throw x;
       const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;
     }
-    delete est.mando[e.codigo]; delete est.pendientes[e.codigo];
+    olvida(e.codigo); delete est.pendientes[e.codigo];
     rotula(carta); dibuja(carta); guarda(); v.close();
   };
   v.querySelector("[data-cierra]").onclick = () => v.close();

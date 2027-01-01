@@ -1,0 +1,311 @@
+{
+ "formato": "panel-iot-escolar",
+ "version": 1,
+ "placa": "A",
+ "creado": "2027-01-01T23:20:33.683Z",
+ "muestreo": 0.5,
+ "registros": 300,
+ "elementos": {
+  "ARSSI1": false,
+  "ALEDI1": true,
+  "AMTEX1": true,
+  "AMICO1": true,
+  "APULS1": true,
+  "ATEMP1": true,
+  "AHUME1": true,
+  "ALUZA1": true,
+  "APOTE1": true,
+  "ASONE1": true,
+  "AACEX1": true,
+  "AACEY1": true,
+  "AACEZ1": true,
+  "APRES1": true,
+  "ATBMP1": true,
+  "ALEDM1": true,
+  "ALEDV1": true,
+  "AZACT1": true,
+  "AOLED1": true,
+  "ASDIG1": true,
+  "ASANA1": true,
+  "AADIG1": true,
+  "AAANA1": true
+ },
+ "tarjetas": {
+  "ATEMP1": {
+   "nombre": "Aula de Tecnología",
+   "color": "#dcebfb",
+   "vista": "grafica",
+   "escala": [
+    10,
+    40
+   ],
+   "alertas": [
+    {
+     "op": ">=",
+     "valor": "27.5",
+     "icono": "llama",
+     "texto": "Hace calor"
+    }
+   ],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ALEDM1": {
+   "nombre": "Luz",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [
+    {
+     "union": "Y",
+     "sensor": "ALUZA1",
+     "op": "<",
+     "valor": "200"
+    },
+    {
+     "union": "O",
+     "sensor": "APULS1",
+     "op": "==",
+     "valor": "1"
+    }
+   ],
+   "si": {
+    "tipo": "fijo",
+    "valor": "1"
+   },
+   "no": {
+    "tipo": "fijo",
+    "valor": "0"
+   },
+   "modo": "reglas"
+  },
+  "AOLED1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": {
+    "tipo": "sensor",
+    "sensor": "ATEMP1",
+    "ajusta": false,
+    "delante": "Temperatura:"
+   },
+   "no": null,
+   "modo": "reglas"
+  },
+  "ALEDI1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AMTEX1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AMICO1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "APULS1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AHUME1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ALUZA1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "APOTE1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ASONE1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AACEX1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AACEY1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AACEZ1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "APRES1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ATBMP1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ALEDV1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AZACT1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ASDIG1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "ASANA1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AADIG1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  },
+  "AAANA1": {
+   "nombre": "",
+   "color": "#ffffff",
+   "vista": "icono",
+   "escala": null,
+   "alertas": [],
+   "reglas": [],
+   "si": null,
+   "no": null,
+   "modo": "manual"
+  }
+ }
+}

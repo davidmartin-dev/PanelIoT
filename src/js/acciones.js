@@ -1,5 +1,5 @@
 /* =====================================================================
-   8. ACCIONES
+   9. ACCIONES
    ===================================================================== */
 const FABRICANTE = {A: [0x2341, 0x2a03], C: [0x1a86], M: [0x0d28]};
 async function conectarUsb(todos) {
@@ -43,7 +43,7 @@ $("archivo").onchange = async () => {
   }
 };
 $("parar").onclick = () => {
-  if (est.parado) { est.parado = false; est.mando = {}; despierta(); }
+  if (est.parado) { est.parado = false; olvida(); despierta(); }
   else { para(actuadores()); est.parado = actuadores().some(e => ajustes(e.codigo).modo === "reglas" && !est.ocultos.has(e.codigo)); }
   pintaParada(); actualizaTarjetas();
 };

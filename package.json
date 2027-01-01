@@ -1,0 +1,11 @@
+{
+  "name": "panel-iot",
+  "private": true,
+  "description": "Construcción y pruebas de panel-iot.html. Para usar la página no hace falta nada de esto.",
+  "license": "MIT",
+  "scripts": {
+    "construye": "node construir.js",
+    "prueba": "node construir.js --comprueba && node --test pruebas/logica.test.js pruebas/enlaces.test.js pruebas/archivos.test.js",
+    "prueba-navegador": "node construir.js --comprueba && node --test pruebas/navegador.test.js"
+  }
+}

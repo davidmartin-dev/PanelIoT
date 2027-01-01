@@ -12,6 +12,7 @@ const est = {
   pendientes: {},            // cambios de actuadores para la siguiente petición
   enVuelo: {},               // cambios que viajan en la petición en curso
   mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
+  memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
   orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
@@ -83,7 +84,7 @@ async function conectar(enlace, usb) {
   const sesion = ++est.sesion, placa = $("placa").value;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) { est.elementos = []; est.registros = []; $("s2").hidden = $("s3").hidden = true; }
-  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, parado: false, prisa: false});
+  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false});
   pintaEstado("conectando", "Conectando…");
   mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
