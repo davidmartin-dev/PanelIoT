@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel IoT escolar</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='9' fill='%2317313a'/><rect x='13' y='22' width='22' height='20' rx='3' fill='%234cc38a'/><rect x='19' y='28' width='10' height='8' rx='1' fill='%2317313a'/><path d='M13 27H8M13 32H8M13 37H8M35 27h5M35 32h5M35 37h5M19 42v4M24 42v4M29 42v4' stroke='%234cc38a' stroke-width='2.4' stroke-linecap='round'/><path d='M17.5 16.5a9.2 9.2 0 0 1 13 0M12.5 11a16.3 16.3 0 0 1 23 0' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/></svg>">
+<style>
+@@estilos.css@@
+</style>
+</head>
+<body>
+<header><div class="ancho"><div class="marca"><svg viewBox="4 3 40 45" width="40" height="45" aria-hidden="true"><rect x="13" y="22" width="22" height="20" rx="3" fill="#4cc38a"/><rect x="19" y="28" width="10" height="8" rx="1" fill="#17313a"/><path d="M13 27H8M13 32H8M13 37H8M35 27h5M35 32h5M35 37h5M19 42v4M24 42v4M29 42v4" stroke="#4cc38a" stroke-width="2.4" stroke-linecap="round"/><path d="M17.5 16.5a9.2 9.2 0 0 1 13 0M12.5 11a16.3 16.3 0 0 1 23 0" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><h1>Panel IoT escolar <span id="version"></span></h1></div><p id="estado" role="status">Desconectado</p></div></header>
+<main class="ancho">
+
+<section aria-labelledby="t1">
+<div class="cab"><h2 id="t1">1. Conexión</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c1"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="c1" class="cuerpo">
+<div class="campos" id="campos">
+<label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
+<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="sim">Simulador, sin placa</option></select></label>
+<label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
+<label data-solo="red">Clave de seguridad<input id="clave" maxlength="6" autocomplete="off" placeholder="De 0 a 6 caracteres"></label>
+<label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
+<label>Tiempo de muestreo<select id="muestreo"></select></label>
+<label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="100"></label>
+</div>
+<details data-solo="red" id="busqueda">
+<summary>No sé la dirección IP de la placa</summary>
+<p class="ayuda">La página puede buscarla. Escribe los tres primeros números de la dirección de este equipo. En Windows la muestra <code>ipconfig</code>; en Ubuntu, <code>hostname -I</code>.</p>
+<div class="fila"><label>Comienzo de la dirección<input id="prefijo" inputmode="decimal" autocomplete="off" placeholder="192.168.4"></label><button id="buscar" type="button">Buscar placas</button></div>
+<p id="avance" class="ayuda" role="status"></p><div id="hallazgos"></div>
+</details>
+<div class="botones">
+<button id="conectar" class="principal" type="button">Conectar</button>
+<button id="desconectar" type="button" disabled>Desconectar</button>
+<button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden>
+<button id="bajarControl" type="button" disabled>Descargar control</button>
+<button id="bajarDatos" type="button" disabled>Descargar datos</button>
+</div>
+<p id="mensaje" role="status"></p>
+<button id="todosPuertos" type="button" hidden style="margin-top:10px">Ver todos los puertos USB</button>
+</div>
+</section>
+
+<section id="s2" aria-labelledby="t2" hidden>
+<div class="cab"><h2 id="t2">2. Inventario</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c2"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="c2" class="cuerpo">
+<div class="barra">
+<div class="grupo" role="group" aria-label="Filtrar por tipo" id="filtros"><button type="button" data-f="" aria-pressed="true">Todos</button><button type="button" data-f="S" aria-pressed="false">Sensores</button><button type="button" data-f="A" aria-pressed="false">Actuadores</button></div>
+<div class="grupo"><button type="button" id="marcar">Mostrar todos</button><button type="button" id="desmarcar">No mostrar ninguno</button></div>
+</div>
+<div class="marco" tabindex="0" role="region" aria-label="Tabla del inventario"><table>
+<thead><tr><th scope="col"><button type="button" data-orden="codigo">Código<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col"><button type="button" data-orden="tipo">Tipo<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col"><button type="button" data-orden="nombre">Nombre<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col"><button type="button" data-orden="valor">Valor actual<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th><th scope="col" class="ver"><button type="button" data-orden="ver">Mostrar<svg viewBox="0 0 10 14" width="10" height="14" aria-hidden="true"><path class="sube" d="M5 1 9 6H1z"/><path class="baja" d="M5 13 1 8h8z"/></svg></button></th></tr></thead>
+<tbody id="lista"></tbody>
+</table></div>
+<p id="pie" class="ayuda"></p>
+</div>
+</section>
+
+<section id="s3" aria-labelledby="t3" hidden>
+<div class="cab"><h2 id="t3">3. Tarjetas</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c3"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todos los actuadores</button><span id="textoParada" role="status"></span></div>
+<div id="c3" class="cuerpo">
+<p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
+<div id="tarjetas"></div>
+</div>
+</section>
+</main>
+
+<dialog id="ventana" aria-labelledby="tv"></dialog>
+
+<footer><div class="ancho">
+<button type="button" class="enlace" data-info="acerca">Acerca de PanelIoT</button>
+<button type="button" class="enlace" data-info="terminos">Términos de uso</button>
+<button type="button" class="enlace" data-info="licencia">Licencia MIT</button>
+<a href="https://github.com/davidmartin-dev/PanelIoT" target="_blank" rel="noopener noreferrer">GitHub</a>
+<span>Autor: David Martín Pascual</span>
+<span>Contacto: <a href="mailto:davidmartin@colegiopablovi.es">davidmartin@colegiopablovi.es</a></span>
+</div></footer>
+
+<template id="info-acerca">
+<h2 id="tv" tabindex="-1">Acerca de PanelIoT</h2>
+<p class="ayuda">Versión <span class="version"></span></p>
+<p>PanelIoT es una página para aprender Internet de las cosas en clase, desde 5.º de primaria hasta 4.º de ESO. Muestra en tarjetas los datos de los sensores de una placa y permite manejar sus actuadores, a mano o con reglas.</p>
+<p>Funciona con Arduino UNO R4 WiFi, CyberPi (mBot2 y mBuild) y micro:bit v2. Es un único archivo: no necesita internet, registro ni servicios externos.</p>
+<h3>Ayuda rápida</h3>
+<ol>
+<li><strong>Prepara la placa.</strong> Carga en ella un programa de PanelIoT. Los programas y las guías están en GitHub.</li>
+<li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa.</li>
+<li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
+<li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
+<li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
+<li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas.</li>
+</ol>
+<h3>Si algo falla</h3>
+<ul>
+<li>Sin placa, elige «Simulador» para probar la página.</li>
+<li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
+<li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
+<li>Si un sensor aparece sin dato, revisa el cable, el conector y su código en el programa.</li>
+<li>«Parar todos los actuadores» detiene los motores y pone las reglas en pausa.</li>
+</ul>
+</template>
+
+<template id="info-terminos">
+<h2 id="tv" tabindex="-1">Términos de uso</h2>
+<p><strong>Finalidad.</strong> PanelIoT es una herramienta educativa y gratuita. No está pensada para controlar instalaciones reales, máquinas peligrosas ni sistemas de seguridad, de alarma o de salud.</p>
+<p><strong>Uso en el aula.</strong> El alumnado debe usarla con la supervisión de una persona adulta. Conecta los módulos con la placa apagada, respeta los límites eléctricos de cada kit y no conectes nada a la red eléctrica. Ten cuidado con los motores, las bombas de agua y los sensores de llama y gas.</p>
+<p><strong>Datos.</strong> La página no envía datos a internet ni usa cookies o estadísticas. Se comunica solo con la placa que elijas. Las tarjetas, las reglas y los ajustes se guardan en este navegador; la clave de la placa, no. Los archivos que descargas quedan en tu equipo. No escribas datos personales en los nombres ni en los mensajes.</p>
+<p><strong>Seguridad de la red.</strong> La conexión por WiFi no va cifrada y la clave es una protección sencilla. Usa una red de clase y no emplees contraseñas que uses en otros sitios.</p>
+<p><strong>Medidas.</strong> Los valores son orientativos. Dependen del sensor, del montaje y de su calibración.</p>
+<p><strong>Sin garantía.</strong> El programa se ofrece tal cual, según la licencia MIT. El autor no responde de los daños que cause su uso, en la medida en que lo permita la ley.</p>
+<p><strong>Marcas.</strong> Arduino, micro:bit, MakeCode, Makeblock, mBlock, CyberPi, mBot2 y mBuild pertenecen a sus propietarios. PanelIoT es un proyecto independiente, sin relación con ellos.</p>
+</template>
+
+<template id="info-licencia">
+<h2 id="tv" tabindex="-1">Licencia MIT</h2>
+<p>Puedes usar, copiar, modificar y compartir PanelIoT, también con fines comerciales, si conservas este aviso. El texto legal está en inglés:</p>
+<div class="licencia" lang="en">
+<p>MIT License</p>
+<p>Copyright (c) 2026 David Martín Pascual</p>
+<p>Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:</p>
+<p>The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.</p>
+<p>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</p>
+</div>
+</template>
+
+<script>
+@@js/inicio.js@@
+@@js/catalogo.js@@
+@@js/enlaces.js@@
+@@js/estado.js@@
+@@js/pantalla.js@@
+@@js/tarjetas.js@@
+@@js/actuadores.js@@
+@@js/archivos.js@@
+@@js/acciones.js@@
+</script>
+</body>
+</html>

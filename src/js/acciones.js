@@ -1,0 +1,125 @@
+/* =====================================================================
+   8. ACCIONES
+   ===================================================================== */
+const FABRICANTE = {A: [0x2341, 0x2a03], C: [0x1a86], M: [0x0d28]};
+async function conectarUsb(todos) {
+  const placa = $("placa").value;
+  let puerto;
+  try {
+    puerto = await navigator.serial.requestPort(todos ? {} : {filters: FABRICANTE[placa].map(usbVendorId => ({usbVendorId}))});
+  } catch (e) {
+    mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos.", "aviso");
+    $("todosPuertos").hidden = false;
+    return;
+  }
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+}
+$("conectar").onclick = () => {
+  guarda();
+  const modo = $("modo").value;
+  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value), false);
+  else if (modo === "usb") conectarUsb(false);
+  else {
+    const ip = $("ip").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    if (!/^[\w.-]+(:\d+)?$/.test(ip)) { mensaje("Escribe la dirección IP de la placa.", "mal"); $("ip").focus(); return; }
+    conectar(new EnlaceRed(ip, $("clave").value), false);
+  }
+};
+$("todosPuertos").onclick = () => conectarUsb(true);
+$("desconectar").onclick = despide;
+$("bajarDatos").onclick = () => descarga(nombreArchivo("datos", "csv"), creaCsv(), "text/csv;charset=utf-8");
+$("bajarControl").onclick = () => descarga(nombreArchivo("control", "json"), JSON.stringify(creaControl(), null, 1), "application/json");
+$("cargarControl").onclick = () => $("archivo").click();
+$("archivo").onchange = async () => {
+  const f = $("archivo").files[0];
+  $("archivo").value = "";
+  if (!f) return;
+  try {
+    if (f.size > 1e6) throw new ErrorPanel("El archivo es demasiado grande para ser un control del panel.");
+    aplicaControl(leeControl(await f.text()));
+  } catch (e) {
+    if (!(e instanceof ErrorPanel)) throw e;
+    mensaje(e.message, "mal");
+  }
+};
+$("parar").onclick = () => {
+  if (est.parado) { est.parado = false; est.mando = {}; despierta(); }
+  else { para(actuadores()); est.parado = actuadores().some(e => ajustes(e.codigo).modo === "reglas" && !est.ocultos.has(e.codigo)); }
+  pintaParada(); actualizaTarjetas();
+};
+$("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
+$("muestreo").onchange = $("ip").onchange = $("prefijo").onchange = guarda;
+$("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); if (est.elementos.length) pintaPie(); guarda(); };
+$("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };
+$("marcar").onclick = () => marca(true);
+$("desmarcar").onclick = () => marca(false);
+$("lista").onchange = e => {
+  const c = e.target.closest("tr").dataset.c;
+  if (!e.target.checked) paraOculto(c);
+  e.target.checked ? est.ocultos.delete(c) : est.ocultos.add(c);
+  pintaPie(); guarda();
+};
+
+for (const b of document.querySelectorAll(".plegar")) b.onclick = () => { pliega(b, b.getAttribute("aria-expanded") === "false"); actualizaTarjetas(); guarda(); };
+// Primer clic: ascendente. Segundo: descendente. Tercero: orden original.
+for (const b of document.querySelectorAll("[data-orden]")) b.onclick = () => {
+  const o = est.orden, c = b.dataset.orden;
+  est.orden = o.campo !== c ? {campo: c, sentido: 1} : o.sentido === 1 ? {campo: c, sentido: -1} : {campo: "", sentido: 1};
+  ordena();
+};
+
+/* Busca placas llamando a las 254 direcciones de la red. */
+$("buscar").onclick = async () => {
+  const m = /^(\d{1,3}\.\d{1,3}\.\d{1,3})(\.\d{0,3})?$/.exec($("prefijo").value.trim());
+  if (!m) { $("avance").textContent = "Escribe tres números separados por puntos, por ejemplo 192.168.4."; return; }
+  $("buscar").disabled = $("conectar").disabled = true;
+  $("hallazgos").textContent = "";
+  const clave = $("clave").value, vistas = new Map();
+  for (const plazo of [2500, 5000]) {
+    const cola = Array.from({length: 254}, (_, i) => `${m[1]}.${i + 1}`), total = cola.length;
+    await Promise.all(Array.from({length: 50}, async () => {
+      while (cola.length) {
+        const ip = cola.shift();
+        try {
+          const r = await new EnlaceRed(ip, clave).pide("inventario", plazo);
+          if (r === "ERROR=CLAVE" || FORMATO.test(r.split(",")[0])) vistas.set(ip, r);
+        } catch (e) { /* ahí no hay ninguna placa */ }
+        $("avance").textContent = `Buscando: ${total - cola.length} de ${total} direcciones.`;
+      }
+    }));
+    if (vistas.size) break;
+  }
+  bloquea();
+  $("avance").textContent = vistas.size ? "Elige tu placa:" : "No aparece ninguna placa. Comprueba que está encendida y que este equipo está en la misma WiFi.";
+  for (const [ip, r] of vistas) {
+    const b = document.createElement("button"), otra = r === "ERROR=CLAVE";
+    b.type = "button"; b.textContent = `${ip} · ${otra ? "tiene otra clave" : NOMBRES[r[0]]}`;
+    b.onclick = () => { if (est.fase !== "desconectado") return; $("ip").value = ip; if (!otra) $("placa").value = r[0]; adapta(); guarda(); mensaje(`Dirección elegida: ${ip}. Pulsa Conectar.`); };
+    $("hallazgos").append(b);
+  }
+};
+
+/* La gráfica se dibuja a la medida de la tarjeta. */
+let anchoPrevio = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; actualizaTarjetas(); } });
+
+/* Inicio */
+$("version").textContent = "v" + VERSION;
+/* Ventanas del pie: Acerca de, Términos de uso y Licencia. */
+for (const b of document.querySelectorAll("[data-info]")) b.onclick = () => {
+  const v = $("ventana"), caja = document.createElement("div");
+  caja.className = "info";
+  caja.append($("info-" + b.dataset.info).content.cloneNode(true));
+  caja.insertAdjacentHTML("beforeend", `<div class="botones"><button type="button" class="principal">Cerrar</button></div>`);
+  for (const x of caja.querySelectorAll(".version")) x.textContent = VERSION;
+  caja.querySelector(".botones button").onclick = () => v.close();
+  v.replaceChildren(caja);
+  v.showModal();
+  // El foco va al título: así la ventana se abre por el principio.
+  $("tv").focus(); v.scrollTop = 0;
+};
+$("muestreo").add(new Option("0,5 segundos", "0.5"));
+for (let i = 1; i <= 10; i++) $("muestreo").add(new Option(i === 1 ? "1 segundo" : `${i} segundos`, i));
+$("muestreo").value = 2;
+recupera(); bloquea();
+mensaje("Elige tu placa y pulsa Conectar. Si no tienes ninguna a mano, usa el simulador.");
