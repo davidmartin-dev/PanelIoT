@@ -68,7 +68,6 @@ th.ver{text-align:center}
 .plegar{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 8px;border-color:transparent}
 .plegar svg{transition:transform .15s}
 .plegar[aria-expanded=false] svg{transform:rotate(180deg)}
-#bajarDatos{margin-left:auto}
 .marco{position:relative;border:1px solid var(--linea);border-radius:8px}
 table{min-width:680px}
 th{padding:0;background:#f6f9f9}
@@ -99,7 +98,7 @@ footer a,.enlace{color:var(--marca);font-weight:600;text-decoration:underline;te
  td.cod,th:first-child{position:sticky;left:0;z-index:1;border-right:1px solid var(--linea)}
  td.cod{background:var(--banda)}
  .botones button{flex:1 1 45%}
- #bajarDatos{margin-left:0;flex-basis:100%}
+ #bajarDatos{flex-basis:100%}
 }
 @media (prefers-reduced-motion:reduce){.plegar svg{transition:none}}
 #tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
@@ -434,7 +433,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 
 <script>
 "use strict";
-const VERSION = "1.2.0 en pruebas";
+const VERSION = "1.2.0";
 
 /* =====================================================================
    1. CATÁLOGO DE IDENTIFICADORES
@@ -2924,7 +2923,7 @@ function abreReglas(carta) {
   const ajusta = () => {
     const conmutando = si.tipo() === "cambia", hayReglas = caja.children.length > 0;
     no.nodo.hidden = conmutando || !hayReglas;
-    $("tiempos").hidden = !conTiempos || !hayReglas;
+    $("tiempos").hidden = !conTiempos || !hayReglas || conmutando && cambios();
     $("espera").parentElement.hidden = cambios(); $("dura").parentElement.hidden = conmutando;
     $("avisoCambio").hidden = !cambios() || conmutando || no.tipo() === "nada" || !!numero($("dura").value);
   };

@@ -32,9 +32,9 @@ function capitulo([id, titulo, archivos], manual) {
     h = h.replace(/href="([^"]+)"/g, (todo, x) => {
       if (/^[a-z]+:/i.test(x)) return todo;
       if (x[0] === "#") return `href="#${pre}--${decodeURIComponent(x.slice(1))}"`;
-      const r = path.relative(RAIZ, path.resolve(RAIZ, path.dirname(f), x)), d = deQuien(r);
+      const [ruta, parte] = x.split("#"), r = path.relative(RAIZ, path.resolve(RAIZ, path.dirname(f), ruta)), d = deQuien(r);
       if (!fs.existsSync(path.join(RAIZ, r)) && !r.startsWith("docs/pdf/")) throw new Error(`Enlace roto en ${f}: ${x}`);
-      if (d && manual) return `href="#${d[0]}"`;
+      if (d && manual) return `href="#${d[0]}${parte && d[2].length === 1 ? "--" + decodeURIComponent(parte) : ""}"`;
       if (d && !d[3] && d[0] !== id) return `href="${WEB}/blob/main/docs/pdf/PanelIoT-${d[0]}.pdf"`;
       return `href="${WEB}/${fs.existsSync(path.join(RAIZ, r)) && fs.statSync(path.join(RAIZ, r)).isDirectory() ? "tree" : "blob"}/main/${r}"`;
     });
@@ -74,6 +74,10 @@ table:not(:has(tr:nth-child(12))){break-inside:avoid}
 img[width="200"]{width:158px}
 img[width="290"],img[width="300"]{width:225px}
 img[width="330"]{width:285px}
+img[width="230"]{width:180px}
+img[width="380"],img[width="400"]{width:335px}
+img[width="480"]{width:400px}
+p:has(img[width="380"]+img[width="230"])>img:first-child{width:315px}
 img[width="420"],img[width="430"],img[width="440"]{width:375px}
 [id$="--hoja-de-comprobación"]{break-before:page}
 td a{white-space:nowrap}

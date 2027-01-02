@@ -1,6 +1,6 @@
 # Extensión de bloques para mBlock
 
-La extensión añade a la CyberPi nueve bloques para preparar el panel sin escribir Python. Tiene su propio número de versión. Esta guía describe la 0.2.0.
+La extensión añade a la CyberPi nueve bloques para preparar el panel sin escribir Python. Tiene su propio número de versión. Esta guía describe la 0.3.0.
 
 ## Instalar
 
@@ -32,7 +32,7 @@ Un elemento con varios valores los añade todos. Por ejemplo, «temperatura y hu
 
 Si la página deja de comunicarse durante 15 segundos, la placa para sola los motores, las bombas y los tonos. Las pulsaciones cortas de los botones y del joystick no se pierden entre dos lecturas.
 
-El USB funciona siempre. Sin bloque de WiFi, la placa usa solo el USB. A diferencia del programa en Python, no hay que pulsar B al encender: la red se elige con el bloque.
+El USB y el Bluetooth funcionan siempre. El bloque de WiFi solo hace falta para conectar por red. A diferencia del programa en Python, no hay que pulsar B al encender: la red se elige con el bloque.
 
 ## Primer programa
 

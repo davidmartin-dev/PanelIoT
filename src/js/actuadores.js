@@ -358,7 +358,7 @@ function abreReglas(carta) {
   const ajusta = () => {
     const conmutando = si.tipo() === "cambia", hayReglas = caja.children.length > 0;
     no.nodo.hidden = conmutando || !hayReglas;
-    $("tiempos").hidden = !conTiempos || !hayReglas;
+    $("tiempos").hidden = !conTiempos || !hayReglas || conmutando && cambios();
     $("espera").parentElement.hidden = cambios(); $("dura").parentElement.hidden = conmutando;
     $("avisoCambio").hidden = !cambios() || conmutando || no.tipo() === "nada" || !!numero($("dura").value);
   };

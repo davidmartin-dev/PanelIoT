@@ -19,10 +19,14 @@ Por WiFi, la página hace peticiones HTTP a la placa:
 | `http://IP/inventario?clave=1234` | Los códigos de lo que hay conectado, separados por comas |
 | `http://IP/datos?clave=1234` | El valor de cada elemento: `ATEMP1=21.5,ALEDM1=0` |
 | `http://IP/datos?clave=1234&ALEDM1=1` | Cambia un actuador y devuelve los valores |
+| `http://IP/datos?clave=1234&mira=1` | Los valores, para quien solo mira: no cambia nada ni cuenta para la parada a los 15 segundos |
+| `http://IP/info` | El nombre de la placa y la versión de su programa: `NOMBRE=Grupo%203,VERSION=1.2.0` |
 
 La placa debe enviar la cabecera `Access-Control-Allow-Origin: *`. Si la clave no coincide, contesta `ERROR=CLAVE`.
 
 Por USB, Arduino y micro:bit reciben la misma petición como una línea de texto a 115200 baudios, sin dirección ni clave: `inventario` o `datos?ALEDM1=1`. En la CyberPi, la página llama a la función `cyberpi.panel` del programa.
+
+Por Bluetooth, las peticiones son las mismas que por USB, en trozos de 20 letras. Arduino y micro:bit usan el servicio UART de Nordic (`6e400001-b5a3-f393-e0a9-e50e24dcca9e`), y la CyberPi, el de Makeblock (`ffe1`) con trozos de 64. El Arduino pide además la clave: `datos?clave=1234&ALEDM1=1`.
 
 ## Arduino UNO R4 WiFi
 
