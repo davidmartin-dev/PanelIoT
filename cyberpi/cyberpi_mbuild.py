@@ -1,4 +1,4 @@
-# Panel IoT escolar 1.0.1 - CyberPi con módulos mBuild. Licencia MIT.
+# Panel IoT escolar 1.1.0 - CyberPi con módulos mBuild. Licencia MIT.
 # mBlock: dispositivo CyberPi, pestaña Python, modo "Subir" (Upload).
 import event
 import cyberpi
@@ -7,9 +7,12 @@ import time
 # ================= CAMBIA ESTOS DATOS =================
 RED = ""                    # nombre de la WiFi de clase (2,4 GHz). Vacío = solo USB
 CONTRASENA = ""             # contraseña de esa WiFi
-CLAVE = "1234"              # clave del panel (solo para WiFi), hasta 6 letras o números, sin tildes ni ñ
+CLAVE = "1234"              # clave del panel (solo para WiFi), hasta 20 letras o números, sin tildes ni ñ
+                            # Mejor una distinta por grupo
+NOMBRE = ""                 # nombre de esta placa, sin tildes. Por ejemplo: Grupo 3
 RED_PROPIA = "CyberPi-01"   # WiFi que crea la placa si mantienes B al encender.
-                            # Pon un número distinto en cada placa. Contraseña: 12345678
+                            # Pon un número distinto en cada placa
+CONTRASENA_PROPIA = "12345678"   # contraseña de esa red, de 8 caracteres o más
 
 # Escribe los códigos de lo que has conectado. Quita la primera almohadilla # para usar una línea.
 # El número final es el puesto entre los módulos iguales de la cadena.
@@ -41,13 +44,20 @@ CDESL1                      # deslizador
 
 # Para añadir un sensor calculado por ti: PROPIOS = {"CTSON2": lambda: 20 + 1}
 PROPIOS = {}
+
+# Si la página calla 15 segundos, se paran los motores, las bombas y los tonos.
+# Para que uno siga como está, escribe su código: SIGUEN = ["CMOTO1"]
+SIGUEN = []
 # ======================================================
 
 KIT = "mBuild"
-SIN_AVISOS = 15000          # si la página calla 15 segundos, se paran motores y bombas
+VERSION = "1.1.0"
+SIN_AVISOS = 15000
+PARAN = ("MENC", "MOTO", "BOMB", "TONO", "ATON")
 estado = {"ip": "", "ultima": 0}
 valores = {}                # último valor recibido por cada actuador
 usados = []                 # códigos en uso, en el orden de la lista
+vistos = {}                 # botones de la placa: ¿pulsados desde la última lectura?
 
 
 # ---------- Funciones de la placa y de los módulos ----------
@@ -128,6 +138,10 @@ def leer(codigo):
     # Si un sensor falla, se responde vacío en lugar de parar el programa.
     try:
         v = medir(codigo)
+        if vistos.get(codigo):
+            v = True
+        if codigo in vistos:
+            vistos[codigo] = False
         if v is None:
             return ""
         if v is True or v is False:
@@ -137,6 +151,20 @@ def leer(codigo):
         return str(v)
     except Exception:
         return ""
+
+
+def mirar_botones():
+    # Una pulsación corta entre dos lecturas no se pierde: se recuerda hasta la siguiente.
+    for codigo in vistos:
+        try:
+            if medir(codigo):
+                vistos[codigo] = True
+        except Exception:
+            pass
+
+
+def codificado(v):
+    return "".join([chr(b) if b < 128 and (chr(b).isalpha() or chr(b).isdigit()) else "%%%02X" % b for b in v.encode()])
 
 
 def texto_plano(v):
@@ -293,6 +321,8 @@ def preparar_lista():
                 cyberpi.console.println("Mal: " + codigo)
                 continue
             usados.append(codigo)
+            if FIJOS.get(codigo[1:5], ("",))[0] == "controller.is_press" and codigo not in PROPIOS:
+                vistos[codigo] = False
     for codigo in PROPIOS:
         if codigo not in usados:
             usados.append(codigo)
@@ -306,12 +336,16 @@ def responder(peticion, pedir_clave):
         for p in partes[1].split("&"):
             if "=" in p:
                 pares.append(p.split("=", 1))
+    if orden == "info":     # sin clave: sirve para saber qué placa es cada una
+        return "NOMBRE=" + codificado(NOMBRE) + ",VERSION=" + VERSION
     if orden != "inventario" and orden != "datos":
         return "ERROR=ORDEN"
     if pedir_clave and CLAVE and ["clave", CLAVE] not in pares:
         return "ERROR=CLAVE"
     estado["ultima"] = milisegundos()
     if orden == "inventario":
+        for codigo in vistos:
+            vistos[codigo] = False      # lo anterior a la conexión no cuenta
         return ",".join(usados)
     for codigo, valor in pares:
         if codigo in valores and codigo in usados:
@@ -348,10 +382,10 @@ def vigilar():
     if callados(estado["ultima"]) < SIN_AVISOS:
         return
     for codigo in usados:
-        if codigo[1:5] in ("MENC", "MOTO", "BOMB") and valores[codigo] != "0":
+        if codigo[1:5] in PARAN and codigo not in SIGUEN and valores.get(codigo, "0") != "0":
             valores[codigo] = "0"
             try:
-                motor(codigo[1:5], int(codigo[5]), 0)
+                actuar(codigo, "0")
             except Exception:
                 pass
 
@@ -404,7 +438,7 @@ def red_propia():
     import network
     w = network.WLAN(network.AP_IF)
     w.active(True)
-    w.config(essid=RED_PROPIA, password="12345678", authmode=3)
+    w.config(essid=RED_PROPIA, password=CONTRASENA_PROPIA if len(CONTRASENA_PROPIA) >= 8 else "12345678", authmode=3)
     estado["ip"] = w.ifconfig()[0]
 
 
@@ -483,6 +517,7 @@ def al_empezar():
     servidores = preparar_red()
     while True:
         vigilar()
+        mirar_botones()
         for s in servidores:
             atender_wifi(s)
         if not servidores:

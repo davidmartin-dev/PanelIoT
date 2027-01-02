@@ -235,7 +235,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
 <label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="sim">Simulador, sin placa</option></select></label>
 <label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
-<label data-solo="red">Clave de seguridad<input id="clave" maxlength="6" autocomplete="off" placeholder="De 0 a 6 caracteres"></label>
+<label data-solo="red">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
@@ -551,6 +551,15 @@ class ErrorPanel extends Error {}
 class ErrorCable extends ErrorPanel { constructor() { super("Se ha perdido la conexión USB."); } }
 const esLinux = () => /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
+/* Nombre y versión del programa de la placa. Los programas anteriores al 1.1 contestan ERROR=ORDEN. */
+function analizaInfo(texto) {
+  const m = /^NOMBRE=([^,]*),VERSION=([\w.]{1,12})/.exec(texto);
+  if (!m) return {nombre: "", version: ""};
+  let nombre = m[1];
+  try { nombre = decodeURIComponent(nombre); } catch (e) {}
+  return {nombre: nombre.replace(/[\x00-\x1f]/g, "").trim().slice(0, 20), version: m[2]};
+}
+
 class EnlaceRed {
   constructor(ip, clave) { this.ip = ip; this.clave = clave; this.espera = 6000; this.corte = new AbortController(); }
   async abrir() {}
@@ -602,12 +611,12 @@ class EnlaceUsb {
   }
   // Arduino y micro:bit: una línea de ida y otra de vuelta. Las que empiezan por # se ignoran.
   pide(orden, espera = this.espera) {
-    const esDatos = orden.startsWith("datos");
+    const esDatos = orden.startsWith("datos"), esInfo = orden === "info";
     return this.espeta(new TextEncoder().encode(orden + "\n"), bytes => {
       const lineas = new TextDecoder().decode(new Uint8Array(bytes)).split("\n");
       lineas.pop();
       for (const l of lineas.map(x => x.trim()))
-        if (l.startsWith("ERROR=") || (/^[ACM][A-Z]{4}[1-9]([,=]|$)/.test(l) && /^.{6}=/.test(l) === esDatos)) return l;
+        if (l.startsWith("ERROR=") || (esInfo ? l.startsWith("NOMBRE=") : /^[ACM][A-Z]{4}[1-9]([,=]|$)/.test(l) && /^.{6}=/.test(l) === esDatos)) return l;
       return null;
     }, espera);
   }
@@ -698,6 +707,7 @@ class EnlaceSimulado {
     await pausa(40 + Math.random() * 80);
     if (this.averias.muda) throw new Error("La placa no contesta");
     const [que, resto] = orden.split("?");
+    if (que === "info") return "NOMBRE=,VERSION=" + VERSION.split(" ")[0];
     if (que === "inventario") return this.codigos.join(",");
     for (const par of (resto || "").split("&")) {
       const i = par.indexOf("=");
@@ -715,8 +725,10 @@ const $ = id => document.getElementById(id);
 const est = {
   fase: "desconectado",      // desconectado | conectando | conectado
   sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
+  titulo: "",                // «Conectado: placa · nombre»
   enlace: null, placa: "", elementos: [], valores: {}, registros: [],
   leido: 0,                  // hora de la última lectura correcta
+  pulsados: new Set(),       // sensores digitales activos desde el último registro
   conDato: {},               // hora del último dato de cada elemento
   ritmo: -Infinity,          // comienzo de la última lectura del muestreo; las que adelanta un cambio a mano no se registran
   simulado: false, sinBajar: false,       // ¿son medidas inventadas? ¿queda alguna sin descargar?
@@ -821,6 +833,8 @@ async function conectar(enlace, usb) {
     if (sesion !== est.sesion) return;
     const {elementos, avisos} = analizaInventario(texto, placa);
     if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
+    const info = analizaInfo(await enlace.pide("info", 2000).catch(() => ""));
+    if (sesion !== est.sesion) return;
     const codigos = l => l.map(e => e.codigo).join();
     const sigue = est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
     if (!sigue && hayMedidas()) {
@@ -832,13 +846,15 @@ async function conectar(enlace, usb) {
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
     else Object.assign(est, {registros: [], sinBajar: false});
-    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, leido: Date.now(), fase: "conectado"});
+    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
-    pintaEstado("conectado", `Conectado: ${NOMBRES[placa]}`);
-    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+    est.titulo = `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
+    pintaEstado("conectado", est.titulo);
+    mensaje(`${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+      + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
       + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
     pintaInventario(); bloquea(); pideDespierta();
@@ -875,8 +891,16 @@ async function muestrea(sesion) {
       est.valores = leeValores(texto);
       est.leido = Date.now();
       for (const c in est.valores) if (est.valores[c] !== "") est.conDato[c] = est.leido;
-      if (toca) { est.registros.push({t: est.leido, v: est.valores}); est.sinBajar = true; recorta(); }
-      if (est.fallos) { pintaEstado("conectado", `Conectado: ${NOMBRES[est.placa]}`); mensaje("La placa vuelve a contestar."); }
+      // La placa cuenta cada pulsación corta una sola vez. Si llega en una lectura que no se registra, pasa a la siguiente.
+      for (const e of est.elementos) if (e.tipo === "S" && e.clase === "d" && est.valores[e.codigo] === "1") est.pulsados.add(e.codigo);
+      if (toca) {
+        const v = {...est.valores};
+        for (const c of est.pulsados) v[c] = "1";
+        est.pulsados.clear();
+        est.registros.push({t: est.leido, v});
+        est.sinBajar = true; recorta();
+      }
+      if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
       est.fallos = 0;
       aplicaReglas(cambios);
       pintaValores();
@@ -2129,7 +2153,8 @@ $("buscar").onclick = async () => {
         const ip = cola.shift();
         try {
           const r = await new EnlaceRed(ip, clave).pide("inventario", plazo);
-          if (r === "ERROR=CLAVE" || FORMATO.test(r.split(",")[0])) vistas.set(ip, r);
+          if (r !== "ERROR=CLAVE" && !FORMATO.test(r.split(",")[0])) continue;
+          vistas.set(ip, {r, nombre: analizaInfo(await new EnlaceRed(ip, "").pide("info", plazo).catch(() => "")).nombre});
         } catch (e) { /* ahí no hay ninguna placa */ }
         $("avance").textContent = `Buscando: ${total - cola.length} de ${total} direcciones.`;
       }
@@ -2138,9 +2163,9 @@ $("buscar").onclick = async () => {
   }
   bloquea();
   $("avance").textContent = vistas.size ? "Elige tu placa:" : "No aparece ninguna placa. Comprueba que está encendida y que este equipo está en la misma WiFi.";
-  for (const [ip, r] of vistas) {
+  for (const [ip, {r, nombre}] of vistas) {
     const b = document.createElement("button"), otra = r === "ERROR=CLAVE";
-    b.type = "button"; b.textContent = `${ip} · ${otra ? "tiene otra clave" : NOMBRES[r[0]]}`;
+    b.type = "button"; b.textContent = `${nombre ? nombre + " · " : ""}${ip} · ${otra ? "tiene otra clave" : NOMBRES[r[0]]}`;
     b.onclick = () => { if (est.fase !== "desconectado") return; $("ip").value = ip; if (!otra) $("placa").value = r[0]; adapta(); guarda(); mensaje(`Dirección elegida: ${ip}. Pulsa Conectar.`); };
     $("hallazgos").append(b);
   }

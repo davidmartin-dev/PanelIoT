@@ -45,6 +45,7 @@ Vienen dentro de la biblioteca [PanelIoT.zip](arduino/PanelIoT.zip), en Archivo 
 | [03_EstacionMeteorologica](arduino/PanelIoT/examples/03_EstacionMeteorologica/03_EstacionMeteorologica.ino) | DHT11, BMP180 y pantalla OLED |
 | [04_KitCompleto](arduino/PanelIoT/examples/04_KitCompleto/04_KitCompleto.ino) | Los módulos que elijas |
 | [05_ElementosGenericos](arduino/PanelIoT/examples/05_ElementosGenericos/05_ElementosGenericos.ino) | Elementos que no vienen en el kit |
+| [06_Bluetooth](arduino/PanelIoT/examples/06_Bluetooth/06_Bluetooth.ino) | Solo la placa. Contesta por USB y por Bluetooth, que la página usará en la versión 1.2 |
 
 ### micro:bit v2
 
@@ -57,6 +58,7 @@ Arrastra el archivo a la página de inicio de MakeCode para ver y cambiar sus bl
 | [2-huerto](microbit/2-huerto.hex) | Humedad de la tierra, temperatura NTC, luz LDR, bomba y servo |
 | [3-alarma](microbit/3-alarma.hex) | Movimiento, ultrasonidos, LED, zumbador y display |
 | [4-elementos-genericos](microbit/4-elementos-genericos.hex) | Elementos que no vienen en el kit |
+| [0-proyecto-vacio-bluetooth](microbit/0-proyecto-vacio-bluetooth.hex) y [5-bluetooth](microbit/5-bluetooth.hex) | Contestan por USB y por Bluetooth, que la página usará en la versión 1.2. Sin módulos |
 
 ### CyberPi
 

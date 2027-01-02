@@ -85,7 +85,8 @@ $("buscar").onclick = async () => {
         const ip = cola.shift();
         try {
           const r = await new EnlaceRed(ip, clave).pide("inventario", plazo);
-          if (r === "ERROR=CLAVE" || FORMATO.test(r.split(",")[0])) vistas.set(ip, r);
+          if (r !== "ERROR=CLAVE" && !FORMATO.test(r.split(",")[0])) continue;
+          vistas.set(ip, {r, nombre: analizaInfo(await new EnlaceRed(ip, "").pide("info", plazo).catch(() => "")).nombre});
         } catch (e) { /* ahí no hay ninguna placa */ }
         $("avance").textContent = `Buscando: ${total - cola.length} de ${total} direcciones.`;
       }
@@ -94,9 +95,9 @@ $("buscar").onclick = async () => {
   }
   bloquea();
   $("avance").textContent = vistas.size ? "Elige tu placa:" : "No aparece ninguna placa. Comprueba que está encendida y que este equipo está en la misma WiFi.";
-  for (const [ip, r] of vistas) {
+  for (const [ip, {r, nombre}] of vistas) {
     const b = document.createElement("button"), otra = r === "ERROR=CLAVE";
-    b.type = "button"; b.textContent = `${ip} · ${otra ? "tiene otra clave" : NOMBRES[r[0]]}`;
+    b.type = "button"; b.textContent = `${nombre ? nombre + " · " : ""}${ip} · ${otra ? "tiene otra clave" : NOMBRES[r[0]]}`;
     b.onclick = () => { if (est.fase !== "desconectado") return; $("ip").value = ip; if (!otra) $("placa").value = r[0]; adapta(); guarda(); mensaje(`Dirección elegida: ${ip}. Pulsa Conectar.`); };
     $("hallazgos").append(b);
   }

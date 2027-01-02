@@ -29,6 +29,7 @@ class EnlaceSimulado {
     await pausa(40 + Math.random() * 80);
     if (this.averias.muda) throw new Error("La placa no contesta");
     const [que, resto] = orden.split("?");
+    if (que === "info") return "NOMBRE=,VERSION=" + VERSION.split(" ")[0];
     if (que === "inventario") return this.codigos.join(",");
     for (const par of (resto || "").split("&")) {
       const i = par.indexOf("=");

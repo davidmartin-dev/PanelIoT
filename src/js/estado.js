@@ -5,8 +5,10 @@ const $ = id => document.getElementById(id);
 const est = {
   fase: "desconectado",      // desconectado | conectando | conectado
   sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
+  titulo: "",                // «Conectado: placa · nombre»
   enlace: null, placa: "", elementos: [], valores: {}, registros: [],
   leido: 0,                  // hora de la última lectura correcta
+  pulsados: new Set(),       // sensores digitales activos desde el último registro
   conDato: {},               // hora del último dato de cada elemento
   ritmo: -Infinity,          // comienzo de la última lectura del muestreo; las que adelanta un cambio a mano no se registran
   simulado: false, sinBajar: false,       // ¿son medidas inventadas? ¿queda alguna sin descargar?
@@ -111,6 +113,8 @@ async function conectar(enlace, usb) {
     if (sesion !== est.sesion) return;
     const {elementos, avisos} = analizaInventario(texto, placa);
     if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
+    const info = analizaInfo(await enlace.pide("info", 2000).catch(() => ""));
+    if (sesion !== est.sesion) return;
     const codigos = l => l.map(e => e.codigo).join();
     const sigue = est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
     if (!sigue && hayMedidas()) {
@@ -122,13 +126,15 @@ async function conectar(enlace, usb) {
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
     else Object.assign(est, {registros: [], sinBajar: false});
-    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, leido: Date.now(), fase: "conectado"});
+    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
-    pintaEstado("conectado", `Conectado: ${NOMBRES[placa]}`);
-    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+    est.titulo = `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
+    pintaEstado("conectado", est.titulo);
+    mensaje(`${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+      + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
       + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
     pintaInventario(); bloquea(); pideDespierta();
@@ -165,8 +171,16 @@ async function muestrea(sesion) {
       est.valores = leeValores(texto);
       est.leido = Date.now();
       for (const c in est.valores) if (est.valores[c] !== "") est.conDato[c] = est.leido;
-      if (toca) { est.registros.push({t: est.leido, v: est.valores}); est.sinBajar = true; recorta(); }
-      if (est.fallos) { pintaEstado("conectado", `Conectado: ${NOMBRES[est.placa]}`); mensaje("La placa vuelve a contestar."); }
+      // La placa cuenta cada pulsación corta una sola vez. Si llega en una lectura que no se registra, pasa a la siguiente.
+      for (const e of est.elementos) if (e.tipo === "S" && e.clase === "d" && est.valores[e.codigo] === "1") est.pulsados.add(e.codigo);
+      if (toca) {
+        const v = {...est.valores};
+        for (const c of est.pulsados) v[c] = "1";
+        est.pulsados.clear();
+        est.registros.push({t: est.leido, v});
+        est.sinBajar = true; recorta();
+      }
+      if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
       est.fallos = 0;
       aplicaReglas(cambios);
       pintaValores();

@@ -15,6 +15,8 @@ PanelIoT::Elemento *PanelIoT::nuevo(const char *codigo, Tipo tipo) {
   memset(e, 0, sizeof(*e));
   strcpy(e->codigo, codigo);
   e->tipo = tipo;
+  static const char *const PARAN[] = {"MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"};
+  for (const char *p : PARAN) if (tipo >= SALIDA && strncmp(codigo + 1, p, 4) == 0) e->para = true;
   return e;
 }
 
@@ -69,6 +71,28 @@ bool PanelIoT::actuador(const char *codigo, Accion accion, const char *inicial) 
   return true;
 }
 
+bool PanelIoT::mantiene(const char *codigo) {
+  for (uint8_t i = 0; i < _cuantos; i++)
+    if (strcmp(_lista[i].codigo, codigo) == 0) { _lista[i].para = false; return true; }
+  return false;
+}
+
+// Una pulsacion corta entre dos lecturas no se pierde: se recuerda hasta la siguiente.
+void PanelIoT::miraDigitales() {
+  for (uint8_t i = 0; i < _cuantos; i++) {
+    Elemento &e = _lista[i];
+    if (e.tipo == DIGITAL && digitalRead(e.pin) == e.activo) e.visto = true;
+  }
+}
+
+void PanelIoT::vigila() {
+  if (millis() - _ultimaPeticion < SILENCIO) return;
+  for (uint8_t i = 0; i < _cuantos; i++) {
+    Elemento &e = _lista[i];
+    if (e.para && e.valor[0] && strcmp(e.valor, "0") != 0) aplica(e.codigo, "0");
+  }
+}
+
 void PanelIoT::empieza(const char *red, const char *contrasena, const char *clave, bool redPropia) {
   _red = red;
   _contrasena = contrasena;
@@ -93,8 +117,10 @@ void PanelIoT::atiende() {
     _ultimoMalos = millis();
     escribeMalos();
   }
+  miraDigitales();
   atiendeUSB();
   atiendeWiFi();
+  vigila();
   // Preguntar el estado de la WiFi es lento: basta con hacerlo cada 3 segundos.
   if (_ultimaRevision == 0 || millis() - _ultimaRevision > 3000) {
     _ultimaRevision = millis();
@@ -165,14 +191,21 @@ static void escribeNumero(float v, char *salida, size_t tam) {
   else snprintf(salida, tam, "%s%ld.%02ld", signo, entero, resto);
 }
 
-// Recibe "inventario?clave=1234" o "datos?clave=1234&ALEDM1=1". Por USB no se pide la clave.
-void PanelIoT::responde(char *peticion, bool pedirClave) {
+// Recibe "info", "inventario?clave=1234" o "datos?clave=1234&ALEDM1=1". Por USB no se pide la clave.
+// "info" no la necesita: sirve para saber que placa es cada una.
+const char *PanelIoT::responde(char *peticion, bool pedirClave) {
   _preguntado = true;
   _salida[0] = '\0';
   char *parametros = strchr(peticion, '?');
   if (parametros) *parametros++ = '\0';
+  if (strcmp(peticion, "info") == 0) {
+    anade("NOMBRE=", false);
+    anade(_nombre, true);
+    anade(",VERSION=" PANELIOT_VERSION, false);
+    return _salida;
+  }
   bool esInventario = strcmp(peticion, "inventario") == 0;
-  if (!esInventario && strcmp(peticion, "datos") != 0) { anade("ERROR=ORDEN", false); return; }
+  if (!esInventario && strcmp(peticion, "datos") != 0) { anade("ERROR=ORDEN", false); return _salida; }
 
   // Primero se comprueba la clave: sin ella no se aplica ningun cambio.
   bool claveCorrecta = !pedirClave || _clave[0] == '\0';
@@ -187,7 +220,8 @@ void PanelIoT::responde(char *peticion, bool pedirClave) {
     if (fin) *fin++ = '&';
     p = fin;
   }
-  if (!claveCorrecta) { anade("ERROR=CLAVE", false); return; }
+  if (!claveCorrecta) { anade("ERROR=CLAVE", false); return _salida; }
+  _ultimaPeticion = millis();
 
   if (!esInventario) {
     for (char *p = parametros; p;) {
@@ -202,14 +236,15 @@ void PanelIoT::responde(char *peticion, bool pedirClave) {
     Elemento &e = _lista[i];
     if (i) anade(",", false);
     anade(e.codigo, false);
-    if (esInventario) continue;
+    if (esInventario) { e.visto = false; continue; }   // lo anterior a la conexion no cuenta
     anade("=", false);
     char numero[24];
-    if (e.tipo == DIGITAL) anade(digitalRead(e.pin) == e.activo ? "1" : "0", false);
+    if (e.tipo == DIGITAL) { anade(e.visto || digitalRead(e.pin) == e.activo ? "1" : "0", false); e.visto = false; }
     else if (e.tipo == ANALOGICO) { escribeNumero(analogRead(e.pin), numero, sizeof(numero)); anade(numero, false); }
     else if (e.tipo == LECTURA) { escribeNumero(e.lectura(), numero, sizeof(numero)); anade(numero, false); }
     else anade(e.valor, true);
   }
+  return _salida;
 }
 
 void PanelIoT::escribeIP() {

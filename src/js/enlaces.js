@@ -18,6 +18,15 @@ class ErrorPanel extends Error {}
 class ErrorCable extends ErrorPanel { constructor() { super("Se ha perdido la conexión USB."); } }
 const esLinux = () => /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
+/* Nombre y versión del programa de la placa. Los programas anteriores al 1.1 contestan ERROR=ORDEN. */
+function analizaInfo(texto) {
+  const m = /^NOMBRE=([^,]*),VERSION=([\w.]{1,12})/.exec(texto);
+  if (!m) return {nombre: "", version: ""};
+  let nombre = m[1];
+  try { nombre = decodeURIComponent(nombre); } catch (e) {}
+  return {nombre: nombre.replace(/[\x00-\x1f]/g, "").trim().slice(0, 20), version: m[2]};
+}
+
 class EnlaceRed {
   constructor(ip, clave) { this.ip = ip; this.clave = clave; this.espera = 6000; this.corte = new AbortController(); }
   async abrir() {}
@@ -69,12 +78,12 @@ class EnlaceUsb {
   }
   // Arduino y micro:bit: una línea de ida y otra de vuelta. Las que empiezan por # se ignoran.
   pide(orden, espera = this.espera) {
-    const esDatos = orden.startsWith("datos");
+    const esDatos = orden.startsWith("datos"), esInfo = orden === "info";
     return this.espeta(new TextEncoder().encode(orden + "\n"), bytes => {
       const lineas = new TextDecoder().decode(new Uint8Array(bytes)).split("\n");
       lineas.pop();
       for (const l of lineas.map(x => x.trim()))
-        if (l.startsWith("ERROR=") || (/^[ACM][A-Z]{4}[1-9]([,=]|$)/.test(l) && /^.{6}=/.test(l) === esDatos)) return l;
+        if (l.startsWith("ERROR=") || (esInfo ? l.startsWith("NOMBRE=") : /^[ACM][A-Z]{4}[1-9]([,=]|$)/.test(l) && /^.{6}=/.test(l) === esDatos)) return l;
       return null;
     }, espera);
   }
