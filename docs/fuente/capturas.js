@@ -15,6 +15,7 @@ const PAGINA = "file://" + path.join(RAIZ, "panel-iot.html");
     // Una placa inventada en 192.168.4.1 y otra con clave en 192.168.4.27. Las demás direcciones no contestan.
     await p.route(/^http:\/\/192\.168\./, r => {
       const u = new URL(r.request().url()), h = {"Access-Control-Allow-Origin": "*"};
+      if (u.pathname === "/info" && ["192.168.4.1", "192.168.4.27"].includes(u.hostname)) return r.fulfill({headers: h, body: `NOMBRE=Grupo%20${u.hostname.endsWith("27") ? 3 : 1},VERSION=1.1.0`});
       if (u.hostname === "192.168.4.27" && u.searchParams.get("clave") !== "1234") return r.fulfill({headers: h, body: "ERROR=CLAVE"});
       if (["192.168.4.1", "192.168.4.27"].includes(u.hostname)) return r.fulfill({headers: h, body: u.pathname === "/inventario" ? "ATEMP1,ALUZA1,ALEDM1" : "ATEMP1=21.5,ALUZA1=430,ALEDM1=0"});
       return r.abort();
@@ -61,7 +62,7 @@ const PAGINA = "file://" + path.join(RAIZ, "panel-iot.html");
   /* ---------- 1. Conexión ---------- */
   let p = await abre();
   await foto(p, "01-inicio", ["header", "footer"], {margen: 0, marcas: [["header h1", 230, -2], ["#estado", -34, 0], S1, ["footer .ancho", 24, 6]]});
-  await foto(p, "02-conexion-red", S1, {marcas: ["#placa", "#modo", "#ip", "#clave", "#muestreo", "#registros", ["#busqueda summary", 268, 0], "#conectar", "#desconectar", "#cargarControl", "#bajarControl", "#bajarDatos", "#mensaje"]});
+  await foto(p, "02-conexion-red", S1, {marcas: ["#placa", "#modo", "#ip", "#clave", "#muestreo", "#registros", ["#busqueda summary", 268, 0], "#conectar", "#desconectar", "#cargarControl", "#bajarControl", "#bajarDatos", "#deCero", "#mensaje"]});
   await p.selectOption("#modo", "usb"); await foto(p, "03-conexion-usb", S1);
   await p.selectOption("#placa", "C"); await p.selectOption("#modo", "sim"); await foto(p, "05-conexion-simulador", S1);
   await p.selectOption("#placa", "A"); await p.selectOption("#modo", "red");
@@ -122,15 +123,20 @@ const PAGINA = "file://" + path.join(RAIZ, "panel-iot.html");
   await foto(p, "27-tres-reglas", "#ventana"); await p.click("#ventana .botones .principal"); await lee(p); await quieto(p); await foto(p, "28-tres-reglas-tarjeta", T("AZACT1"));
   await p.click(T("ALEDV1") + " .t-alerta"); await p.click("#reglas .quitar"); await p.selectOption("#envios fieldset select", "sensor"); await p.selectOption("#envios fieldset:first-of-type .regla select", "ALUZA1"); await quieto(p);
   await foto(p, "29-seguir-sensor", "#ventana"); await p.click("#ventana .botones .principal"); await lee(p); await lee(p); await quieto(p); await foto(p, "30-seguir-sensor-tarjeta", T("ALEDV1"));
+  await foto(p, "44-botones-de-parada", "#barra3", {marcas: ["#parar", "#pausar"]});
   await p.click("#parar"); await lee(p); await lee(p); await quieto(p); await foto(p, "31-parada", "#s3");
-  await p.click("#parar"); await lee(p); await quieto(p);
+  await p.click("#pausar"); await lee(p); await quieto(p);
 
   /* ---------- 5. Archivos ---------- */
   const baja = async (b, f) => { const [d] = await Promise.all([p.waitForEvent("download"), p.click(b)]); await d.saveAs(f); console.log(d.suggestedFilename()); };
-  await baja("#bajarDatos", "/tmp/datos.csv"); await baja("#bajarControl", "/tmp/control.json");
+  await p.click("#bajarDatos"); await quieto(p); await foto(p, "45-formatos", "#ventana");
+  await baja("#ventana .principal", "/tmp/datos.csv"); await baja("#bajarControl", "/tmp/control.json");
   await p.setInputFiles("#archivo", "/tmp/control.json"); await quieto(p); await foto(p, "32-control-cargado", S1);
+  await p.click("#deCero"); await quieto(p); await foto(p, "46-empezar-de-cero", "#ventana"); await p.keyboard.press("Escape");
   await p.click("#desconectar"); await p.waitForFunction(() => est.fase === "desconectado"); await quieto(p); await foto(p, "33-desconectado", ["header", "#barra3"], {margen: 0});
-  await p.selectOption("#placa", "M"); await p.click("#conectar"); await p.waitForFunction(() => est.registros.length > 0);
+  await p.click("#conectar"); await p.waitForFunction(() => est.fase === "conectado"); await lee(p); await quieto(p); await foto(p, "48-reglas-en-espera", ["header", S1], {margen: 0}); await foto(p, "49-activar-reglas", "#barra3");
+  await p.click("#desconectar"); await p.waitForFunction(() => est.fase === "desconectado"); await p.evaluate(() => { est.sinBajar = false; });
+  await p.selectOption("#placa", "M"); await p.click("#conectar"); await p.waitForFunction(() => est.placa === "M" && est.registros.length > 0);
   await p.setInputFiles("#archivo", "/tmp/control.json"); await quieto(p); await foto(p, "34-control-de-otra-placa", S1);
   /* ---------- 6. Pie ---------- */
   await foto(p, "35-pie", "footer", {margen: 0});
@@ -148,6 +154,7 @@ const PAGINA = "file://" + path.join(RAIZ, "panel-iot.html");
   await p.click("#s2 .plegar"); await ver(p, demo); await p.evaluate(() => { manda("ALEDM1", "1"); manda("ALEDV1", "60"); }); await lee(p); await lee(p); await quieto(p);
   await foto(p, "../panel", ["header", "footer"], {margen: 0});
   await p.evaluate(() => { est.enlace.pide = async () => { throw new Error("sin respuesta"); }; }); await p.waitForFunction(() => est.fallos >= 3); await foto(p, "43-no-contesta", ["header", S1], {margen: 0});
+  await p.waitForSelector("#tarjetas.antiguo"); await p.waitForTimeout(4000); await quieto(p); await foto(p, "47-dato-antiguo", T("ATEMP1"), {margen: 4});
   await p.context().close();
 
   const galeria = async (placa, kit, valores, sensores, accion) => {

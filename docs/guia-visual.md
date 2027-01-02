@@ -1,6 +1,6 @@
 # Guía visual del panel
 
-Todas las pantallas de PanelIoT 1.0.1, explicadas con capturas. Los círculos rojos con número señalan cada parte: su explicación está en la lista que sigue a la imagen.
+Todas las pantallas de PanelIoT 1.1.0, explicadas con capturas. Los círculos rojos con número señalan cada parte: su explicación está en la lista que sigue a la imagen.
 
 Las capturas se han hecho con el simulador y con placas inventadas, así que tus valores serán distintos. Puedes repetir casi todos los pasos sin placa: elige **Simulador, sin placa** y pulsa **Conectar**.
 
@@ -42,16 +42,17 @@ Con la conexión por red se ven todas las opciones:
 1. **Microcontrolador.** Arduino UNO R4 WiFi, CyberPi o micro:bit v2.
 2. **Tipo de conexión.** Red (WiFi), USB o Simulador, sin placa.
 3. **Dirección IP** de la placa. Solo aparece con la conexión por red.
-4. **Clave de seguridad**, de 0 a 6 caracteres. Es la que está escrita en el programa de la placa.
+4. **Clave de seguridad**, de 0 a 20 caracteres. Es la que está escrita en el programa de la placa.
 5. **Tiempo de muestreo.** Cada cuánto se piden los datos: 0,5 segundos o de 1 a 10 segundos.
-6. **Registros que se guardan.** Cuántas de las últimas lecturas se conservan, de 10 a 5000.
+6. **Registros que se guardan.** Cuántas de las últimas lecturas se conservan, de 10 a 5000. Debajo pone cuánto tiempo caben.
 7. **No sé la dirección IP de la placa.** Abre el buscador de placas.
 8. **Conectar.** Empieza la comunicación.
 9. **Desconectar.** Para los motores y las bombas, y termina la comunicación.
 10. **Cargar control.** Recupera las tarjetas y las reglas de un archivo.
 11. **Descargar control.** Guarda las tarjetas y las reglas en un archivo.
 12. **Descargar datos.** Guarda las medidas en un archivo CSV.
-13. **Mensajes.** Aquí la página dice qué está pasando y qué hacer si algo falla.
+13. **Empezar de cero.** Borra las medidas o todo lo guardado en este equipo.
+14. **Mensajes.** Aquí la página dice qué está pasando y qué hacer si algo falla.
 
 Los botones en gris no se pueden usar todavía. Con la placa conectada se puede cambiar el tiempo de muestreo y el número de registros, pero no la placa ni el tipo de conexión.
 
@@ -75,6 +76,8 @@ Al pulsar **Conectar**, el navegador abre una ventana con los puertos disponible
 
 **Ver todos los puertos USB** muestra la lista completa. Es útil si la placa no sale en la primera ventana.
 
+Si el cable se suelta, vuelve a enchufarlo: la página se conecta sola cuando el navegador recuerda el permiso. Si no lo hace, pulsa **Conectar**.
+
 ### Simulador
 
 Crea una placa inventada con todos los elementos del kit. Con CyberPi aparece otro campo, **Kit simulado**, para elegir entre mBot2 y mBuild.
@@ -88,7 +91,7 @@ Crea una placa inventada con todos los elementos del kit. Con CyberPi aparece ot
 1. **Comienzo de la dirección.** Los tres primeros números de la dirección de tu equipo, por ejemplo 192.168.4.
 2. **Buscar placas.** Prueba todas las direcciones de esa red.
 3. **Avance de la búsqueda.**
-4. **Placas encontradas.** Pulsa la tuya para copiar su dirección. «Tiene otra clave» indica que la clave que has escrito no es la de esa placa.
+4. **Placas encontradas.** Aparecen con el nombre que se escribió en su programa, como «Grupo 1». Pulsa la tuya para copiar su dirección. «Tiene otra clave» indica que la clave que has escrito no es la de esa placa.
 
 ### Mientras conecta
 
@@ -98,9 +101,21 @@ El estado pasa a **Conectando…** y la página pide a la placa la lista de lo q
 
 ### Conectado
 
-El punto se pone verde y el mensaje dice cuántos sensores y actuadores ha encontrado.
+El punto se pone verde y el mensaje dice cuántos sensores y actuadores ha encontrado. Si la placa tiene nombre, también lo muestra.
 
 ![La página conectada](imagenes/guia-visual/10-conectado.png)
+
+Con la placa conectada, la pantalla no se apaga sola y la página sigue midiendo aunque abras otra pestaña o minimices la ventana. Si el equipo entra en suspensión, deja de medir.
+
+### Conectar con reglas guardadas
+
+La página recuerda las tarjetas y las reglas de la última vez. Las reglas no arrancan solas: esperan en pausa para que puedas revisarlas.
+
+![Mensaje de que hay reglas guardadas](imagenes/guia-visual/48-reglas-en-espera.png)
+
+Cuando estés listo, pulsa **Activar las reglas** en la sección Tarjetas:
+
+![Botón Activar las reglas](imagenes/guia-visual/49-activar-reglas.png)
 
 ### Si la conexión falla
 
@@ -115,6 +130,12 @@ El mensaje se pone rojo y explica qué revisar. **Clave incorrecta:**
 **La placa deja de contestar** cuando ya estaba conectada. La página lo sigue intentando y avisa cuando la recupera:
 
 ![Aviso de que la placa ha dejado de contestar](imagenes/guia-visual/43-no-contesta.png)
+
+Mientras tanto, las tarjetas pierden el color, su borde se vuelve discontinuo y dicen de cuándo es el dato:
+
+<p align="center"><img src="imagenes/guia-visual/47-dato-antiguo.png" width="300" alt="Tarjeta con un dato de hace 5 segundos"></p>
+
+El corte queda anotado en la gráfica y en la lista de últimos valores. Si la página calla 15 segundos, la placa para sola los motores, las bombas y los zumbadores.
 
 ## Sección 2. Inventario
 
@@ -142,7 +163,7 @@ Lo que no está marcado tampoco se usa: las reglas de un actuador oculto no act�
 
 ![Las tarjetas de tres sensores y tres actuadores](imagenes/guia-visual/15-tarjetas.png)
 
-1. **Parar todos los actuadores.** Está siempre a la vista si la placa tiene actuadores.
+1. **Parar todo.** Está siempre a la vista si la placa tiene actuadores. Cuando hay reglas, a su lado aparece **Pausar las reglas**.
 2. **Tarjeta de un sensor.** Muestra un dato.
 3. **Tarjeta de un actuador.** Tiene además los mandos para manejarlo.
 
@@ -166,7 +187,7 @@ Si no hay ningún elemento marcado en el inventario, la sección lo avisa:
 
 ### Cambiar el nombre
 
-Pulsa el nombre, escribe el nuevo y pulsa fuera del recuadro. El nombre original queda debajo, junto al código.
+Pulsa el nombre, escribe el nuevo y pulsa Intro o fuera del recuadro. El nombre original queda debajo, junto al código.
 
 <p align="center"><img src="imagenes/guia-visual/17-cambiar-nombre.png" width="300" alt="Escribir el nombre nuevo"> <img src="imagenes/guia-visual/18-nombre-cambiado.png" width="300" alt="La tarjeta con el nombre cambiado"></p>
 
@@ -267,9 +288,18 @@ Sin ninguna regla, el valor se envía siempre. Si en **Enviar** eliges **El valo
 
 <p align="center"><img src="imagenes/guia-visual/29-seguir-sensor.png" width="350" alt="Ventana para seguir un sensor"> <img src="imagenes/guia-visual/30-seguir-sensor-tarjeta.png" width="250" alt="Tarjeta que sigue a un sensor"></p>
 
-### Parar todos los actuadores
+### Si falla el sensor de una regla
 
-Apaga los actuadores y pone las reglas en pausa. Los servos, los volúmenes y las pantallas se quedan como están. El botón cambia a **Reanudar las reglas**, que las pone de nuevo en marcha.
+Cuando el sensor deja de dar datos durante tres lecturas y al menos 5 segundos, la página para los motores, las bombas, los relés, los zumbadores y los actuadores genéricos que dependen de él. La regla sigue sola cuando vuelve el dato.
+
+### Parar todo y pausar las reglas
+
+![Botones Parar todo y Pausar las reglas](imagenes/guia-visual/44-botones-de-parada.png)
+
+1. **Parar todo.** Apaga los actuadores y pone las reglas en pausa. Los servos, los volúmenes y las pantallas se quedan como están.
+2. **Pausar las reglas.** Las detiene y deja los actuadores como están. El botón cambia a **Activar las reglas**, que las pone de nuevo en marcha.
+
+Así quedan las tarjetas después de pulsar **Parar todo**:
 
 <p align="center"><img src="imagenes/guia-visual/31-parada.png" width="560" alt="Las tarjetas con las reglas en pausa"></p>
 
@@ -277,24 +307,47 @@ Apaga los actuadores y pone las reglas en pausa. Los servos, los volúmenes y la
 
 ### Descargar datos
 
-Crea un archivo CSV con las lecturas guardadas. Hay una fila por lectura y una columna por cada elemento marcado en el inventario. Se abre con Excel o LibreOffice.
+Crea un archivo CSV con las lecturas guardadas. Hay una fila por lectura y una columna por cada elemento marcado en el inventario. El botón abre una ventana para elegir el formato:
+
+<p align="center"><img src="imagenes/guia-visual/45-formatos.png" width="430" alt="Ventana para elegir el formato de los datos"></p>
+
+| Formato | Separador | Decimales | Para qué |
+| --- | --- | --- | --- |
+| Hoja de cálculo, con códigos | Punto y coma | Coma: 27,4 | Excel o LibreOffice en español, y el visualizador de la situación de aprendizaje 5 |
+| Hoja de cálculo, con nombres | Punto y coma | Coma: 27,4 | Lo mismo, con el nombre de cada tarjeta, su unidad y los cortes de comunicación en la columna Notas |
+| Técnico, para programas | Coma | Punto: 27.4 | Python, Processing y otros programas |
+
+El primer formato queda así:
 
 | Fecha y hora | ATEMP1 | AHUME1 | ALUZA1 | ALEDM1 |
 | --- | --- | --- | --- | --- |
 | 31/12/2026 20:47:07 | 27,4 | 49,5 | 180 | 1 |
 | 31/12/2026 20:47:08 | 27,4 | 50,4 | 180 | 1 |
 
-Descarga los datos antes de volver a conectar: cada conexión empieza un registro nuevo.
+Para abrirlo:
+
+- **Excel en español:** haz doble clic en el archivo. Si sale todo en una sola columna, usa Datos, Desde texto o CSV, y elige el punto y coma.
+- **LibreOffice:** en la ventana que aparece, marca solo **Punto y coma** como separador y elige el idioma español, para que entienda la coma decimal.
+
+Al reconectar la misma placa se conservan las medidas. Si conectas otra y hay medidas sin descargar, la página pregunta antes de borrarlas. También avisa antes de que el registro se llene: a partir de ahí, cada medida nueva borra la más antigua.
 
 ### Descargar y cargar el control
 
-**Descargar control** guarda qué elementos se muestran, sus nombres, colores, representaciones, alertas y reglas. También el tiempo de muestreo y el número de registros. **Cargar control** lo recupera, con la placa conectada o sin ella.
+**Descargar control** guarda qué elementos se muestran, sus nombres, colores, representaciones, alertas y reglas. También el tiempo de muestreo y el número de registros. **Cargar control** lo recupera, con la placa conectada o sin ella. Si trae reglas, esperan en pausa hasta que pulses **Activar las reglas**.
 
 ![Mensaje de control cargado](imagenes/guia-visual/32-control-cargado.png)
 
 El control solo sirve para la misma clase de placa:
 
 ![Mensaje de control de otra placa](imagenes/guia-visual/34-control-de-otra-placa.png)
+
+### Empezar de cero
+
+En un equipo compartido, borra lo que dejó otro grupo. Antes permite guardar los datos y el control.
+
+<p align="center"><img src="imagenes/guia-visual/46-empezar-de-cero.png" width="430" alt="Ventana Empezar de cero"></p>
+
+**Borrar solo las medidas** empieza un registro nuevo y conserva las tarjetas y las reglas. **Borrar todo** quita también los nombres, los colores, las alertas y las reglas, y desconecta la placa.
 
 ### Desconectar
 
@@ -322,7 +375,7 @@ La página se adapta a la pantalla. Las tarjetas se colocan una debajo de otra y
 
 <p align="center"><img src="imagenes/guia-visual/60-movil-conexion.png" width="200" alt="Conexión en el móvil"> <img src="imagenes/guia-visual/61-movil-inventario.png" width="200" alt="Inventario en el móvil"> <img src="imagenes/guia-visual/62-movil-tarjetas.png" width="200" alt="Tarjetas en el móvil"></p>
 
-Desde el móvil o la tableta se conecta por WiFi. El USB necesita un ordenador.
+Desde el móvil o la tableta se conecta por WiFi. El USB solo puede funcionar con Android 17 o posterior, y si el fabricante lo permite.
 
 ## Galería de dibujos
 

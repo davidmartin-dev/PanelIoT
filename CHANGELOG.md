@@ -1,6 +1,8 @@
 # Cambios
 
-## 1.1.0 (en preparación)
+## 1.1.0 (enero de 2027)
+
+Para actualizar, sustituye `panel-iot.html`, la biblioteca de Arduino, los proyectos de micro:bit y los programas de CyberPi. Los archivos de control guardados siguen sirviendo.
 
 Conexión y seguridad:
 
@@ -30,7 +32,13 @@ Placas:
 - Cada placa puede tener un nombre, que se ve al conectar y al buscar placas.
 - La clave admite hasta 20 caracteres, y la contraseña de la red propia del CyberPi se puede cambiar.
 - Arduino y micro:bit tienen programas que contestan también por Bluetooth, preparados para la versión 1.2 de la página.
-- La página sigue funcionando con los programas 1.0.1.
+- Extensión de mBlock 0.2.0, con las mejoras del programa de CyberPi y dos bloques nuevos: «llamar a esta placa» y «no parar… si se corta la conexión».
+- La página sigue funcionando con los programas 1.0.1 y con la extensión de mBlock 0.1.0.
+
+Guías:
+
+- Capturas y PDF al día. La guía visual explica los formatos de los datos, las reglas en espera y «Empezar de cero».
+- Aviso sobre la corriente máxima de los pines del Arduino.
 
 Por dentro:
 

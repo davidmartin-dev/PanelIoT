@@ -100,6 +100,8 @@ No uses delay() largos en loop(), porque la placa deja de contestar mientras esp
 | AADIG1 | Actuador digital | `actuadorDigital("AADIG1", 4)` |
 | AAANA1 | Actuador analógico, de 0 a 100 % | `actuadorPWM("AAANA1", 5)`, en los pines 3, 5, 6 o 9 |
 
+**Cuidado con la corriente.** Cada pin del Arduino UNO R4 da 8 mA como máximo. Con un LED suelto, pon en serie una resistencia de 470 Ω o más. No conectes nunca un motor, una bomba o un relé sin módulo directamente a un pin: usa un módulo controlador con su propia alimentación, y une los GND.
+
 Si la página deja de comunicarse durante 15 segundos, se paran solos los zumbadores y los actuadores genéricos. Para que uno siga como está, escribe `panel.mantiene("AADIG1");` antes de `panel.empieza(…)`. Los LED y las pantallas no cambian.
 
 Puedes usar hasta nueve de cada tipo, cambiando el número final, con un máximo de 24 elementos en total. En la página, pulsa el nombre de la tarjeta para escribir el del elemento. El ejemplo 05_ElementosGenericos los usa todos.
@@ -193,10 +195,10 @@ La página pide el nombre en inglés. Por ejemplo: hello, bye, wow, laugh, sad, 
 
 1. Abre panel-iot.html, que está guardado en el equipo.
 2. Elige la placa y el tipo de conexión. Por WiFi, escribe la IP y la clave.
-3. Pulsa Conectar. El CyberPi por USB tarda unos 14 segundos, porque se reinicia.
+3. Pulsa Conectar. El CyberPi por USB tarda unos 15 segundos, porque se reinicia.
 4. En el inventario, marca lo que quieras ver. Las reglas solo actúan sobre actuadores marcados.
 5. Prueba primero cada actuador a mano. Después crea las reglas.
-6. Guarda tu trabajo con Descargar control y tus medidas con Descargar datos.
+6. Guarda tu trabajo con Descargar control y tus medidas con Descargar datos. La [guía visual](guia-visual.md) explica los tres formatos y cómo abrirlos.
 
 Un botón u otro sensor digital vale 1 si está activo ahora o lo ha estado desde la última lectura. Así no se pierden las pulsaciones cortas. En el CyberPi ocurre con los botones y el joystick de la placa.
 
