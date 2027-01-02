@@ -7,6 +7,7 @@ const est = {
   sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
   titulo: "",                // «Conectado: placa · nombre»
   enlace: null, placa: "", elementos: [], valores: {}, registros: [],
+  crudos: {},                // lo que envía la placa; «valores» ya lleva la calibración, y «registros» guarda estos
   leido: 0,                  // hora de la última lectura correcta
   pulsados: new Set(),       // sensores digitales activos desde el último registro
   conDato: {},               // hora del último dato de cada elemento
@@ -20,6 +21,7 @@ const est = {
   enVuelo: {},               // cambios que viajan en la petición en curso
   mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
   memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
+  ultimo: {},                // última vez que una regla cambió cada actuador
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
   orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
@@ -104,7 +106,7 @@ async function conectar(enlace, via = "") {
   const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
-  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false, ritmo: -Infinity});
+  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, ultimo: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
   mensaje(via === "usb" ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : via === "ble" ? "Conectando por Bluetooth. Puede tardar unos segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
@@ -127,7 +129,7 @@ async function conectar(enlace, via = "") {
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
     else Object.assign(est, {registros: [], sinBajar: false});
-    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
+    Object.assign(est, {placa, simulado, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
@@ -182,13 +184,13 @@ async function muestrea(sesion) {
       if (sesion !== est.sesion) return;
       est.enVuelo = {};
       if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
-      est.valores = leeValores(texto);
+      est.crudos = leeValores(texto); calibraTodo();
       est.leido = Date.now();
       for (const c in est.valores) if (est.valores[c] !== "") est.conDato[c] = est.leido;
       // La placa cuenta cada pulsación corta una sola vez. Si llega en una lectura que no se registra, pasa a la siguiente.
       for (const e of est.elementos) if (e.tipo === "S" && e.clase === "d" && est.valores[e.codigo] === "1") est.pulsados.add(e.codigo);
       if (toca) {
-        const v = {...est.valores};
+        const v = {...est.crudos};
         for (const c of est.pulsados) v[c] = "1";
         est.pulsados.clear();
         est.registros.push({t: est.leido, v});
@@ -196,7 +198,7 @@ async function muestrea(sesion) {
       }
       if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
       est.fallos = 0;
-      aplicaReglas(cambios);
+      aplicaReglas(cambios, toca);
       pintaValores();
     } catch (e) {
       if (sesion !== est.sesion) return;

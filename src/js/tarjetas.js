@@ -69,7 +69,7 @@ const ESCALA = {PRES: [950, 1050], TBMP: [-10, 50], TNTC: [-10, 50], TLMC: [0, 5
 const VISTAS = {icono: "Icono", medidor: "Medidor", grafica: "Gráfica", historial: "Últimos valores"};
 const vistasDe = e => e.clase === "n" ? ["icono", "medidor", "grafica", "historial"] : e.clase === "d" ? ["icono", "grafica", "historial"] : ["icono", "historial"];
 const COLORES = {Blanco: "#ffffff", Azul: "#dcebfb", Turquesa: "#d5f0ee", Verde: "#dff2df", Amarillo: "#fdf3c7", Naranja: "#fde3cc", Rosa: "#fbdfe8", Lila: "#e9e2f8", Gris: "#e6ebec", Noche: "#1d2f45"};
-const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES);
+const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES).filter(o => e.clase === "n" || !INTERVALOS.includes(o));
 const MAX_ALERTAS = 3;
 
 /* Deja solo lo válido: la configuración puede venir de un archivo o de otra versión. */
@@ -80,13 +80,31 @@ function limpiaTarjeta(d) {
   if (/^#[0-9a-f]{6}$/i.test(d.color)) t.color = d.color.toLowerCase();
   if (Object.hasOwn(VISTAS, d.vista)) t.vista = d.vista;
   if (Array.isArray(d.escala) && d.escala.length === 2 && d.escala.every(Number.isFinite) && d.escala[0] < d.escala[1]) t.escala = d.escala;
-  if (Array.isArray(d.alertas)) t.alertas = d.alertas.filter(a => a && Object.hasOwn(OPERADORES, a.op) && typeof a.valor === "string" && a.valor.trim() && Object.hasOwn(DE_ALERTA, a.icono))
-    .slice(0, MAX_ALERTAS).map(a => ({op: a.op, valor: a.valor.slice(0, 30), icono: a.icono, texto: String(a.texto ?? "").slice(0, 60)}));
+  if (Array.isArray(d.alertas)) t.alertas = d.alertas.filter(a => a && Object.hasOwn(OPERADORES, a.op) && typeof a.valor === "string" && a.valor.trim() && (!INTERVALOS.includes(a.op) || intervaloVale(a)) && Object.hasOwn(DE_ALERTA, a.icono))
+    .slice(0, MAX_ALERTAS).map(a => ({op: a.op, valor: a.valor.slice(0, 30), ...(INTERVALOS.includes(a.op) ? {valor2: String(numero(a.valor2))} : {}), icono: a.icono, texto: String(a.texto ?? "").slice(0, 60)}));
+  const k = d.calibra, p = k?.puntos;
+  if (Array.isArray(p) && p.length === 2 && p.every(x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) && p[0][0] !== p[1][0] && p[0][1] !== p[1][1])
+    t.calibra = {puntos: p, unidad: String(k.unidad ?? "").trim().slice(0, 10)};
   return Object.assign(t, limpiaReglas(d));
 }
 const ajustes = c => est.tarjetas[c] ||= limpiaTarjeta();
 const nombreDe = e => ajustes(e.codigo).nombre || e.nombre;
-const escalaDe = e => ajustes(e.codigo).escala || ESCALA[e.abr] || (e.min === null ? [0, 100] : [e.min, e.max]);
+/* Calibración: dos lecturas conocidas definen una recta. Solo para sensores con números. */
+const calibraDe = e => e.tipo === "S" && e.clase === "n" ? est.tarjetas[e.codigo]?.calibra : undefined;
+const unidadDe = e => calibraDe(e) ? calibraDe(e).unidad : e.unidad;
+const pendiente = ({puntos: [[x1, y1], [x2, y2]]}) => (y2 - y1) / (x2 - x1);
+function calibrado(e, v) {
+  const k = calibraDe(e), n = k ? numero(v) : null;
+  return n === null ? v : String(+(k.puntos[0][1] + (n - k.puntos[0][0]) * pendiente(k)).toFixed(3));
+}
+function calibraTodo() {
+  est.valores = {...est.crudos};
+  for (const e of est.elementos) if (calibraDe(e) && est.crudos[e.codigo] !== undefined) est.valores[e.codigo] = calibrado(e, est.crudos[e.codigo]);
+}
+/* ¿Da decimales este sensor? Entonces «igual a» casi nunca se cumple. */
+const daDecimales = e => e.clase === "n" && (!!calibraDe(e) || est.registros.slice(-50).some(r => { const n = numero(r.v[e.codigo]); return n !== null && !Number.isInteger(n); }));
+const AVISO_IGUAL = "Este sensor da decimales: «igual a» casi nunca se cumple. Prueba con «entre».";
+const escalaDe = e => ajustes(e.codigo).escala || (calibraDe(e) ? calibraDe(e).puntos.map(p => p[1]).sort((a, b) => a - b) : null) || ESCALA[e.abr] || (e.min === null ? [0, 100] : [e.min, e.max]);
 
 const luz = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
 const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
@@ -107,7 +125,7 @@ function creaTarjeta(e) {
   raiz.setAttribute("aria-labelledby", `n-${e.codigo}`);   // un lector de pantalla dice de qué tarjeta es cada botón
   raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
 <button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
-<div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button></div>
+<div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button><button type="button" class="t-calibra" hidden>Calibrar</button></div>
 <div class="t-vista"></div><div class="t-alertas" role="status"></div>
 <div class="t-pie"><span>Valor actual</span><strong>…</strong></div>`;
   const q = s => raiz.querySelector(s);
@@ -118,6 +136,7 @@ function creaTarjeta(e) {
   q(".t-nombre").onclick = () => editaNombre(carta);
   q(".t-color").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
+  q(".t-calibra").onclick = () => abreCalibra(carta);
   if (e.tipo === "A") creaMando(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
@@ -127,6 +146,7 @@ function rotula({e, raiz}) {
   raiz.querySelector(".t-nombre").textContent = nombreDe(e);
   raiz.querySelector(".t-cod").textContent = t.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
   raiz.querySelector(".t-alerta").textContent = `${act ? "Editar reglas" : "Alertas"}${n ? ` (${n})` : ""}`;
+  raiz.querySelector(".t-calibra").hidden = act || e.clase !== "n" || !avanzado() && !t.calibra;
   if (!act) raiz.querySelector(".t-alertas").hidden = !n;
 }
 function editaNombre(carta) {
@@ -175,7 +195,7 @@ function dibuja(carta) {
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
   pintaPieTarjeta(carta);
   if (e.tipo === "A") { pintaMando(carta); return; }
-  const activas = t.alertas.filter(a => compara(v, a.op, a.valor)), firma = JSON.stringify(activas);
+  const activas = t.alertas.filter(a => compara(v, a.op, a.valor, a.valor2)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia
   carta.avisos = firma;
   carta.alertas.replaceChildren(...(activas.length ? activas.map(a => {
@@ -221,7 +241,7 @@ function vistaIcono(carta, v) {
 }
 
 const punto = (cx, cy, r, g) => [cx + r * Math.sin(g * Math.PI / 180), cy - r * Math.cos(g * Math.PI / 180)].map(x => x.toFixed(1)).join(" ");
-const esAngulo = e => e.unidad === "°" && ["CABE", "ALAB", "GUIN", "BRUJ"].includes(e.abr);
+const esAngulo = e => !calibraDe(e) && e.unidad === "°" && ["CABE", "ALAB", "GUIN", "BRUJ"].includes(e.abr);
 function vistaMedidor(carta, v) {
   const {e} = carta, n = numero(v);
   if (esAngulo(e)) {
@@ -262,13 +282,13 @@ function marcas(lo, hi) {
 }
 function vistaGrafica(carta) {
   const {e} = carta, dig = e.clase === "d";
-  const pts = est.registros.map(r => ({t: r.t, y: numero(r.v[e.codigo])})), con = pts.filter(p => p.y !== null);
+  const pts = est.registros.map(r => ({t: r.t, y: numero(calibrado(e, r.v[e.codigo]))})), con = pts.filter(p => p.y !== null);
   if (con.length < 2) { carta.puntos = []; vacia(carta, "La gráfica empieza con la segunda lectura"); return; }
   const W = Math.max(220, carta.vista.clientWidth || 290), H = 150, ab = 128, ar = 10;
   let lo = Infinity, hi = -Infinity;
   for (const p of con) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
   // Un margen mínimo evita que el ruido parezca un gran cambio.
-  const minimo = e.min === null ? 1 : (e.max - e.min) * .04, falta = minimo - (hi - lo);
+  const minimo = e.min === null ? 1 : (e.max - e.min) * .04 * (calibraDe(e) ? Math.abs(pendiente(calibraDe(e))) : 1), falta = minimo - (hi - lo);
   if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
   const ys = dig ? [0, 1] : marcas(lo, hi), y0 = ys[0], y1 = ys.at(-1);
   const rot = ys.map(y => dig ? (y ? "Sí" : "No") : y.toLocaleString("es-ES", {maximumFractionDigits: 3}));
@@ -282,7 +302,7 @@ function vistaGrafica(carta) {
     d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
     corte = false; previo = p.y;
   }
-  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.map(a => numero(a.valor)))].filter(u => u !== null && u >= y0 && u <= y1);
+  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.flatMap(a => [numero(a.valor), numero(a.valor2)]))].filter(u => u !== null && u >= y0 && u <= y1);
   const u = con.at(-1);
   carta.puntos = con.map(p => ({...p, x: X(p.t), alto: Y(p.y)}));
   const antes = carta.vista.querySelector(".grafica"), foco = antes && antes === document.activeElement;
@@ -324,7 +344,7 @@ function vistaHistorial(carta) {
   carta.vista.querySelector("tbody").replaceChildren(...est.registros.slice(-50).reverse().map(r => {
     const tr = document.createElement("tr"), a = tr.insertCell(), b = tr.insertCell();
     a.textContent = hora(r.t);
-    if (r.nota) b.textContent = "corte"; else escribeValor(b, carta.e, r.v[carta.e.codigo]);
+    if (r.nota) b.textContent = "corte"; else escribeValor(b, carta.e, calibrado(carta.e, r.v[carta.e.codigo]));
     return tr;
   }));
 }
@@ -358,12 +378,18 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
   const pon = a => {
     const f = document.createElement("fieldset"), grupo = "ico" + serie++;
     f.innerHTML = `<legend></legend><div class="regla"><label>Si el valor es<select class="op">${operadoresDe(e).map(o => `<option value="${o}">${OPERADORES[o]}</option>`).join("")}</select></label>
-<label>${e.unidad ? `Valor (${e.unidad})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : listaDe(e).length ? ' list="l-alerta"' : ""}>`}</label>
+<label>${unidadDe(e) ? `Valor (${unidadDe(e)})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : listaDe(e).length ? ' list="l-alerta"' : ""}>`}</label>
+${e.clase === "n" ? '<label class="ancha hasta" hidden>Y este otro valor<input class="val2" autocomplete="off" maxlength="30" inputmode="decimal"></label><p class="ayuda ancha igual" hidden></p>' : ""}
 <div class="ancha" role="group" aria-label="Icono"><span class="rotulo">Mostrar este icono</span><div class="iconos">${Object.entries(DE_ALERTA).map(([k, [n, tono]]) => `<label class="tono-${tono}" title="${n}"><input type="radio" name="${grupo}" value="${k}" aria-label="${n}">${icono(k)}</label>`).join("")}</div></div>
 <label class="ancha">Con este mensaje<input class="txt" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Hace mucho calor"></label></div><button type="button" class="quitar">Quitar alerta</button>`;
     if (a.op) f.querySelector(".op").value = a.op;
     if (a.valor !== undefined) f.querySelector(".val").value = e.clase === "n" ? a.valor.replace(".", ",") : a.valor;
     f.querySelector(".txt").value = a.texto || "";
+    if (e.clase === "n") {
+      if (a.valor2 !== undefined) f.querySelector(".val2").value = a.valor2.replace(".", ",");
+      const op = f.querySelector(".op"), cambia = () => { f.querySelector(".hasta").hidden = !INTERVALOS.includes(op.value); f.querySelector(".igual").textContent = AVISO_IGUAL; f.querySelector(".igual").hidden = op.value !== "==" || !daDecimales(e); };
+      op.onchange = cambia; cambia();
+    }
     f.querySelector(`[value="${a.icono || "aviso"}"]`).checked = true;
     f.querySelector(".quitar").onclick = () => { f.remove(); renumera(); otra.focus(); };
     reglas.append(f); renumera();
@@ -382,7 +408,9 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
       if (!valor && !texto && reglas.children.length === 1) continue;
       if (!valor) return falla(`Escribe el valor de la alerta ${i + 1}, o quítala.`, campo);
       if (e.clase === "n" && numero(valor) === null) return falla(`El valor de la alerta ${i + 1} tiene que ser un número.`, campo);
-      alertas.push({op: f.querySelector(".op").value, valor: e.clase === "n" ? String(numero(valor)) : valor, icono: f.querySelector(":checked[type=radio]").value, texto});
+      const op = f.querySelector(".op").value, dos = INTERVALOS.includes(op) ? {valor2: String(numero(f.querySelector(".val2").value))} : {};
+      if (dos.valor2 && !intervaloVale({valor, ...dos})) return falla(`En la alerta ${i + 1}, el segundo valor tiene que ser un número mayor que el primero.`, f.querySelector(".val2"));
+      alertas.push({op, valor: e.clase === "n" ? String(numero(valor)) : valor, ...dos, icono: f.querySelector(":checked[type=radio]").value, texto});
     }
     if (e.clase === "n") {
       const a = numero($("escMin").value), b = numero($("escMax").value);
@@ -392,6 +420,50 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
     }
     t.alertas = alertas; carta.avisos = null;
     rotula(carta); dibuja(carta); guarda(); v.close();
+  };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* Ventana de calibración: dos lecturas conocidas y la unidad. */
+function abreCalibra(carta) {
+  const {e} = carta, t = ajustes(e.codigo), v = $("ventana"), k = t.calibra, coma = n => String(n).replace(".", ",");
+  const par = (i, a, b) => `<fieldset><legend>Punto ${i + 1}</legend><div class="regla"><label>Cuando la placa da<input class="lee" inputmode="decimal" autocomplete="off" placeholder="${a}"></label><label>el valor es<input class="es" inputmode="decimal" autocomplete="off" placeholder="${b}"></label></div><button type="button" class="quitar usa">Usar la lectura de ahora</button></fieldset>`;
+  v.innerHTML = `<form novalidate><h2 id="tv">Calibrar</h2><p class="ayuda"></p><p class="ayuda" id="lectura"></p>${par(0, "Por ejemplo: 200", "0")}${par(1, "Por ejemplo: 800", "100")}
+<label style="margin-top:14px">Unidad<input id="unidad" maxlength="10" autocomplete="off" placeholder="Por ejemplo: %"></label>
+<p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button>${k ? '<button type="button" id="sinCalibrar">Quitar la calibración</button>' : ""}<button type="button" data-cierra>Cancelar</button></div></form>`;
+  v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Con dos valores conocidos, la página calcula los demás en línea recta. Lo que midió la placa no se pierde.`;
+  const lee = v.querySelectorAll(".lee"), es = v.querySelectorAll(".es"), ahora = () => est.crudos[e.codigo];
+  // La lectura sigue cambiando con la ventana abierta.
+  const pinta = () => { const n = numero(ahora()); $("lectura").textContent = n === null ? "Ahora la placa no da ningún dato." : `Ahora la placa da ${coma(n)}.`; for (const b of v.querySelectorAll(".usa")) b.disabled = n === null; };
+  const reloj = setInterval(pinta, 500); v.addEventListener("close", () => clearInterval(reloj), {once: true}); pinta();
+  if (k) k.puntos.forEach(([x, y], i) => { lee[i].value = coma(x); es[i].value = coma(y); });
+  $("unidad").value = unidadDe(e);
+  v.querySelectorAll(".usa").forEach((b, i) => { b.onclick = () => { lee[i].value = coma(numero(ahora())); es[i].focus(); }; });
+  const aplica = async nueva => {
+    if (JSON.stringify(nueva) === JSON.stringify(k)) { v.close(); return; }
+    const mia = x => x?.tipo === "sensor" && x.sensor === e.codigo;
+    const conReglas = Object.keys(est.tarjetas).filter(c => c[0] === e.codigo[0] && (est.tarjetas[c].reglas.some(r => r.sensor === e.codigo) || mia(est.tarjetas[c].si) || mia(est.tarjetas[c].no)));
+    const donde = [...(t.alertas.length ? [`las alertas de «${nombreDe(e)}»`] : []), ...conReglas.map(c => `las reglas de «${nombreDe(describe(c))}»`)];
+    // Solo cambia la unidad: los números siguen significando lo mismo.
+    const mismos = JSON.stringify(nueva?.puntos) === JSON.stringify(k?.puntos);
+    if (donde.length && !mismos && !await pregunta("Los valores escritos cambian de significado", [`Este sensor se usa en ${donde.join(", ")}. Los números que escribiste no se convierten: revísalos después.`, ...(conReglas.length ? ["Las reglas quedan en pausa hasta que pulses «Activar las reglas»."] : [])],
+      [["si", nueva ? "Calibrar" : "Quitar la calibración", "principal"], ["", "Cancelar"]])) return;
+    if (!mismos) { t.escala = null; if (conReglas.length && est.fase === "conectado" && actuadoresConReglas().length) est.parado = true; }
+    if (nueva) t.calibra = nueva; else delete t.calibra;
+    olvida(); calibraTodo(); carta.avisos = null; carta.raton = null;
+    guarda(); rotula(carta); pintaValores(); pintaParada(); v.close();
+  };
+  if (k) $("sinCalibrar").onclick = () => aplica(undefined);
+  v.querySelector("form").onsubmit = ev => {
+    ev.preventDefault();
+    const falla = (texto, campo) => { const p = v.querySelector(".error"); p.textContent = texto; p.hidden = false; campo.focus(); }, campos = [lee[0], es[0], lee[1], es[1]];
+    const malo = campos.find(c => numero(c.value) === null);
+    if (malo) return falla("Escribe un número en las cuatro casillas.", malo);
+    const [x1, y1, x2, y2] = campos.map(c => numero(c.value));
+    if (x1 === x2) return falla("Las dos lecturas de la placa tienen que ser distintas.", lee[1]);
+    if (y1 === y2) return falla("Los dos valores tienen que ser distintos.", es[1]);
+    aplica({puntos: [[x1, y1], [x2, y2]], unidad: $("unidad").value.trim()});
   };
   v.querySelector("[data-cierra]").onclick = () => v.close();
   v.showModal();

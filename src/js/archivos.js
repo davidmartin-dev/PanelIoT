@@ -3,7 +3,8 @@
    ===================================================================== */
 const FORMATO_CONTROL = "panel-iot-escolar", MARCA_ORDEN = "\uFEFF";   // la marca hace que Excel lea bien las tildes
 // Súbela solo si un panel anterior leería mal el archivo. leeControl() tiene que seguir abriendo las anteriores.
-const VERSION_CONTROL = 1;
+// 2 (página 1.2): intervalos, histéresis, tiempos, cambios y calibración.
+const VERSION_CONTROL = 2;
 const dos = n => String(n).padStart(2, "0");
 
 function descarga(nombre, contenido, tipo) {
@@ -47,9 +48,11 @@ function creaCsv(formato = "normal") {
     if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v));
     return entreComillas(e.clase === "c" && v ? "#" + v : sinFormula(v ?? ""), ",");
   };
-  const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${e.unidad ? ` (${e.unidad})` : ""} · ${e.codigo}`), ";") : e.codigo;
-  const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
-  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
+  const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${unidadDe(e) ? ` (${unidadDe(e)})` : ""} · ${e.codigo}`), ";") : e.codigo;
+  // El técnico añade lo que midió la placa en los sensores calibrados.
+  const crudas = tecnico ? columnas.filter(calibraDe) : [];
+  const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...crudas.map(e => `${e.codigo}_original`), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
+  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
   return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
 }
 function bajaDatos(formato) {
@@ -76,7 +79,7 @@ async function empiezaDeCero() {
   if (que === "control") { bajaControl(); return empiezaDeCero(); }
   if (que === "medidas") {
     Object.assign(est, {registros: [], sinBajar: false});
-    if (est.fase !== "conectado") est.valores = {};
+    if (est.fase !== "conectado") est.valores = est.crudos = {};
     pintaValores(); mensaje("Medidas borradas.");
   }
   if (que === "todo") {
@@ -111,7 +114,7 @@ function aplicaControl(d) {
   if (est.fase === "desconectado" && est.placa && est.placa !== d.placa && hayMedidas()) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y hay medidas de ${NOMBRES[est.placa]} sin descargar. Descarga antes los datos.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
-  olvida(); est.pendientes = {};
+  olvida(); est.pendientes = {}; calibraTodo();
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
   if (d.muestreo) $("muestreo").value = d.muestreo;

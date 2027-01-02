@@ -111,8 +111,8 @@ footer a,.enlace{color:var(--marca);font-weight:600;text-decoration:underline;te
 .t-id input{height:36px!important;margin:0 0 0 -6px!important;padding:0 6px!important;font-weight:600!important;color:var(--tinta)!important}
 .t-cod{color:var(--c-suave);font-size:.84rem;overflow-wrap:anywhere}
 .t-color{flex:none;display:grid;place-items:center;width:40px;min-height:40px;padding:0}
-.t-ctrl{display:flex;gap:8px}
-.t-ctrl select{flex:1;min-width:0;height:40px;margin:0;color:var(--tinta)}
+.t-ctrl{display:flex;flex-wrap:wrap;gap:8px}
+.t-ctrl select{flex:1 1 110px;min-width:0;height:40px;margin:0;color:var(--tinta)}
 .t-ctrl button{flex:none;min-height:40px;padding:4px 12px;font-size:.92rem}
 .t-vista{position:relative;height:150px;color:var(--c-trazo)}
 .t-vista svg{display:block;width:100%;height:100%;overflow:visible}
@@ -193,6 +193,7 @@ legend{padding:0 6px;font-weight:700}
 .frase .envia{padding:5px 9px;border-left:4px solid transparent}
 .frase .envia.ahora{border-color:var(--c-trazo);font-weight:700}
 .frase .pausa{font-weight:700}
+.frase .ultimo{color:var(--c-suave)}
 .barra3{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:16px}
 #parar{border-color:var(--mal);background:var(--mal);color:#fff}
 #parar:hover:not(:disabled){background:#8f1d17}
@@ -240,6 +241,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
+<label>Nivel<select id="nivel"><option value="basico">Básico</option><option value="avanzado">Avanzado</option></select><span class="ayuda" style="display:block;margin-top:4px">El avanzado añade calibración, tiempos y cambios</span></label>
 </div>
 <details data-solo="red" id="busqueda">
 <summary>No sé la dirección IP de la placa</summary>
@@ -308,7 +310,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa. Por Bluetooth, pulsa Conectar y elige tu placa en la lista.</li>
 <li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
-<li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
+<li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED». El nivel avanzado añade calibración, tiempos y cambios.</li>
 <li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas, en tres formatos.</li>
 </ol>
 <h3>Si algo falla</h3>
@@ -794,6 +796,7 @@ const est = {
   sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
   titulo: "",                // «Conectado: placa · nombre»
   enlace: null, placa: "", elementos: [], valores: {}, registros: [],
+  crudos: {},                // lo que envía la placa; «valores» ya lleva la calibración, y «registros» guarda estos
   leido: 0,                  // hora de la última lectura correcta
   pulsados: new Set(),       // sensores digitales activos desde el último registro
   conDato: {},               // hora del último dato de cada elemento
@@ -807,6 +810,7 @@ const est = {
   enVuelo: {},               // cambios que viajan en la petición en curso
   mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
   memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
+  ultimo: {},                // última vez que una regla cambió cada actuador
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
   orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
@@ -891,7 +895,7 @@ async function conectar(enlace, via = "") {
   const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
-  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false, ritmo: -Infinity});
+  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, ultimo: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
   mensaje(via === "usb" ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : via === "ble" ? "Conectando por Bluetooth. Puede tardar unos segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
@@ -914,7 +918,7 @@ async function conectar(enlace, via = "") {
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
     else Object.assign(est, {registros: [], sinBajar: false});
-    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
+    Object.assign(est, {placa, simulado, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
@@ -969,13 +973,13 @@ async function muestrea(sesion) {
       if (sesion !== est.sesion) return;
       est.enVuelo = {};
       if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
-      est.valores = leeValores(texto);
+      est.crudos = leeValores(texto); calibraTodo();
       est.leido = Date.now();
       for (const c in est.valores) if (est.valores[c] !== "") est.conDato[c] = est.leido;
       // La placa cuenta cada pulsación corta una sola vez. Si llega en una lectura que no se registra, pasa a la siguiente.
       for (const e of est.elementos) if (e.tipo === "S" && e.clase === "d" && est.valores[e.codigo] === "1") est.pulsados.add(e.codigo);
       if (toca) {
-        const v = {...est.valores};
+        const v = {...est.crudos};
         for (const c of est.pulsados) v[c] = "1";
         est.pulsados.clear();
         est.registros.push({t: est.leido, v});
@@ -983,7 +987,7 @@ async function muestrea(sesion) {
       }
       if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
       est.fallos = 0;
-      aplicaReglas(cambios);
+      aplicaReglas(cambios, toca);
       pintaValores();
     } catch (e) {
       if (sesion !== est.sesion) return;
@@ -1107,7 +1111,7 @@ function escribeValor(td, e, v) {
   else if (e.clase === "c" && /^[0-9a-f]{6}$/i.test(v)) {
     const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v;
     td.append(m, "#" + v.toUpperCase());
-  } else if (e.clase === "n" && v !== "" && isFinite(v)) td.textContent = (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (e.unidad ? " " + e.unidad : "");
+  } else if (e.clase === "n" && v !== "" && isFinite(v)) td.textContent = (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (unidadDe(e) ? " " + unidadDe(e) : "");
   else td.textContent = v;
 }
 
@@ -1197,11 +1201,15 @@ async function pregunta(titulo, parrafos, botones) {
   });
 }
 
+/* El nivel básico es como la 1.1. El avanzado añade calibración, histéresis, tiempos y cambios.
+   Lo avanzado que ya se esté usando se ve en los dos. */
+const avanzado = () => $("nivel").value === "avanzado";
+
 /* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
   const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
-  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) d[id] = $(id).value;
+  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
 function recupera() {
@@ -1210,7 +1218,7 @@ function recupera() {
   if (!d || typeof d !== "object") return;
   // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
   if (!d.version && d.registros === "100") delete d.registros;
-  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) if (typeof d[id] === "string" && d[id]) {
+  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;
   }
@@ -1290,7 +1298,7 @@ const ESCALA = {PRES: [950, 1050], TBMP: [-10, 50], TNTC: [-10, 50], TLMC: [0, 5
 const VISTAS = {icono: "Icono", medidor: "Medidor", grafica: "Gráfica", historial: "Últimos valores"};
 const vistasDe = e => e.clase === "n" ? ["icono", "medidor", "grafica", "historial"] : e.clase === "d" ? ["icono", "grafica", "historial"] : ["icono", "historial"];
 const COLORES = {Blanco: "#ffffff", Azul: "#dcebfb", Turquesa: "#d5f0ee", Verde: "#dff2df", Amarillo: "#fdf3c7", Naranja: "#fde3cc", Rosa: "#fbdfe8", Lila: "#e9e2f8", Gris: "#e6ebec", Noche: "#1d2f45"};
-const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES);
+const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES).filter(o => e.clase === "n" || !INTERVALOS.includes(o));
 const MAX_ALERTAS = 3;
 
 /* Deja solo lo válido: la configuración puede venir de un archivo o de otra versión. */
@@ -1301,13 +1309,31 @@ function limpiaTarjeta(d) {
   if (/^#[0-9a-f]{6}$/i.test(d.color)) t.color = d.color.toLowerCase();
   if (Object.hasOwn(VISTAS, d.vista)) t.vista = d.vista;
   if (Array.isArray(d.escala) && d.escala.length === 2 && d.escala.every(Number.isFinite) && d.escala[0] < d.escala[1]) t.escala = d.escala;
-  if (Array.isArray(d.alertas)) t.alertas = d.alertas.filter(a => a && Object.hasOwn(OPERADORES, a.op) && typeof a.valor === "string" && a.valor.trim() && Object.hasOwn(DE_ALERTA, a.icono))
-    .slice(0, MAX_ALERTAS).map(a => ({op: a.op, valor: a.valor.slice(0, 30), icono: a.icono, texto: String(a.texto ?? "").slice(0, 60)}));
+  if (Array.isArray(d.alertas)) t.alertas = d.alertas.filter(a => a && Object.hasOwn(OPERADORES, a.op) && typeof a.valor === "string" && a.valor.trim() && (!INTERVALOS.includes(a.op) || intervaloVale(a)) && Object.hasOwn(DE_ALERTA, a.icono))
+    .slice(0, MAX_ALERTAS).map(a => ({op: a.op, valor: a.valor.slice(0, 30), ...(INTERVALOS.includes(a.op) ? {valor2: String(numero(a.valor2))} : {}), icono: a.icono, texto: String(a.texto ?? "").slice(0, 60)}));
+  const k = d.calibra, p = k?.puntos;
+  if (Array.isArray(p) && p.length === 2 && p.every(x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) && p[0][0] !== p[1][0] && p[0][1] !== p[1][1])
+    t.calibra = {puntos: p, unidad: String(k.unidad ?? "").trim().slice(0, 10)};
   return Object.assign(t, limpiaReglas(d));
 }
 const ajustes = c => est.tarjetas[c] ||= limpiaTarjeta();
 const nombreDe = e => ajustes(e.codigo).nombre || e.nombre;
-const escalaDe = e => ajustes(e.codigo).escala || ESCALA[e.abr] || (e.min === null ? [0, 100] : [e.min, e.max]);
+/* Calibración: dos lecturas conocidas definen una recta. Solo para sensores con números. */
+const calibraDe = e => e.tipo === "S" && e.clase === "n" ? est.tarjetas[e.codigo]?.calibra : undefined;
+const unidadDe = e => calibraDe(e) ? calibraDe(e).unidad : e.unidad;
+const pendiente = ({puntos: [[x1, y1], [x2, y2]]}) => (y2 - y1) / (x2 - x1);
+function calibrado(e, v) {
+  const k = calibraDe(e), n = k ? numero(v) : null;
+  return n === null ? v : String(+(k.puntos[0][1] + (n - k.puntos[0][0]) * pendiente(k)).toFixed(3));
+}
+function calibraTodo() {
+  est.valores = {...est.crudos};
+  for (const e of est.elementos) if (calibraDe(e) && est.crudos[e.codigo] !== undefined) est.valores[e.codigo] = calibrado(e, est.crudos[e.codigo]);
+}
+/* ¿Da decimales este sensor? Entonces «igual a» casi nunca se cumple. */
+const daDecimales = e => e.clase === "n" && (!!calibraDe(e) || est.registros.slice(-50).some(r => { const n = numero(r.v[e.codigo]); return n !== null && !Number.isInteger(n); }));
+const AVISO_IGUAL = "Este sensor da decimales: «igual a» casi nunca se cumple. Prueba con «entre».";
+const escalaDe = e => ajustes(e.codigo).escala || (calibraDe(e) ? calibraDe(e).puntos.map(p => p[1]).sort((a, b) => a - b) : null) || ESCALA[e.abr] || (e.min === null ? [0, 100] : [e.min, e.max]);
 
 const luz = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4).reduce((s, c, i) => s + c * [.2126, .7152, .0722][i], 0);
 const contraste = (a, b) => { const [x, y] = [luz(a), luz(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
@@ -1328,7 +1354,7 @@ function creaTarjeta(e) {
   raiz.setAttribute("aria-labelledby", `n-${e.codigo}`);   // un lector de pantalla dice de qué tarjeta es cada botón
   raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
 <button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
-<div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button></div>
+<div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button><button type="button" class="t-calibra" hidden>Calibrar</button></div>
 <div class="t-vista"></div><div class="t-alertas" role="status"></div>
 <div class="t-pie"><span>Valor actual</span><strong>…</strong></div>`;
   const q = s => raiz.querySelector(s);
@@ -1339,6 +1365,7 @@ function creaTarjeta(e) {
   q(".t-nombre").onclick = () => editaNombre(carta);
   q(".t-color").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
+  q(".t-calibra").onclick = () => abreCalibra(carta);
   if (e.tipo === "A") creaMando(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
@@ -1348,6 +1375,7 @@ function rotula({e, raiz}) {
   raiz.querySelector(".t-nombre").textContent = nombreDe(e);
   raiz.querySelector(".t-cod").textContent = t.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
   raiz.querySelector(".t-alerta").textContent = `${act ? "Editar reglas" : "Alertas"}${n ? ` (${n})` : ""}`;
+  raiz.querySelector(".t-calibra").hidden = act || e.clase !== "n" || !avanzado() && !t.calibra;
   if (!act) raiz.querySelector(".t-alertas").hidden = !n;
 }
 function editaNombre(carta) {
@@ -1396,7 +1424,7 @@ function dibuja(carta) {
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
   pintaPieTarjeta(carta);
   if (e.tipo === "A") { pintaMando(carta); return; }
-  const activas = t.alertas.filter(a => compara(v, a.op, a.valor)), firma = JSON.stringify(activas);
+  const activas = t.alertas.filter(a => compara(v, a.op, a.valor, a.valor2)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia
   carta.avisos = firma;
   carta.alertas.replaceChildren(...(activas.length ? activas.map(a => {
@@ -1442,7 +1470,7 @@ function vistaIcono(carta, v) {
 }
 
 const punto = (cx, cy, r, g) => [cx + r * Math.sin(g * Math.PI / 180), cy - r * Math.cos(g * Math.PI / 180)].map(x => x.toFixed(1)).join(" ");
-const esAngulo = e => e.unidad === "°" && ["CABE", "ALAB", "GUIN", "BRUJ"].includes(e.abr);
+const esAngulo = e => !calibraDe(e) && e.unidad === "°" && ["CABE", "ALAB", "GUIN", "BRUJ"].includes(e.abr);
 function vistaMedidor(carta, v) {
   const {e} = carta, n = numero(v);
   if (esAngulo(e)) {
@@ -1483,13 +1511,13 @@ function marcas(lo, hi) {
 }
 function vistaGrafica(carta) {
   const {e} = carta, dig = e.clase === "d";
-  const pts = est.registros.map(r => ({t: r.t, y: numero(r.v[e.codigo])})), con = pts.filter(p => p.y !== null);
+  const pts = est.registros.map(r => ({t: r.t, y: numero(calibrado(e, r.v[e.codigo]))})), con = pts.filter(p => p.y !== null);
   if (con.length < 2) { carta.puntos = []; vacia(carta, "La gráfica empieza con la segunda lectura"); return; }
   const W = Math.max(220, carta.vista.clientWidth || 290), H = 150, ab = 128, ar = 10;
   let lo = Infinity, hi = -Infinity;
   for (const p of con) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
   // Un margen mínimo evita que el ruido parezca un gran cambio.
-  const minimo = e.min === null ? 1 : (e.max - e.min) * .04, falta = minimo - (hi - lo);
+  const minimo = e.min === null ? 1 : (e.max - e.min) * .04 * (calibraDe(e) ? Math.abs(pendiente(calibraDe(e))) : 1), falta = minimo - (hi - lo);
   if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
   const ys = dig ? [0, 1] : marcas(lo, hi), y0 = ys[0], y1 = ys.at(-1);
   const rot = ys.map(y => dig ? (y ? "Sí" : "No") : y.toLocaleString("es-ES", {maximumFractionDigits: 3}));
@@ -1503,7 +1531,7 @@ function vistaGrafica(carta) {
     d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
     corte = false; previo = p.y;
   }
-  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.map(a => numero(a.valor)))].filter(u => u !== null && u >= y0 && u <= y1);
+  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.flatMap(a => [numero(a.valor), numero(a.valor2)]))].filter(u => u !== null && u >= y0 && u <= y1);
   const u = con.at(-1);
   carta.puntos = con.map(p => ({...p, x: X(p.t), alto: Y(p.y)}));
   const antes = carta.vista.querySelector(".grafica"), foco = antes && antes === document.activeElement;
@@ -1545,7 +1573,7 @@ function vistaHistorial(carta) {
   carta.vista.querySelector("tbody").replaceChildren(...est.registros.slice(-50).reverse().map(r => {
     const tr = document.createElement("tr"), a = tr.insertCell(), b = tr.insertCell();
     a.textContent = hora(r.t);
-    if (r.nota) b.textContent = "corte"; else escribeValor(b, carta.e, r.v[carta.e.codigo]);
+    if (r.nota) b.textContent = "corte"; else escribeValor(b, carta.e, calibrado(carta.e, r.v[carta.e.codigo]));
     return tr;
   }));
 }
@@ -1579,12 +1607,18 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
   const pon = a => {
     const f = document.createElement("fieldset"), grupo = "ico" + serie++;
     f.innerHTML = `<legend></legend><div class="regla"><label>Si el valor es<select class="op">${operadoresDe(e).map(o => `<option value="${o}">${OPERADORES[o]}</option>`).join("")}</select></label>
-<label>${e.unidad ? `Valor (${e.unidad})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : listaDe(e).length ? ' list="l-alerta"' : ""}>`}</label>
+<label>${unidadDe(e) ? `Valor (${unidadDe(e)})` : "Valor"}${e.clase === "d" ? `<select class="val"><option value="1">${palabra(e, "1")}</option><option value="0">${palabra(e, "0")}</option></select>` : `<input class="val" autocomplete="off" maxlength="30"${e.clase === "n" ? ' inputmode="decimal"' : listaDe(e).length ? ' list="l-alerta"' : ""}>`}</label>
+${e.clase === "n" ? '<label class="ancha hasta" hidden>Y este otro valor<input class="val2" autocomplete="off" maxlength="30" inputmode="decimal"></label><p class="ayuda ancha igual" hidden></p>' : ""}
 <div class="ancha" role="group" aria-label="Icono"><span class="rotulo">Mostrar este icono</span><div class="iconos">${Object.entries(DE_ALERTA).map(([k, [n, tono]]) => `<label class="tono-${tono}" title="${n}"><input type="radio" name="${grupo}" value="${k}" aria-label="${n}">${icono(k)}</label>`).join("")}</div></div>
 <label class="ancha">Con este mensaje<input class="txt" maxlength="60" autocomplete="off" placeholder="Por ejemplo: Hace mucho calor"></label></div><button type="button" class="quitar">Quitar alerta</button>`;
     if (a.op) f.querySelector(".op").value = a.op;
     if (a.valor !== undefined) f.querySelector(".val").value = e.clase === "n" ? a.valor.replace(".", ",") : a.valor;
     f.querySelector(".txt").value = a.texto || "";
+    if (e.clase === "n") {
+      if (a.valor2 !== undefined) f.querySelector(".val2").value = a.valor2.replace(".", ",");
+      const op = f.querySelector(".op"), cambia = () => { f.querySelector(".hasta").hidden = !INTERVALOS.includes(op.value); f.querySelector(".igual").textContent = AVISO_IGUAL; f.querySelector(".igual").hidden = op.value !== "==" || !daDecimales(e); };
+      op.onchange = cambia; cambia();
+    }
     f.querySelector(`[value="${a.icono || "aviso"}"]`).checked = true;
     f.querySelector(".quitar").onclick = () => { f.remove(); renumera(); otra.focus(); };
     reglas.append(f); renumera();
@@ -1603,7 +1637,9 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
       if (!valor && !texto && reglas.children.length === 1) continue;
       if (!valor) return falla(`Escribe el valor de la alerta ${i + 1}, o quítala.`, campo);
       if (e.clase === "n" && numero(valor) === null) return falla(`El valor de la alerta ${i + 1} tiene que ser un número.`, campo);
-      alertas.push({op: f.querySelector(".op").value, valor: e.clase === "n" ? String(numero(valor)) : valor, icono: f.querySelector(":checked[type=radio]").value, texto});
+      const op = f.querySelector(".op").value, dos = INTERVALOS.includes(op) ? {valor2: String(numero(f.querySelector(".val2").value))} : {};
+      if (dos.valor2 && !intervaloVale({valor, ...dos})) return falla(`En la alerta ${i + 1}, el segundo valor tiene que ser un número mayor que el primero.`, f.querySelector(".val2"));
+      alertas.push({op, valor: e.clase === "n" ? String(numero(valor)) : valor, ...dos, icono: f.querySelector(":checked[type=radio]").value, texto});
     }
     if (e.clase === "n") {
       const a = numero($("escMin").value), b = numero($("escMax").value);
@@ -1618,16 +1654,65 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
   v.showModal();
 }
 
+/* Ventana de calibración: dos lecturas conocidas y la unidad. */
+function abreCalibra(carta) {
+  const {e} = carta, t = ajustes(e.codigo), v = $("ventana"), k = t.calibra, coma = n => String(n).replace(".", ",");
+  const par = (i, a, b) => `<fieldset><legend>Punto ${i + 1}</legend><div class="regla"><label>Cuando la placa da<input class="lee" inputmode="decimal" autocomplete="off" placeholder="${a}"></label><label>el valor es<input class="es" inputmode="decimal" autocomplete="off" placeholder="${b}"></label></div><button type="button" class="quitar usa">Usar la lectura de ahora</button></fieldset>`;
+  v.innerHTML = `<form novalidate><h2 id="tv">Calibrar</h2><p class="ayuda"></p><p class="ayuda" id="lectura"></p>${par(0, "Por ejemplo: 200", "0")}${par(1, "Por ejemplo: 800", "100")}
+<label style="margin-top:14px">Unidad<input id="unidad" maxlength="10" autocomplete="off" placeholder="Por ejemplo: %"></label>
+<p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button>${k ? '<button type="button" id="sinCalibrar">Quitar la calibración</button>' : ""}<button type="button" data-cierra>Cancelar</button></div></form>`;
+  v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Con dos valores conocidos, la página calcula los demás en línea recta. Lo que midió la placa no se pierde.`;
+  const lee = v.querySelectorAll(".lee"), es = v.querySelectorAll(".es"), ahora = () => est.crudos[e.codigo];
+  // La lectura sigue cambiando con la ventana abierta.
+  const pinta = () => { const n = numero(ahora()); $("lectura").textContent = n === null ? "Ahora la placa no da ningún dato." : `Ahora la placa da ${coma(n)}.`; for (const b of v.querySelectorAll(".usa")) b.disabled = n === null; };
+  const reloj = setInterval(pinta, 500); v.addEventListener("close", () => clearInterval(reloj), {once: true}); pinta();
+  if (k) k.puntos.forEach(([x, y], i) => { lee[i].value = coma(x); es[i].value = coma(y); });
+  $("unidad").value = unidadDe(e);
+  v.querySelectorAll(".usa").forEach((b, i) => { b.onclick = () => { lee[i].value = coma(numero(ahora())); es[i].focus(); }; });
+  const aplica = async nueva => {
+    if (JSON.stringify(nueva) === JSON.stringify(k)) { v.close(); return; }
+    const mia = x => x?.tipo === "sensor" && x.sensor === e.codigo;
+    const conReglas = Object.keys(est.tarjetas).filter(c => c[0] === e.codigo[0] && (est.tarjetas[c].reglas.some(r => r.sensor === e.codigo) || mia(est.tarjetas[c].si) || mia(est.tarjetas[c].no)));
+    const donde = [...(t.alertas.length ? [`las alertas de «${nombreDe(e)}»`] : []), ...conReglas.map(c => `las reglas de «${nombreDe(describe(c))}»`)];
+    // Solo cambia la unidad: los números siguen significando lo mismo.
+    const mismos = JSON.stringify(nueva?.puntos) === JSON.stringify(k?.puntos);
+    if (donde.length && !mismos && !await pregunta("Los valores escritos cambian de significado", [`Este sensor se usa en ${donde.join(", ")}. Los números que escribiste no se convierten: revísalos después.`, ...(conReglas.length ? ["Las reglas quedan en pausa hasta que pulses «Activar las reglas»."] : [])],
+      [["si", nueva ? "Calibrar" : "Quitar la calibración", "principal"], ["", "Cancelar"]])) return;
+    if (!mismos) { t.escala = null; if (conReglas.length && est.fase === "conectado" && actuadoresConReglas().length) est.parado = true; }
+    if (nueva) t.calibra = nueva; else delete t.calibra;
+    olvida(); calibraTodo(); carta.avisos = null; carta.raton = null;
+    guarda(); rotula(carta); pintaValores(); pintaParada(); v.close();
+  };
+  if (k) $("sinCalibrar").onclick = () => aplica(undefined);
+  v.querySelector("form").onsubmit = ev => {
+    ev.preventDefault();
+    const falla = (texto, campo) => { const p = v.querySelector(".error"); p.textContent = texto; p.hidden = false; campo.focus(); }, campos = [lee[0], es[0], lee[1], es[1]];
+    const malo = campos.find(c => numero(c.value) === null);
+    if (malo) return falla("Escribe un número en las cuatro casillas.", malo);
+    const [x1, y1, x2, y2] = campos.map(c => numero(c.value));
+    if (x1 === x2) return falla("Las dos lecturas de la placa tienen que ser distintas.", lee[1]);
+    if (y1 === y2) return falla("Los dos valores tienen que ser distintos.", es[1]);
+    aplica({puntos: [[x1, y1], [x2, y2]], unidad: $("unidad").value.trim()});
+  };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
 /* =====================================================================
    6. REGLAS: se calculan con los valores que reciben, sin tocar la pantalla ni la placa
    ===================================================================== */
 const MAX_REGLAS = 3, MAX_TEXTO = 150;   // texto ya codificado: tiene que caber en una petición
-const OPERADORES = {"<": "menor que", "<=": "menor o igual que", ">": "mayor que", ">=": "mayor o igual que", "==": "igual a", "!=": "distinto de"};
+const OPERADORES = {"<": "menor que", "<=": "menor o igual que", ">": "mayor que", ">=": "mayor o igual que", "==": "igual a", "!=": "distinto de", entre: "entre", fuera: "fuera de"};
+const INTERVALOS = ["entre", "fuera"];
+/* Comparan con la lectura anterior: se cumplen en una sola lectura. Solo valen en las reglas. */
+const CAMBIOS = {activa: "pasa a", desactiva: "pasa a", sube: "sube más de", baja: "baja más de"};
+const MAX_SEGUNDOS = 3600;
 
 const numero = v => { const t = String(v ?? "").trim().replace(",", "."); return t !== "" && isFinite(t) ? +t : null; };
-/* La usan las alertas y las reglas. Sin dato, nada se cumple. */
-function compara(a, op, b) {
+/* La usan las alertas y las reglas. Sin dato, nada se cumple. «entre» incluye los dos extremos. */
+function compara(a, op, b, b2) {
   if (a === undefined || a === "") return false;
+  if (INTERVALOS.includes(op)) { const x = numero(a), dentro = x >= numero(b) && x <= numero(b2); return x !== null && dentro === (op === "entre"); }
   let x = numero(a), y = numero(b);
   if (x === null || y === null) {
     x = enEspanol(a); y = enEspanol(b);
@@ -1640,13 +1725,35 @@ function limpiaEnvio(d) {
   if (!d || typeof d !== "object") return null;
   if (d.tipo === "fijo" && typeof d.valor === "string") return {tipo: "fijo", valor: d.valor.slice(0, 100)};
   if (d.tipo === "sensor" && FORMATO.test(d.sensor)) return {tipo: "sensor", sensor: d.sensor, ajusta: d.ajusta === true, delante: String(d.delante ?? "").slice(0, 40)};
+  // Cambia entre ese valor y apagado cada vez que se cumplen las reglas.
+  if (d.tipo === "cambia" && typeof d.valor === "string") return {tipo: "cambia", valor: d.valor.slice(0, 100)};
   return null;
 }
+/* Los dos extremos de un intervalo, en orden. */
+const intervaloVale = d => numero(d.valor) !== null && numero(d.valor2) !== null && numero(d.valor) < numero(d.valor2);
+/* La histéresis solo tiene sentido si el valor de salida queda al otro lado del de entrada. */
+const sueltaVale = r => ({">": 1, "<": -1}[r.op[0]] || 0) * (numero(r.valor) - numero(r.suelta)) > 0 && numero(r.suelta) !== null && numero(r.valor) !== null;
+function limpiaRegla(r) {
+  if (!r || !FORMATO.test(r.sensor)) return null;
+  const limpia = {union: r.union === "O" ? "O" : "Y", sensor: r.sensor, op: r.op, valor: typeof r.valor === "string" ? r.valor.slice(0, 30) : ""};
+  if (r.op === "activa" || r.op === "desactiva") return {...limpia, valor: ""};
+  if (r.op === "sube" || r.op === "baja") return numero(limpia.valor) >= 0 && numero(limpia.valor) !== null ? limpia : null;
+  if (!Object.hasOwn(OPERADORES, r.op) || !limpia.valor.trim()) return null;
+  if (INTERVALOS.includes(r.op)) return intervaloVale(r) ? {...limpia, valor2: String(numero(r.valor2))} : null;
+  return typeof r.suelta === "string" && sueltaVale(r) ? {...limpia, suelta: String(numero(r.suelta))} : limpia;
+}
+const segundos = n => Number.isFinite(n) && n > 0 ? Math.min(MAX_SEGUNDOS, Math.round(n * 10) / 10) : 0;
+const hayCambios = reglas => reglas.some(r => Object.hasOwn(CAMBIOS, r.op));
 function limpiaReglas(d) {
-  const reglas = Array.isArray(d.reglas) ? d.reglas.filter(r => r && FORMATO.test(r.sensor) && Object.hasOwn(OPERADORES, r.op) && typeof r.valor === "string" && r.valor.trim())
-    .slice(0, MAX_REGLAS).map(r => ({union: r.union === "O" ? "O" : "Y", sensor: r.sensor, op: r.op, valor: r.valor.slice(0, 30)})) : [];
-  const si = limpiaEnvio(d.si);
-  return {reglas, si, no: limpiaEnvio(d.no), modo: d.modo === "reglas" && si ? "reglas" : "manual"};
+  const reglas = Array.isArray(d.reglas) ? d.reglas.map(limpiaRegla).filter(Boolean).slice(0, MAX_REGLAS) : [];
+  const si = limpiaEnvio(d.si), cambia = si?.tipo === "cambia", no = cambia || d.no?.tipo === "cambia" ? null : limpiaEnvio(d.no);
+  const r = {reglas, si: cambia && !reglas.length ? null : si, no};
+  r.modo = d.modo === "reglas" && r.si ? "reglas" : "manual";
+  // Estos dos campos solo aparecen si se usan. Un cambio dura una lectura y no puede esperar.
+  const espera = segundos(d.espera), dura = segundos(d.dura);
+  if (espera && reglas.length && !hayCambios(reglas)) r.espera = espera;
+  if (dura && reglas.length && no) r.dura = dura;
+  return r;
 }
 
 /* Deja el valor en el formato y los límites del actuador. null = no se puede enviar. */
@@ -1666,23 +1773,57 @@ function calculaEnvio(e, envio, valores) {
   if (e.clase === "n" && envio.ajusta) { const p = parte(describe(envio.sensor), v); return p === null ? null : normaliza(e, e.min + p * (e.max - e.min)); }
   return normaliza(e, e.clase === "t" && envio.delante ? `${envio.delante} ${v}` : v);
 }
-/* De izquierda a derecha: A Y B O C se lee (A Y B) O C. Sin reglas, se cumple siempre. */
-function evalua(reglas, valores) {
-  const cada = reglas.map(r => { const v = valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
+/* De izquierda a derecha: A Y B O C se lee (A Y B) O C. Sin reglas, se cumple siempre.
+   previa: la memoria de la lectura anterior, para la histéresis y los cambios. toca: ¿es una lectura del muestreo? */
+function evalua(reglas, valores, previa = null, toca = true) {
+  const cada = reglas.map((r, i) => {
+    const v = valores[r.sensor];
+    if (v === undefined || v === "") return null;
+    if (Object.hasOwn(CAMBIOS, r.op)) {
+      const antes = previa?.antes?.[r.sensor];
+      if (antes === undefined) return false;
+      if (r.op === "activa" || r.op === "desactiva") return antes !== v && v === (r.op === "activa" ? "1" : "0");
+      const salto = +(numero(v) - numero(antes)).toFixed(6);
+      return toca && (r.op === "sube" ? salto : -salto) > numero(r.valor);
+    }
+    return compara(v, r.op, r.valor, r.valor2) || r.suelta !== undefined && previa?.supo?.[i] === true && !compara(v, r.op[0] === ">" ? "<=" : ">=", r.suelta);
+  });
   return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : reglas[i].union === "O" ? a || c : a && c, true)};
 }
 /* ¿Tiene la regla todos los datos que necesita? También los del sensor que se envía. */
 const faltaDato = (r, envio, valores) => r.falta || (envio?.tipo === "sensor" && (valores[envio.sensor] ?? "") === "");
 /* Memoria de las reglas de un actuador: cómo está cada condición y desde qué lectura. null = sin dato.
-   callado: lecturas seguidas sin algún dato y desde cuándo. Las reglas con histéresis y con tiempo usarán el resto. */
+   callado: lecturas seguidas sin algún dato y desde cuándo. */
+const sigue = (antes, cumple, t) => antes && antes.cumple === cumple ? antes : {cumple, desde: t};
 function recuerda(previa, r, t, falta = r.falta) {
-  const sigue = (antes, cumple) => antes && antes.cumple === cumple ? antes : {cumple, desde: t};
-  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c)), total: sigue(previa?.total, r.falta ? null : r.cumple),
+  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c, t)), total: sigue(previa?.total, r.falta ? null : r.cumple, t),
     callado: falta ? {veces: (previa?.callado?.veces || 0) + 1, desde: previa?.callado?.desde ?? t} : null};
 }
 /* Una lectura suelta sin dato no para nada: hacen falta tres seguidas y 5 segundos. */
 const sensorPerdido = (m, t) => !!m?.callado && m.callado.veces >= 3 && t - m.callado.desde >= 5000;
 
+/* Decide qué toca enviar con una lectura y devuelve la memoria para la siguiente. d: las reglas de un actuador. t: hora de la lectura.
+   envia: «si», «no» o null, si no se puede decidir o no toca nada. evento: las reglas acaban de cumplirse por un cambio. */
+const MARGEN = 100;   // las lecturas no llegan con una separación exacta
+function decide(d, previa, valores, t, toca = true) {
+  const r = evalua(d.reglas, valores, previa, toca), total = sigue(previa?.total, r.falta ? null : r.cumple, t);
+  const cumple = r.falta ? null : r.cumple && t - total.desde >= (d.espera || 0) * 1000 - (d.espera ? MARGEN : 0);
+  const evento = cumple === true && d.reglas.some((x, i) => Object.hasOwn(CAMBIOS, x.op) && r.cada[i]);
+  let envia = cumple === null ? null : cumple ? "si" : "no", fin = previa?.fin;
+  if (d.si?.tipo === "cambia") envia = evento || cumple && previa?.ultimo === false ? "si" : null;
+  else if (d.dura) {
+    // Cuenta desde que empiezan a cumplirse y termina a su hora, aunque entonces falte un dato.
+    if (evento || cumple && previa?.ultimo !== true) fin = t + d.dura * 1000;
+    if (fin !== undefined) envia = t < fin - MARGEN ? "si" : "no";
+  }
+  const envio = envia && d[envia], antes = {...previa?.antes};
+  for (const x of d.reglas) {
+    const v = valores[x.sensor];
+    if (v !== undefined && v !== "" && (toca || x.op === "activa" || x.op === "desactiva" || antes[x.sensor] === undefined)) antes[x.sensor] = v;
+  }
+  return {...recuerda(previa, r, t, faltaDato(r, envio, valores)), r, cumple, evento, envia, fin, antes,
+    ultimo: cumple ?? previa?.ultimo, supo: r.cada.map((c, i) => c ?? previa?.supo?.[i])};
+}
 /* =====================================================================
    7. ACTUADORES: ENVÍOS, TARJETAS Y VENTANA DE REGLAS
    ===================================================================== */
@@ -1701,25 +1842,31 @@ function olvida(codigo) {
 }
 const SONIDOS = ["SEFE", "ASON"];
 const actuadores = () => est.elementos.filter(e => e.tipo === "A");
+/* ¿Se puede pasar de encendido a apagado? */
+const conmuta = e => "dnc".includes(e.clase) && valorParada(e) !== null;
 /* Después de cada lectura. Solo se envía lo que cambia. */
-function aplicaReglas(cambios) {
+function aplicaReglas(cambios, toca = true) {
   for (const e of actuadores()) {
     const c = e.codigo, t = ajustes(c), v = est.valores[c];
     if (Object.hasOwn(cambios, c)) est.eco[c] = v;
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const r = evalua(t.reglas, est.valores);
-    const envio = r.cumple ? t.si : t.no, falta = faltaDato(r, r.falta ? null : envio, est.valores);
-    est.memoria[c] = recuerda(est.memoria[c], r, est.leido, falta);
+    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, est.leido, toca), envio = m.envia && t[m.envia];
     // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
-    if (falta) { if (sensorPerdido(est.memoria[c], est.leido) && PARAN.includes(e.abr) && est.mando[c] !== "0") manda(c, "0"); continue; }
+    if (sensorPerdido(m, est.leido) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
-    if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
-    const valor = envio && calculaEnvio(e, envio, est.valores);
-    if (valor !== null && valor !== est.mando[c]) manda(c, valor);
+    if ((m.cumple === false && !t.no || m.evento) && SONIDOS.includes(e.abr)) delete est.mando[c];
+    if (!envio) continue;
+    const cambia = envio.tipo === "cambia", nada = cambia && valorParada(e);
+    const valor = !cambia ? calculaEnvio(e, envio, est.valores) : v && v.toUpperCase() !== nada ? nada : normaliza(e, envio.valor);
+    if (valor === null || !cambia && valor === est.mando[c]) continue;
+    manda(c, valor); anotaCambio(c, valor);
+    // No espera a la siguiente lectura, salvo si copia un sensor: cambiaría en todas.
+    if (envio.tipo !== "sensor") est.prisa = true;
   }
 }
+function anotaCambio(codigo, valor) { if (valor !== est.valores[codigo]) est.ultimo[codigo] = {t: est.leido, valor}; }
 
 /* Se paran solos si falla el sensor de su regla. Los LED, los servos y las pantallas se quedan como están. */
 const PARAN = ["MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"];
@@ -1874,8 +2021,16 @@ function creaMando(carta) {
 }
 
 const textoValor = (e, v) => { if (v === "") return "vacío"; const s = document.createElement("span"); escribeValor(s, e, v); return e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : s.textContent; };
-const textoRegla = r => { const s = describe(r.sensor); return `«${nombreDe(s)}» es ${OPERADORES[r.op]} ${s.clase === "o" || s.clase === "t" ? r.valor : textoValor(s, r.valor)}`; };
-const textoEnvio = (e, x) => x.tipo === "fijo" ? textoValor(e, normaliza(e, x.valor) ?? "") : `${x.delante ? `«${x.delante}» y ` : ""}el valor de «${nombreDe(describe(x.sensor))}»${x.ajusta && e.clase === "n" ? ", ajustado a su escala" : ""}`;
+const conValor = (s, v) => s.clase === "o" || s.clase === "t" ? v : textoValor(s, v);
+function textoRegla(r) {
+  const s = describe(r.sensor), n = `«${nombreDe(s)}»`, v = x => conValor(s, x);
+  if (r.op === "activa" || r.op === "desactiva") return `${n} pasa a ${palabra(s, r.op === "activa" ? "1" : "0")}`;
+  if (Object.hasOwn(CAMBIOS, r.op)) return `${n} ${CAMBIOS[r.op]} ${v(r.valor)}`;
+  if (INTERVALOS.includes(r.op)) return `${n} está ${r.op === "entre" ? "entre" : "fuera de"} ${v(r.valor)} ${r.op === "entre" ? "y" : "a"} ${v(r.valor2)}`;
+  return `${n} es ${OPERADORES[r.op]} ${v(r.valor)}${r.suelta === undefined ? "" : `, hasta que ${r.op[0] === ">" ? "baje" : "suba"} a ${v(r.suelta)}`}`;
+}
+const enSegundos = n => `${corto(n)} ${n === 1 ? "segundo" : "segundos"}`;
+const textoEnvio = (e, x) => x.tipo === "cambia" ? (e.clase === "d" ? "lo contrario de lo que tiene" : `${textoValor(e, normaliza(e, x.valor) ?? "")} o apagar, por turnos`) : x.tipo === "fijo" ? textoValor(e, normaliza(e, x.valor) ?? "") : `${x.delante ? `«${x.delante}» y ` : ""}el valor de «${nombreDe(describe(x.sensor))}»${x.ajusta && e.clase === "n" ? ", ajustado a su escala" : ""}`;
 
 function pintaMando(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo], auto = t.modo === "reglas";
@@ -1884,9 +2039,10 @@ function pintaMando(carta) {
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
-  const r = evalua(t.reglas, est.valores), vivo = est.fase === "conectado" && !est.parado;
-  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(est.memoria[e.codigo], est.leido);
-  const firma = JSON.stringify([t, r, vivo, perdido, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
+  const vivo = est.fase === "conectado" && !est.parado, m = vivo ? est.memoria[e.codigo] : null, r = m?.r || evalua(t.reglas, est.valores);
+  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, est.leido);
+  const ultimo = est.ultimo[e.codigo], espera2 = !!(m && t.espera && m.total.cumple && !m.cumple);
+  const firma = JSON.stringify([t, r, vivo, m?.envia, espera2, ultimo, perdido, est.parado, t.reglas.map(x => { const s = describe(x.sensor); return [nombreDe(s), unidadDe(s), est.valores[x.sensor]]; })]);
   if (firma === carta.firmaFrase) return;
   carta.firmaFrase = firma;
   const p = (clase, texto) => Object.assign(document.createElement("p"), {className: clase, textContent: texto}), partes = [];
@@ -1897,12 +2053,13 @@ function pintaMando(carta) {
     const d = document.createElement("div"), tres = t.reglas.length === 3;
     d.className = "cond";
     d.innerHTML = `<svg viewBox="0 0 20 20" role="img" aria-label="${r.cada[i] === null ? "Sin dato" : r.cada[i] ? "Se cumple" : "No se cumple"}">${r.cada[i] ? '<circle cx="10" cy="10" r="9" fill="var(--c-trazo)"/><path d="M5.500 10.500l3 3 6-7" fill="none" stroke="var(--c-fondo)" stroke-width="2.200"/>' : `<circle cx="10" cy="10" r="8" fill="none" stroke="var(--c-suave)" stroke-width="2"/>${r.cada[i] === null ? "" : '<path d="M7 7l6 6M13 7l-6 6" stroke="var(--c-suave)" stroke-width="2"/>'}`}</svg><span></span>`;
-    d.lastChild.textContent = `${i ? x.union : "Si"} ${tres && !i ? "(" : ""}${textoRegla(x)}${tres && i === 1 ? ")" : ""}${r.cada[i] === null ? " (sin dato)" : ""}`;
+    d.lastChild.textContent = `${i ? x.union : "Si"} ${tres && !i ? "(" : ""}${textoRegla(x)}${tres && i === 1 ? ")" : ""}${r.cada[i] === null ? " · sin dato" : ` · ahora ${conValor(describe(x.sensor), est.valores[x.sensor])}`}`;
     partes.push(d);
   });
-  const ahora = vivo && !r.falta && est.registros.length > 0;
-  partes.push(p("envia" + (ahora && r.cumple ? " ahora" : ""), `Enviar ${textoEnvio(e, t.si)}`));
-  if (t.reglas.length) partes.push(p("envia" + (ahora && !r.cumple ? " ahora" : ""), t.no ? `Si no, enviar ${textoEnvio(e, t.no)}` : "Si no, no enviar nada"));
+  if (t.espera) partes.push(p("", `Durante ${enSegundos(t.espera)} seguidos${espera2 ? " · esperando" : ""}`));
+  partes.push(p("envia" + (!perdido && m?.envia === "si" ? " ahora" : ""), `Enviar ${textoEnvio(e, t.si)}${t.dura ? `, durante ${enSegundos(t.dura)}` : ""}`));
+  if (t.reglas.length && t.si.tipo !== "cambia") partes.push(p("envia" + (!perdido && m?.envia === "no" ? " ahora" : ""), t.no ? `Si no, enviar ${textoEnvio(e, t.no)}` : "Si no, no enviar nada"));
+  if (ultimo) partes.push(p("ultimo", `Último cambio: ${new Date(ultimo.t).toLocaleTimeString("es-ES")}, ${textoValor(e, ultimo.valor)}`));
   carta.frase.replaceChildren(...partes);
 }
 
@@ -1937,19 +2094,24 @@ function editorEnvio(e, titulo, envio, conNada) {
   if (conNada) tipo.add(opcion("nada", "No enviar nada", actual));
   tipo.add(opcion("fijo", {d: "Encendido o apagado", n: "Un número fijo", c: "Un color fijo", t: "Un texto fijo", o: "Un nombre fijo"}[e.clase], actual));
   if (actual === "sensor" || est.elementos.some(x => x.tipo === "S" && cabe(x))) tipo.add(opcion("sensor", "El valor de un sensor", actual));
+  if (!conNada && conmuta(e) && (avanzado() || actual === "cambia")) tipo.add(opcion("cambia", "Cambiar de encendido a apagado, y al revés", actual));
   f.append(etiqueta("Enviar", tipo), hueco);
   let lee;
   const pinta = () => {
     hueco.textContent = ""; hueco.hidden = tipo.value === "nada";
     if (tipo.value === "nada") lee = () => null;
-    else if (tipo.value === "fijo") {
-      const c = campoValor(e, envio?.tipo === "fijo" ? envio.valor : undefined);
+    else if (tipo.value === "cambia" && e.clase === "d") {
+      hueco.append(Object.assign(document.createElement("p"), {className: "ayuda ancha", textContent: "Cada vez que se cumplen las reglas, lo encendido se apaga y lo apagado se enciende."}));
+      lee = () => ({tipo: "cambia", valor: "1"});
+    } else if (tipo.value !== "sensor") {
+      const c = campoValor(e, envio && envio.tipo !== "sensor" ? envio.valor : undefined);
       hueco.append(etiqueta(e.clase === "n" ? `Número de ${corto(e.min)} a ${corto(e.max)}${e.unidad ? ` (${e.unidad})` : ""}` : "Valor", c, "ancha"));
       lee = () => {
         const n = numero(c.value);
         if (e.clase === "n" && (n === null || n < e.min || n > e.max)) throw new ErrorCampo(`Escribe un número de ${corto(e.min)} a ${corto(e.max)}.`, c);
         if (e.clase === "o" && !c.value.trim()) throw new ErrorCampo("Escribe el nombre que se envía.", c);
-        return {tipo: "fijo", valor: normaliza(e, c.value)};
+        if (tipo.value === "cambia" && normaliza(e, c.value) === valorParada(e)) throw new ErrorCampo("Elige el valor que tiene encendido.", c);
+        return {tipo: tipo.value, valor: normaliza(e, c.value)};
       };
     } else {
       const s = document.createElement("select"), previo = envio?.tipo === "sensor" ? envio : null;
@@ -1963,32 +2125,45 @@ function editorEnvio(e, titulo, envio, conNada) {
     }
   };
   tipo.onchange = pinta; pinta();
-  return {nodo: f, lee: () => lee()};
+  return {nodo: f, tipo: () => tipo.value, lee: () => lee()};
 }
 
 function abreReglas(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = $("ventana");
-  v.innerHTML = `<form novalidate><h2 id="tv">Reglas</h2><p class="ayuda"></p><div id="reglas"></div><p id="sinReglas" class="ayuda" style="margin-top:12px">Sin reglas, el valor se envía siempre.</p><button type="button" id="otraRegla" class="quitar">Añadir regla</button><div id="envios"></div>
+  v.innerHTML = `<form novalidate><h2 id="tv">Reglas</h2><p class="ayuda"></p><div id="reglas"></div><p id="sinReglas" class="ayuda" style="margin-top:12px">Sin reglas, el valor se envía siempre.</p><button type="button" id="otraRegla" class="quitar">Añadir regla</button><fieldset id="tiempos" hidden><legend>Tiempos, en segundos (opcional)</legend><div class="regla" style="grid-template-columns:1fr 1fr"><label>Esperar antes de actuar<input id="espera" inputmode="decimal" autocomplete="off" maxlength="6"></label><label>Duración del envío<input id="dura" inputmode="decimal" autocomplete="off" maxlength="6"></label></div><p class="ayuda" style="margin-top:8px">Espera: las reglas tienen que cumplirse todo ese tiempo. Duración: después se envía lo de «Si no se cumple». Se miden en cada lectura y dependen de que la página siga abierta.</p></fieldset><div id="envios"></div><p id="avisoCambio" class="nota-aviso" hidden>Un cambio dura una sola lectura. Añade una duración, o elige «No enviar nada» si no se cumple.</p>
 <p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
   v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Hasta ${MAX_REGLAS} reglas, que se leen en orden: (1 y 2) o 3.`;
   const caja = $("reglas"), otra = $("otraRegla"), hay = est.elementos.some(x => x.tipo === "S");
   const renumera = () => {
     [...caja.children].forEach((d, i) => { d.querySelector("legend").textContent = `Regla ${i + 1}`; d.querySelector(".union").parentElement.hidden = i === 0; });
     otra.hidden = caja.children.length >= MAX_REGLAS || !hay; $("sinReglas").hidden = caja.children.length > 0;
+    v.querySelector("form").onchange?.();
   };
   const pon = r => {
     const d = document.createElement("div");
-    d.innerHTML = `<label><span class="oculto">Unión con la regla anterior</span><select class="union"><option value="Y">Y además</option><option value="O">O bien</option></select></label><fieldset><legend></legend><div class="regla"><label class="ancha">Sensor<select class="sensor"></select></label><label>Es<select class="op"></select></label></div><button type="button" class="quitar">Quitar regla</button></fieldset>`;
+    d.innerHTML = `<label><span class="oculto">Unión con la regla anterior</span><select class="union"><option value="Y">Y además</option><option value="O">O bien</option></select></label><fieldset><legend></legend><div class="regla"><label class="ancha">Sensor<select class="sensor"></select></label><label>Condición<select class="op"></select></label></div><button type="button" class="quitar">Quitar regla</button></fieldset>`;
     const s = d.querySelector(".sensor"), op = d.querySelector(".op"), g = d.querySelector(".regla");
     d.querySelector(".union").value = r.union || "Y";
     rellenaSensores(s, r.sensor);
-    const cambia = (o, valor) => {
-      const x = describe(s.value);
-      op.replaceChildren(...operadoresDe(x).map(k => opcion(k, OPERADORES[k], o)));
-      g.querySelector(".cv")?.remove();
-      g.append(etiqueta(x.unidad ? `Valor (${x.unidad})` : "Valor", campoValor(x, valor), "cv"));
+    // Los campos dependen del sensor y de la comparación.
+    const campos = (valor, valor2, suelta) => {
+      const x = describe(s.value), o = op.value, u = unidadDe(x) ? ` (${unidadDe(x)})` : "";
+      for (const n of g.querySelectorAll(".cv")) n.remove();
+      const otro = (texto, clase, v) => { const c = campoValor(x, v); c.classList.replace("val", clase); g.append(etiqueta(texto, c, "cv ancha")); };
+      if (o !== "activa" && o !== "desactiva") g.append(etiqueta((Object.hasOwn(CAMBIOS, o) ? "Cuánto" : "Valor") + u, campoValor(x, valor), "cv"));
+      if (INTERVALOS.includes(o)) otro("Y este otro valor" + u, "val2", valor2);
+      if (x.clase === "n" && /^[<>]/.test(o) && (avanzado() || suelta !== undefined)) otro(`Deja de cumplirse cuando ${o[0] === ">" ? "baje" : "suba"} a${u}, opcional`, "suelta", suelta);
+      if (o === "==" && daDecimales(x)) g.append(Object.assign(document.createElement("p"), {className: "ayuda ancha cv", textContent: AVISO_IGUAL}));
     };
-    s.onchange = () => cambia(op.value); cambia(r.op, r.valor);
+    const escrito = clase => d.querySelector("." + clase)?.value;
+    const cambia = (o, ...valores) => {
+      const x = describe(s.value), lista = operadoresDe(x).map(k => opcion(k, OPERADORES[k], o));
+      const cambios = x.clase === "d" ? [["activa", `pasa a ${palabra(x, "1")}`], ["desactiva", `pasa a ${palabra(x, "0")}`]] : x.clase === "n" ? [["sube", CAMBIOS.sube], ["baja", CAMBIOS.baja]] : [];
+      for (const [k, texto] of cambios) if (avanzado() || k === o) lista.push(opcion(k, texto, o));
+      op.replaceChildren(...lista); campos(...valores);
+    };
+    s.onchange = () => cambia(op.value); cambia(r.op, r.valor, r.valor2, r.suelta);
+    op.onchange = () => campos(escrito("val"), escrito("val2"), escrito("suelta"));
     d.querySelector(".quitar").onclick = () => { d.remove(); renumera(); otra.focus(); };
     caja.append(d); renumera();
     return d;
@@ -1998,16 +2173,47 @@ function abreReglas(carta) {
   otra.onclick = () => pon({}).querySelector(".sensor").focus();
   const si = editorEnvio(e, "Si se cumple", t.si, false), no = editorEnvio(e, "Si no se cumple", t.no, true);
   $("envios").append(si.nodo, no.nodo);
+  const coma = n => n ? String(n).replace(".", ",") : "", cambios = () => [...caja.querySelectorAll(".op")].some(o => Object.hasOwn(CAMBIOS, o.value));
+  $("espera").value = coma(t.espera); $("dura").value = coma(t.dura);
+  const conTiempos = avanzado() || t.espera || t.dura;
+  const ajusta = () => {
+    const conmutando = si.tipo() === "cambia", hayReglas = caja.children.length > 0;
+    no.nodo.hidden = conmutando || !hayReglas;
+    $("tiempos").hidden = !conTiempos || !hayReglas;
+    $("espera").parentElement.hidden = cambios(); $("dura").parentElement.hidden = conmutando;
+    $("avisoCambio").hidden = !cambios() || conmutando || no.tipo() === "nada" || !!numero($("dura").value);
+  };
+  const plazo = id => {
+    const c = $(id), n = numero(c.value);
+    if (c.closest("[hidden]") || !c.value.trim()) return undefined;
+    if (n === null || n < 0 || n > MAX_SEGUNDOS) throw new ErrorCampo(`Escribe un número de segundos de 0 a ${MAX_SEGUNDOS}.`, c);
+    return segundos(n) || undefined;
+  };
+  v.querySelector("form").oninput = v.querySelector("form").onchange = ajusta; ajusta();
   v.querySelector("form").onsubmit = ev => {
     ev.preventDefault();
     try {
       const reglas = [...caja.children].map((d, i) => {
-        const x = describe(d.querySelector(".sensor").value), campo = d.querySelector(".val"), valor = campo.value.trim();
-        if (!valor) throw new ErrorCampo(`Escribe el valor de la regla ${i + 1}, o quítala.`, campo);
-        if (x.clase === "n" && numero(valor) === null) throw new ErrorCampo(`El valor de la regla ${i + 1} tiene que ser un número.`, campo);
-        return {union: d.querySelector(".union").value, sensor: x.codigo, op: d.querySelector(".op").value, valor: x.clase === "n" ? String(numero(valor)) : valor};
+        const x = describe(d.querySelector(".sensor").value), op = d.querySelector(".op").value, campo = d.querySelector(".val"), valor = campo ? campo.value.trim() : "", n = x.clase === "n";
+        const regla = {union: d.querySelector(".union").value, sensor: x.codigo, op, valor: n && valor ? String(numero(valor)) : valor};
+        if (campo && !valor) throw new ErrorCampo(`Escribe el valor de la regla ${i + 1}, o quítala.`, campo);
+        if (campo && n && numero(valor) === null) throw new ErrorCampo(`El valor de la regla ${i + 1} tiene que ser un número.`, campo);
+        if (Object.hasOwn(CAMBIOS, op) && campo && numero(valor) < 0) throw new ErrorCampo(`En la regla ${i + 1}, escribe cuánto cambia sin signo.`, campo);
+        const hasta = d.querySelector(".val2"), suelta = d.querySelector(".suelta");
+        if (hasta) {
+          regla.valor2 = String(numero(hasta.value));
+          if (!intervaloVale(regla)) throw new ErrorCampo(`En la regla ${i + 1}, el segundo valor tiene que ser un número mayor que el primero.`, hasta);
+        }
+        if (suelta?.value.trim()) {
+          regla.suelta = String(numero(suelta.value));
+          if (!sueltaVale(regla)) throw new ErrorCampo(`En la regla ${i + 1}, el valor para dejar de cumplirse tiene que ser un número ${op[0] === ">" ? "menor" : "mayor"} que el primero.`, suelta);
+        }
+        return regla;
       });
-      Object.assign(t, {si: si.lee(), no: reglas.length ? no.lee() : null, reglas, modo: "reglas"});
+      const envioSi = si.lee(), espera = plazo("espera"), dura = plazo("dura"), envioNo = reglas.length && envioSi.tipo !== "cambia" ? no.lee() : null;
+      if (envioSi.tipo === "cambia" && !reglas.length) throw new ErrorCampo("Para cambiar de encendido a apagado hace falta una regla.", si.nodo.querySelector("select"));
+      if (dura && !envioNo) throw new ErrorCampo("Con una duración, elige qué se envía en «Si no se cumple»: es lo que se envía al terminar.", no.nodo.querySelector("select"));
+      Object.assign(t, {si: envioSi, no: envioNo, reglas, espera, dura, modo: "reglas"});
     } catch (x) {
       if (!(x instanceof ErrorCampo)) throw x;
       const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;
@@ -2024,7 +2230,8 @@ function abreReglas(carta) {
    ===================================================================== */
 const FORMATO_CONTROL = "panel-iot-escolar", MARCA_ORDEN = "\uFEFF";   // la marca hace que Excel lea bien las tildes
 // Súbela solo si un panel anterior leería mal el archivo. leeControl() tiene que seguir abriendo las anteriores.
-const VERSION_CONTROL = 1;
+// 2 (página 1.2): intervalos, histéresis, tiempos, cambios y calibración.
+const VERSION_CONTROL = 2;
 const dos = n => String(n).padStart(2, "0");
 
 function descarga(nombre, contenido, tipo) {
@@ -2068,9 +2275,11 @@ function creaCsv(formato = "normal") {
     if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v));
     return entreComillas(e.clase === "c" && v ? "#" + v : sinFormula(v ?? ""), ",");
   };
-  const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${e.unidad ? ` (${e.unidad})` : ""} · ${e.codigo}`), ";") : e.codigo;
-  const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
-  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
+  const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${unidadDe(e) ? ` (${unidadDe(e)})` : ""} · ${e.codigo}`), ";") : e.codigo;
+  // El técnico añade lo que midió la placa en los sensores calibrados.
+  const crudas = tecnico ? columnas.filter(calibraDe) : [];
+  const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...crudas.map(e => `${e.codigo}_original`), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
+  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
   return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
 }
 function bajaDatos(formato) {
@@ -2097,7 +2306,7 @@ async function empiezaDeCero() {
   if (que === "control") { bajaControl(); return empiezaDeCero(); }
   if (que === "medidas") {
     Object.assign(est, {registros: [], sinBajar: false});
-    if (est.fase !== "conectado") est.valores = {};
+    if (est.fase !== "conectado") est.valores = est.crudos = {};
     pintaValores(); mensaje("Medidas borradas.");
   }
   if (que === "todo") {
@@ -2132,7 +2341,7 @@ function aplicaControl(d) {
   if (est.fase === "desconectado" && est.placa && est.placa !== d.placa && hayMedidas()) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y hay medidas de ${NOMBRES[est.placa]} sin descargar. Descarga antes los datos.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
-  olvida(); est.pendientes = {};
+  olvida(); est.pendientes = {}; calibraTodo();
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
   if (d.muestreo) $("muestreo").value = d.muestreo;
@@ -2227,6 +2436,7 @@ $("pausar").onclick = () => {
 };
 $("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
 $("ip").onchange = $("prefijo").onchange = guarda;
+$("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); };
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
 $("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };

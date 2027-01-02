@@ -16,25 +16,31 @@ function olvida(codigo) {
 }
 const SONIDOS = ["SEFE", "ASON"];
 const actuadores = () => est.elementos.filter(e => e.tipo === "A");
+/* ¿Se puede pasar de encendido a apagado? */
+const conmuta = e => "dnc".includes(e.clase) && valorParada(e) !== null;
 /* Después de cada lectura. Solo se envía lo que cambia. */
-function aplicaReglas(cambios) {
+function aplicaReglas(cambios, toca = true) {
   for (const e of actuadores()) {
     const c = e.codigo, t = ajustes(c), v = est.valores[c];
     if (Object.hasOwn(cambios, c)) est.eco[c] = v;
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const r = evalua(t.reglas, est.valores);
-    const envio = r.cumple ? t.si : t.no, falta = faltaDato(r, r.falta ? null : envio, est.valores);
-    est.memoria[c] = recuerda(est.memoria[c], r, est.leido, falta);
+    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, est.leido, toca), envio = m.envia && t[m.envia];
     // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
-    if (falta) { if (sensorPerdido(est.memoria[c], est.leido) && PARAN.includes(e.abr) && est.mando[c] !== "0") manda(c, "0"); continue; }
+    if (sensorPerdido(m, est.leido) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
-    if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
-    const valor = envio && calculaEnvio(e, envio, est.valores);
-    if (valor !== null && valor !== est.mando[c]) manda(c, valor);
+    if ((m.cumple === false && !t.no || m.evento) && SONIDOS.includes(e.abr)) delete est.mando[c];
+    if (!envio) continue;
+    const cambia = envio.tipo === "cambia", nada = cambia && valorParada(e);
+    const valor = !cambia ? calculaEnvio(e, envio, est.valores) : v && v.toUpperCase() !== nada ? nada : normaliza(e, envio.valor);
+    if (valor === null || !cambia && valor === est.mando[c]) continue;
+    manda(c, valor); anotaCambio(c, valor);
+    // No espera a la siguiente lectura, salvo si copia un sensor: cambiaría en todas.
+    if (envio.tipo !== "sensor") est.prisa = true;
   }
 }
+function anotaCambio(codigo, valor) { if (valor !== est.valores[codigo]) est.ultimo[codigo] = {t: est.leido, valor}; }
 
 /* Se paran solos si falla el sensor de su regla. Los LED, los servos y las pantallas se quedan como están. */
 const PARAN = ["MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"];
@@ -189,8 +195,16 @@ function creaMando(carta) {
 }
 
 const textoValor = (e, v) => { if (v === "") return "vacío"; const s = document.createElement("span"); escribeValor(s, e, v); return e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : s.textContent; };
-const textoRegla = r => { const s = describe(r.sensor); return `«${nombreDe(s)}» es ${OPERADORES[r.op]} ${s.clase === "o" || s.clase === "t" ? r.valor : textoValor(s, r.valor)}`; };
-const textoEnvio = (e, x) => x.tipo === "fijo" ? textoValor(e, normaliza(e, x.valor) ?? "") : `${x.delante ? `«${x.delante}» y ` : ""}el valor de «${nombreDe(describe(x.sensor))}»${x.ajusta && e.clase === "n" ? ", ajustado a su escala" : ""}`;
+const conValor = (s, v) => s.clase === "o" || s.clase === "t" ? v : textoValor(s, v);
+function textoRegla(r) {
+  const s = describe(r.sensor), n = `«${nombreDe(s)}»`, v = x => conValor(s, x);
+  if (r.op === "activa" || r.op === "desactiva") return `${n} pasa a ${palabra(s, r.op === "activa" ? "1" : "0")}`;
+  if (Object.hasOwn(CAMBIOS, r.op)) return `${n} ${CAMBIOS[r.op]} ${v(r.valor)}`;
+  if (INTERVALOS.includes(r.op)) return `${n} está ${r.op === "entre" ? "entre" : "fuera de"} ${v(r.valor)} ${r.op === "entre" ? "y" : "a"} ${v(r.valor2)}`;
+  return `${n} es ${OPERADORES[r.op]} ${v(r.valor)}${r.suelta === undefined ? "" : `, hasta que ${r.op[0] === ">" ? "baje" : "suba"} a ${v(r.suelta)}`}`;
+}
+const enSegundos = n => `${corto(n)} ${n === 1 ? "segundo" : "segundos"}`;
+const textoEnvio = (e, x) => x.tipo === "cambia" ? (e.clase === "d" ? "lo contrario de lo que tiene" : `${textoValor(e, normaliza(e, x.valor) ?? "")} o apagar, por turnos`) : x.tipo === "fijo" ? textoValor(e, normaliza(e, x.valor) ?? "") : `${x.delante ? `«${x.delante}» y ` : ""}el valor de «${nombreDe(describe(x.sensor))}»${x.ajusta && e.clase === "n" ? ", ajustado a su escala" : ""}`;
 
 function pintaMando(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo], auto = t.modo === "reglas";
@@ -199,9 +213,10 @@ function pintaMando(carta) {
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
-  const r = evalua(t.reglas, est.valores), vivo = est.fase === "conectado" && !est.parado;
-  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(est.memoria[e.codigo], est.leido);
-  const firma = JSON.stringify([t, r, vivo, perdido, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
+  const vivo = est.fase === "conectado" && !est.parado, m = vivo ? est.memoria[e.codigo] : null, r = m?.r || evalua(t.reglas, est.valores);
+  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, est.leido);
+  const ultimo = est.ultimo[e.codigo], espera2 = !!(m && t.espera && m.total.cumple && !m.cumple);
+  const firma = JSON.stringify([t, r, vivo, m?.envia, espera2, ultimo, perdido, est.parado, t.reglas.map(x => { const s = describe(x.sensor); return [nombreDe(s), unidadDe(s), est.valores[x.sensor]]; })]);
   if (firma === carta.firmaFrase) return;
   carta.firmaFrase = firma;
   const p = (clase, texto) => Object.assign(document.createElement("p"), {className: clase, textContent: texto}), partes = [];
@@ -212,12 +227,13 @@ function pintaMando(carta) {
     const d = document.createElement("div"), tres = t.reglas.length === 3;
     d.className = "cond";
     d.innerHTML = `<svg viewBox="0 0 20 20" role="img" aria-label="${r.cada[i] === null ? "Sin dato" : r.cada[i] ? "Se cumple" : "No se cumple"}">${r.cada[i] ? '<circle cx="10" cy="10" r="9" fill="var(--c-trazo)"/><path d="M5.500 10.500l3 3 6-7" fill="none" stroke="var(--c-fondo)" stroke-width="2.200"/>' : `<circle cx="10" cy="10" r="8" fill="none" stroke="var(--c-suave)" stroke-width="2"/>${r.cada[i] === null ? "" : '<path d="M7 7l6 6M13 7l-6 6" stroke="var(--c-suave)" stroke-width="2"/>'}`}</svg><span></span>`;
-    d.lastChild.textContent = `${i ? x.union : "Si"} ${tres && !i ? "(" : ""}${textoRegla(x)}${tres && i === 1 ? ")" : ""}${r.cada[i] === null ? " (sin dato)" : ""}`;
+    d.lastChild.textContent = `${i ? x.union : "Si"} ${tres && !i ? "(" : ""}${textoRegla(x)}${tres && i === 1 ? ")" : ""}${r.cada[i] === null ? " · sin dato" : ` · ahora ${conValor(describe(x.sensor), est.valores[x.sensor])}`}`;
     partes.push(d);
   });
-  const ahora = vivo && !r.falta && est.registros.length > 0;
-  partes.push(p("envia" + (ahora && r.cumple ? " ahora" : ""), `Enviar ${textoEnvio(e, t.si)}`));
-  if (t.reglas.length) partes.push(p("envia" + (ahora && !r.cumple ? " ahora" : ""), t.no ? `Si no, enviar ${textoEnvio(e, t.no)}` : "Si no, no enviar nada"));
+  if (t.espera) partes.push(p("", `Durante ${enSegundos(t.espera)} seguidos${espera2 ? " · esperando" : ""}`));
+  partes.push(p("envia" + (!perdido && m?.envia === "si" ? " ahora" : ""), `Enviar ${textoEnvio(e, t.si)}${t.dura ? `, durante ${enSegundos(t.dura)}` : ""}`));
+  if (t.reglas.length && t.si.tipo !== "cambia") partes.push(p("envia" + (!perdido && m?.envia === "no" ? " ahora" : ""), t.no ? `Si no, enviar ${textoEnvio(e, t.no)}` : "Si no, no enviar nada"));
+  if (ultimo) partes.push(p("ultimo", `Último cambio: ${new Date(ultimo.t).toLocaleTimeString("es-ES")}, ${textoValor(e, ultimo.valor)}`));
   carta.frase.replaceChildren(...partes);
 }
 
@@ -252,19 +268,24 @@ function editorEnvio(e, titulo, envio, conNada) {
   if (conNada) tipo.add(opcion("nada", "No enviar nada", actual));
   tipo.add(opcion("fijo", {d: "Encendido o apagado", n: "Un número fijo", c: "Un color fijo", t: "Un texto fijo", o: "Un nombre fijo"}[e.clase], actual));
   if (actual === "sensor" || est.elementos.some(x => x.tipo === "S" && cabe(x))) tipo.add(opcion("sensor", "El valor de un sensor", actual));
+  if (!conNada && conmuta(e) && (avanzado() || actual === "cambia")) tipo.add(opcion("cambia", "Cambiar de encendido a apagado, y al revés", actual));
   f.append(etiqueta("Enviar", tipo), hueco);
   let lee;
   const pinta = () => {
     hueco.textContent = ""; hueco.hidden = tipo.value === "nada";
     if (tipo.value === "nada") lee = () => null;
-    else if (tipo.value === "fijo") {
-      const c = campoValor(e, envio?.tipo === "fijo" ? envio.valor : undefined);
+    else if (tipo.value === "cambia" && e.clase === "d") {
+      hueco.append(Object.assign(document.createElement("p"), {className: "ayuda ancha", textContent: "Cada vez que se cumplen las reglas, lo encendido se apaga y lo apagado se enciende."}));
+      lee = () => ({tipo: "cambia", valor: "1"});
+    } else if (tipo.value !== "sensor") {
+      const c = campoValor(e, envio && envio.tipo !== "sensor" ? envio.valor : undefined);
       hueco.append(etiqueta(e.clase === "n" ? `Número de ${corto(e.min)} a ${corto(e.max)}${e.unidad ? ` (${e.unidad})` : ""}` : "Valor", c, "ancha"));
       lee = () => {
         const n = numero(c.value);
         if (e.clase === "n" && (n === null || n < e.min || n > e.max)) throw new ErrorCampo(`Escribe un número de ${corto(e.min)} a ${corto(e.max)}.`, c);
         if (e.clase === "o" && !c.value.trim()) throw new ErrorCampo("Escribe el nombre que se envía.", c);
-        return {tipo: "fijo", valor: normaliza(e, c.value)};
+        if (tipo.value === "cambia" && normaliza(e, c.value) === valorParada(e)) throw new ErrorCampo("Elige el valor que tiene encendido.", c);
+        return {tipo: tipo.value, valor: normaliza(e, c.value)};
       };
     } else {
       const s = document.createElement("select"), previo = envio?.tipo === "sensor" ? envio : null;
@@ -278,32 +299,45 @@ function editorEnvio(e, titulo, envio, conNada) {
     }
   };
   tipo.onchange = pinta; pinta();
-  return {nodo: f, lee: () => lee()};
+  return {nodo: f, tipo: () => tipo.value, lee: () => lee()};
 }
 
 function abreReglas(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = $("ventana");
-  v.innerHTML = `<form novalidate><h2 id="tv">Reglas</h2><p class="ayuda"></p><div id="reglas"></div><p id="sinReglas" class="ayuda" style="margin-top:12px">Sin reglas, el valor se envía siempre.</p><button type="button" id="otraRegla" class="quitar">Añadir regla</button><div id="envios"></div>
+  v.innerHTML = `<form novalidate><h2 id="tv">Reglas</h2><p class="ayuda"></p><div id="reglas"></div><p id="sinReglas" class="ayuda" style="margin-top:12px">Sin reglas, el valor se envía siempre.</p><button type="button" id="otraRegla" class="quitar">Añadir regla</button><fieldset id="tiempos" hidden><legend>Tiempos, en segundos (opcional)</legend><div class="regla" style="grid-template-columns:1fr 1fr"><label>Esperar antes de actuar<input id="espera" inputmode="decimal" autocomplete="off" maxlength="6"></label><label>Duración del envío<input id="dura" inputmode="decimal" autocomplete="off" maxlength="6"></label></div><p class="ayuda" style="margin-top:8px">Espera: las reglas tienen que cumplirse todo ese tiempo. Duración: después se envía lo de «Si no se cumple». Se miden en cada lectura y dependen de que la página siga abierta.</p></fieldset><div id="envios"></div><p id="avisoCambio" class="nota-aviso" hidden>Un cambio dura una sola lectura. Añade una duración, o elige «No enviar nada» si no se cumple.</p>
 <p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
   v.querySelector(".ayuda").textContent = `${nombreDe(e)}. Hasta ${MAX_REGLAS} reglas, que se leen en orden: (1 y 2) o 3.`;
   const caja = $("reglas"), otra = $("otraRegla"), hay = est.elementos.some(x => x.tipo === "S");
   const renumera = () => {
     [...caja.children].forEach((d, i) => { d.querySelector("legend").textContent = `Regla ${i + 1}`; d.querySelector(".union").parentElement.hidden = i === 0; });
     otra.hidden = caja.children.length >= MAX_REGLAS || !hay; $("sinReglas").hidden = caja.children.length > 0;
+    v.querySelector("form").onchange?.();
   };
   const pon = r => {
     const d = document.createElement("div");
-    d.innerHTML = `<label><span class="oculto">Unión con la regla anterior</span><select class="union"><option value="Y">Y además</option><option value="O">O bien</option></select></label><fieldset><legend></legend><div class="regla"><label class="ancha">Sensor<select class="sensor"></select></label><label>Es<select class="op"></select></label></div><button type="button" class="quitar">Quitar regla</button></fieldset>`;
+    d.innerHTML = `<label><span class="oculto">Unión con la regla anterior</span><select class="union"><option value="Y">Y además</option><option value="O">O bien</option></select></label><fieldset><legend></legend><div class="regla"><label class="ancha">Sensor<select class="sensor"></select></label><label>Condición<select class="op"></select></label></div><button type="button" class="quitar">Quitar regla</button></fieldset>`;
     const s = d.querySelector(".sensor"), op = d.querySelector(".op"), g = d.querySelector(".regla");
     d.querySelector(".union").value = r.union || "Y";
     rellenaSensores(s, r.sensor);
-    const cambia = (o, valor) => {
-      const x = describe(s.value);
-      op.replaceChildren(...operadoresDe(x).map(k => opcion(k, OPERADORES[k], o)));
-      g.querySelector(".cv")?.remove();
-      g.append(etiqueta(x.unidad ? `Valor (${x.unidad})` : "Valor", campoValor(x, valor), "cv"));
+    // Los campos dependen del sensor y de la comparación.
+    const campos = (valor, valor2, suelta) => {
+      const x = describe(s.value), o = op.value, u = unidadDe(x) ? ` (${unidadDe(x)})` : "";
+      for (const n of g.querySelectorAll(".cv")) n.remove();
+      const otro = (texto, clase, v) => { const c = campoValor(x, v); c.classList.replace("val", clase); g.append(etiqueta(texto, c, "cv ancha")); };
+      if (o !== "activa" && o !== "desactiva") g.append(etiqueta((Object.hasOwn(CAMBIOS, o) ? "Cuánto" : "Valor") + u, campoValor(x, valor), "cv"));
+      if (INTERVALOS.includes(o)) otro("Y este otro valor" + u, "val2", valor2);
+      if (x.clase === "n" && /^[<>]/.test(o) && (avanzado() || suelta !== undefined)) otro(`Deja de cumplirse cuando ${o[0] === ">" ? "baje" : "suba"} a${u}, opcional`, "suelta", suelta);
+      if (o === "==" && daDecimales(x)) g.append(Object.assign(document.createElement("p"), {className: "ayuda ancha cv", textContent: AVISO_IGUAL}));
     };
-    s.onchange = () => cambia(op.value); cambia(r.op, r.valor);
+    const escrito = clase => d.querySelector("." + clase)?.value;
+    const cambia = (o, ...valores) => {
+      const x = describe(s.value), lista = operadoresDe(x).map(k => opcion(k, OPERADORES[k], o));
+      const cambios = x.clase === "d" ? [["activa", `pasa a ${palabra(x, "1")}`], ["desactiva", `pasa a ${palabra(x, "0")}`]] : x.clase === "n" ? [["sube", CAMBIOS.sube], ["baja", CAMBIOS.baja]] : [];
+      for (const [k, texto] of cambios) if (avanzado() || k === o) lista.push(opcion(k, texto, o));
+      op.replaceChildren(...lista); campos(...valores);
+    };
+    s.onchange = () => cambia(op.value); cambia(r.op, r.valor, r.valor2, r.suelta);
+    op.onchange = () => campos(escrito("val"), escrito("val2"), escrito("suelta"));
     d.querySelector(".quitar").onclick = () => { d.remove(); renumera(); otra.focus(); };
     caja.append(d); renumera();
     return d;
@@ -313,16 +347,47 @@ function abreReglas(carta) {
   otra.onclick = () => pon({}).querySelector(".sensor").focus();
   const si = editorEnvio(e, "Si se cumple", t.si, false), no = editorEnvio(e, "Si no se cumple", t.no, true);
   $("envios").append(si.nodo, no.nodo);
+  const coma = n => n ? String(n).replace(".", ",") : "", cambios = () => [...caja.querySelectorAll(".op")].some(o => Object.hasOwn(CAMBIOS, o.value));
+  $("espera").value = coma(t.espera); $("dura").value = coma(t.dura);
+  const conTiempos = avanzado() || t.espera || t.dura;
+  const ajusta = () => {
+    const conmutando = si.tipo() === "cambia", hayReglas = caja.children.length > 0;
+    no.nodo.hidden = conmutando || !hayReglas;
+    $("tiempos").hidden = !conTiempos || !hayReglas;
+    $("espera").parentElement.hidden = cambios(); $("dura").parentElement.hidden = conmutando;
+    $("avisoCambio").hidden = !cambios() || conmutando || no.tipo() === "nada" || !!numero($("dura").value);
+  };
+  const plazo = id => {
+    const c = $(id), n = numero(c.value);
+    if (c.closest("[hidden]") || !c.value.trim()) return undefined;
+    if (n === null || n < 0 || n > MAX_SEGUNDOS) throw new ErrorCampo(`Escribe un número de segundos de 0 a ${MAX_SEGUNDOS}.`, c);
+    return segundos(n) || undefined;
+  };
+  v.querySelector("form").oninput = v.querySelector("form").onchange = ajusta; ajusta();
   v.querySelector("form").onsubmit = ev => {
     ev.preventDefault();
     try {
       const reglas = [...caja.children].map((d, i) => {
-        const x = describe(d.querySelector(".sensor").value), campo = d.querySelector(".val"), valor = campo.value.trim();
-        if (!valor) throw new ErrorCampo(`Escribe el valor de la regla ${i + 1}, o quítala.`, campo);
-        if (x.clase === "n" && numero(valor) === null) throw new ErrorCampo(`El valor de la regla ${i + 1} tiene que ser un número.`, campo);
-        return {union: d.querySelector(".union").value, sensor: x.codigo, op: d.querySelector(".op").value, valor: x.clase === "n" ? String(numero(valor)) : valor};
+        const x = describe(d.querySelector(".sensor").value), op = d.querySelector(".op").value, campo = d.querySelector(".val"), valor = campo ? campo.value.trim() : "", n = x.clase === "n";
+        const regla = {union: d.querySelector(".union").value, sensor: x.codigo, op, valor: n && valor ? String(numero(valor)) : valor};
+        if (campo && !valor) throw new ErrorCampo(`Escribe el valor de la regla ${i + 1}, o quítala.`, campo);
+        if (campo && n && numero(valor) === null) throw new ErrorCampo(`El valor de la regla ${i + 1} tiene que ser un número.`, campo);
+        if (Object.hasOwn(CAMBIOS, op) && campo && numero(valor) < 0) throw new ErrorCampo(`En la regla ${i + 1}, escribe cuánto cambia sin signo.`, campo);
+        const hasta = d.querySelector(".val2"), suelta = d.querySelector(".suelta");
+        if (hasta) {
+          regla.valor2 = String(numero(hasta.value));
+          if (!intervaloVale(regla)) throw new ErrorCampo(`En la regla ${i + 1}, el segundo valor tiene que ser un número mayor que el primero.`, hasta);
+        }
+        if (suelta?.value.trim()) {
+          regla.suelta = String(numero(suelta.value));
+          if (!sueltaVale(regla)) throw new ErrorCampo(`En la regla ${i + 1}, el valor para dejar de cumplirse tiene que ser un número ${op[0] === ">" ? "menor" : "mayor"} que el primero.`, suelta);
+        }
+        return regla;
       });
-      Object.assign(t, {si: si.lee(), no: reglas.length ? no.lee() : null, reglas, modo: "reglas"});
+      const envioSi = si.lee(), espera = plazo("espera"), dura = plazo("dura"), envioNo = reglas.length && envioSi.tipo !== "cambia" ? no.lee() : null;
+      if (envioSi.tipo === "cambia" && !reglas.length) throw new ErrorCampo("Para cambiar de encendido a apagado hace falta una regla.", si.nodo.querySelector("select"));
+      if (dura && !envioNo) throw new ErrorCampo("Con una duración, elige qué se envía en «Si no se cumple»: es lo que se envía al terminar.", no.nodo.querySelector("select"));
+      Object.assign(t, {si: envioSi, no: envioNo, reglas, espera, dura, modo: "reglas"});
     } catch (x) {
       if (!(x instanceof ErrorCampo)) throw x;
       const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;

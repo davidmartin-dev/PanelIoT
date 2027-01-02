@@ -4,6 +4,15 @@
 
 - Conexión por Bluetooth con las tres placas, desde Chrome o Edge. Arduino y micro:bit necesitan un programa 1.1 con Bluetooth; CyberPi, el suyo de siempre. Solo el Arduino pide la clave.
 - Si el Bluetooth se corta, la página intenta volver a conectar sola y conserva las medidas.
+- Dos niveles. El básico funciona como la 1.1; el avanzado añade lo marcado aquí con (A). Lo avanzado que ya se esté usando se ve en los dos.
+- Las reglas y las alertas comparan con un intervalo: «entre» y «fuera de». La página avisa si se usa «igual a» con un sensor que da decimales.
+- Cada regla muestra el valor medido, y la tarjeta, la hora del último cambio.
+- Las reglas envían sus cambios sin esperar a la siguiente lectura.
+- (A) Una regla puede dejar de cumplirse con otro valor: se enciende con 27 °C y no se apaga hasta 24 °C.
+- (A) Tiempos: esperar antes de actuar y enviar un valor solo durante unos segundos.
+- (A) Reglas que reaccionan a un cambio (pulsar, soltar, subir o bajar más de un valor) y la acción de pasar de encendido a apagado: un botón hace de interruptor.
+- (A) Calibración de un sensor con dos lecturas conocidas y su unidad. Afecta a la tarjeta, las alertas, las reglas y los datos descargados; la página guarda también lo que midió la placa.
+- Los archivos de control pasan a la versión 2. Se abren los de la 1.0 y la 1.1, pero la 1.1 no abre los de la 1.2 y lo avisa.
 
 ## 1.1.0 (enero de 2027)
 
