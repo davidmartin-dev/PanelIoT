@@ -63,7 +63,7 @@ prueba("nombre, color y alerta se guardan al recargar la página", async p => {
   await conecta(p);
   const t = carta(p, "ATEMP1");
   await t.locator(".t-nombre").click(); await p.keyboard.type("Aula"); await p.click("#t3");
-  await t.locator(".t-color").click(); await p.click("#ventana [data-color='#dcebfb']"); await p.click("#ventana [data-cierra]");
+  await t.locator(".t-pinta").click(); await p.click("#ventana [data-color='#dcebfb']"); await p.click("#ventana [data-cierra]");
   await t.locator(".t-alerta").click(); await p.selectOption("#ventana .op", ">"); await p.fill("#ventana input.val", "5"); await p.fill("#ventana .txt", "Aviso de prueba"); await p.click("#ventana .principal");
   await t.getByText("Aviso de prueba").waitFor();
   await p.reload(); await conecta(p);
@@ -443,4 +443,68 @@ prueba("eventos: a mano, parada y descarga", async p => {
   const [d] = await Promise.all([p.waitForEvent("download"), p.click("#bajaEventos")]);
   ok.match(d.suggestedFilename(), /^eventos-arduino/); ok.match(fs.readFileSync(await d.path(), "utf8"), /;Parar todo;A mano\r\n/);
   if (process.env.CAPTURAS) await p.locator("#ventana").screenshot({path: process.env.CAPTURAS + "/eventos.png"});
+});
+
+prueba("ordenar las tarjetas: botones, fijar y arrastrar, y el orden se recuerda", async p => {
+  await conecta(p);
+  const orden = () => p.evaluate(() => [...document.querySelectorAll("#tarjetas > .tarjeta")].map(x => x.dataset.c));
+  const [a, b, c, d] = await orden();
+  ok.ok(await carta(p, a).locator(".t-orden").isHidden()); await p.click("#ordena");
+  if (process.env.CAPTURAS) await carta(p, a).screenshot({path: process.env.CAPTURAS + "/orden.png"});
+  await carta(p, a).locator(".despues").click(); ok.deepEqual((await orden()).slice(0, 3), [b, a, c]);
+  ok.ok(await carta(p, a).locator(".despues").evaluate(x => x === document.activeElement)); ok.match(await p.textContent("#textoGraf"), /puesto 2 de/);
+  await carta(p, c).locator(".fija").click(); ok.deepEqual((await orden()).slice(0, 3), [c, b, a]);
+  ok.ok(await carta(p, b).locator(".antes").isDisabled(), "no pasa por delante de una fijada");
+  await p.setViewportSize({width: 1100, height: 1700});
+  await carta(p, b).scrollIntoViewIfNeeded();
+  const asa = await carta(p, d).locator(".t-asa").boundingBox(), fin = await carta(p, b).boundingBox();
+  await p.mouse.move(asa.x + 20, asa.y + 20); await p.mouse.down(); await p.mouse.move(fin.x + 60, fin.y + 60, {steps: 12}); await p.mouse.up();
+  ok.deepEqual((await orden()).slice(0, 4), [c, d, b, a]);
+  const todo = await orden(); await p.evaluate(() => { est.sinBajar = false; }); await p.reload(); await conecta(p); ok.deepEqual(await orden(), todo);
+});
+
+prueba("proyector: valor, gráfica y alerta a pantalla completa, y Escape", async p => {
+  await guardado(p, {placa: "A", tarjetas: {ATEMP1: {alertas: [{op: ">", valor: "1", icono: "aviso", texto: "Por encima"}]}}}); await p.reload(); await conecta(p);
+  await p.waitForFunction(() => est.registros.length > 4);
+  await carta(p, "ATEMP1").locator(".t-amplia").click(); await p.locator("#ampliada .linea").waitFor();
+  ok.match(await p.textContent("#va"), /°C/); ok.match(await p.textContent("#ampliada .t-alertas"), /Por encima/);
+  ok.ok(await p.evaluate(() => $("ampliada").scrollHeight <= innerHeight + 1 && $("ampliada").scrollWidth <= innerWidth), "cabe sin desplazar");
+  if (process.env.CAPTURAS) await p.screenshot({path: process.env.CAPTURAS + "/proyector.png"});
+  await p.evaluate(() => { if (document.fullscreenElement) document.exitFullscreen(); else $("ampliada").close(); });
+  await p.waitForFunction(() => !$("ampliada").open);
+  for (const c of ["ALEDM1", "AOLED1", "AMICO1"]) { await carta(p, c).locator(".t-amplia").click(); await p.locator("#ampliada .act").waitFor(); if (process.env.CAPTURAS) await p.screenshot({path: `${process.env.CAPTURAS}/proy-${c}.png`}); await p.click("#cierraAmpliada"); await p.waitForFunction(() => !$("ampliada").open && !document.fullscreenElement); }
+});
+
+prueba("hoja con QR: se imprime sola y no guarda la contraseña", async p => {
+  await p.clock.install(); await p.reload();
+  await p.evaluate(() => { window.print = () => { window.impreso = document.body.className; }; });
+  await p.selectOption("#placa", "C"); await p.fill("#ip", "192.168.4.1"); await p.fill("#clave", "abcd");
+  await p.click("#hojaQr"); await p.click("#ventana .principal"); ok.match(await p.textContent("#ventana .error"), /nombre de la WiFi/);
+  await p.fill("#hNombre", "Grupo <3>"); await p.fill("#hRed", "CyberPi-01"); await p.fill("#hContrasena", "1234"); await p.click("#ventana .principal");
+  ok.match(await p.textContent("#ventana .error"), /8 letras/);
+  await p.fill("#hContrasena", "secreta-88"); await p.locator("#ventana .muestraQr svg").waitFor();
+  if (process.env.CAPTURAS) await p.locator("#ventana").screenshot({path: process.env.CAPTURAS + "/hoja-ventana.png"});
+  await p.click("#ventana .principal"); ok.equal(await p.evaluate(() => window.impreso), "imprime");
+  await p.emulateMedia({media: "print"});
+  const texto = await p.locator("body").innerText(); ok.match(texto, /Grupo <3>/); ok.match(texto, /secreta-88/); ok.match(texto, /192\.168\.4\.1/); ok.doesNotMatch(texto, /Inventario|Conectar\n/);
+  if (process.env.CAPTURAS) { await p.setViewportSize({width: 680, height: 960}); await p.screenshot({path: process.env.CAPTURAS + "/hoja.png"}); }
+  ok.equal(await p.evaluate(() => getComputedStyle($("hoja")).padding), "37.7953px");
+  const pdf = await p.pdf({format: "A4", preferCSSPageSize: true}); if (process.env.CAPTURAS) require("fs").writeFileSync(process.env.CAPTURAS + "/hoja.pdf", pdf);
+  const hojas = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g).length; ok.equal(hojas, 1);
+  await p.clock.fastForward(61000); ok.equal(await p.textContent("#hoja"), "");
+  ok.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /secreta/);
+  await p.emulateMedia({media: null}); await p.selectOption("#placa", "M"); ok.ok(await p.locator("#hojaQr").isHidden(), "la micro:bit no tiene WiFi");
+});
+
+prueba("solo mirar: pide los datos con mira=1, sin mandos, y avisa con programas anteriores", async p => {
+  const pedidas = []; p.on("request", r => { if (r.url().startsWith("http")) pedidas.push(new URL(r.url()).search); });
+  await guardado(p, {placa: "A", modo: "red", ip: "192.168.4.1", tarjetas: {ALEDM1: {modo: "reglas", si: {tipo: "fijo", valor: "1"}}}}); await p.reload();
+  await p.check("#mira"); const inv = {lista: "APULS1,ALEDM1", info: "NOMBRE=Grupo%203,VERSION=1.2.0"}; await conRed(p, inv);
+  await p.getByText("Solo mirar: Arduino UNO R4 WiFi · Grupo 3").waitFor(); ok.ok(await p.getByText("Solo mirar: la placa la maneja otro equipo").isVisible());
+  await p.waitForFunction(() => est.registros.length > 1);
+  ok.ok(await p.locator("#parar").isHidden()); ok.ok(await p.locator("#pausar").isHidden()); ok.ok(await carta(p, "ALEDM1").locator("[data-modo=manual]").isDisabled());
+  ok.doesNotMatch(await p.textContent("#mensaje"), /anterior al 1\.2/);
+  await p.click("#desconectar"); ok.ok(pedidas.filter(Boolean).every(x => x.includes("mira=1"))); ok.ok(pedidas.some(x => x === "?mira=1")); ok.ok(!pedidas.some(x => x.includes("ALEDM1")));
+  inv.info = "NOMBRE=,VERSION=1.1.0"; await p.click("#conectar"); await p.getByText("anterior al 1.2").waitFor();
+  await p.click("#desconectar"); await p.selectOption("#modo", "sim"); ok.ok(await p.locator("#casillaMira").isHidden());
 });

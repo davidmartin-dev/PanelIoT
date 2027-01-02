@@ -95,7 +95,7 @@ function creaControl() {
   const codigos = est.elementos.length ? est.elementos.map(e => e.codigo) : [];
   const elementos = Object.fromEntries([...new Set([...codigos, ...[...est.ocultos].filter(mia)])].map(c => [c, !est.ocultos.has(c)]));
   return {formato: FORMATO_CONTROL, version: VERSION_CONTROL, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
-    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c))), comparar: est.comparar.filter(mia)};
+    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c))), comparar: est.comparar.filter(mia), puestos: est.puestos.filter(mia)};
 }
 
 /* Todo se comprueba antes de cambiar nada: un archivo erróneo no estropea lo que hay. */
@@ -107,7 +107,7 @@ function leeControl(texto) {
   const mios = o => Object.entries(o && typeof o === "object" ? o : {}).filter(([c]) => FORMATO.test(c) && c[0] === d.placa);
   return {placa: d.placa, muestreo: [...$("muestreo").options].some(o => +o.value === d.muestreo) ? String(d.muestreo) : null,
     registros: Number.isFinite(d.registros) ? Math.min(5000, Math.max(10, Math.round(d.registros))) : null,
-    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)]), comparar: limpiaComparar(d.comparar).filter(c => c[0] === d.placa)};
+    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)]), comparar: limpiaComparar(d.comparar).filter(c => c[0] === d.placa), puestos: limpiaPuestos(d.puestos).filter(c => c[0] === d.placa)};
 }
 function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
@@ -115,6 +115,7 @@ function aplicaControl(d) {
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
   est.comparar = [...est.comparar.filter(otra), ...d.comparar];
+  est.puestos = [...est.puestos.filter(otra), ...d.puestos];
   olvida(); est.pendientes = {}; calibraTodo();
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);

@@ -91,6 +91,12 @@ $("compara").onclick = $("cambiaComparar").onclick = abreComparar;
 $("quitaComparar").onclick = () => { est.comparar = est.comparar.filter(c => c[0] !== est.placa); guarda(); pintaComparacion(); $("compara").focus(); };
 $("imagenComparar").onclick = imagenComparacion;
 $("verEventos").onclick = abreEventos;
+$("ordena").onclick = () => { est.ordenando = !est.ordenando; pintaOrden(); };
+$("hojaQr").onclick = abreHoja;
+$("cierraAmpliada").onclick = () => $("ampliada").close();
+$("ampliada").onclose = () => { if (document.fullscreenElement) document.exitFullscreen(); ampliada.carta = null; ampliada.vista?.replaceChildren(); };
+// La primera pulsación de Escape solo quita la pantalla completa: se cierra también la tarjeta.
+addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && $("ampliada").open) $("ampliada").close(); });
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
 $("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };
@@ -145,7 +151,7 @@ $("buscar").onclick = async () => {
 
 /* La gráfica se dibuja a la medida de la tarjeta. */
 let anchoPrevio = innerWidth;
-addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; actualizaTarjetas(); } });
+addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; actualizaTarjetas(); } else pintaAmpliada(); });
 
 /* El aviso de datos antiguos cuenta los segundos aunque la placa calle. */
 setInterval(() => { if (est.fase === "conectado") pintaAntiguos(); }, 1000);

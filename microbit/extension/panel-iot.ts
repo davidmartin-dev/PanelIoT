@@ -131,7 +131,7 @@ namespace panelIoT {
         lee: () => string            // valor actual, ya codificado
         aplica: (v: string) => void  // null en los sensores
     }
-    const VERSION = "1.1.1"
+    const VERSION = "1.2.0"
     const lista: Elemento[] = []
     // Si la página calla, estos actuadores se paran. Los LED, los servos y las pantallas se quedan como están.
     const PARAN = ["MOTO", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "REPR", "ADIG", "AANA"]
@@ -160,13 +160,18 @@ namespace panelIoT {
     // Sensor de dos estados: recuerda si ha estado activo desde la última lectura, para no perder una pulsación corta.
     const activos: (() => boolean)[] = []
     const vistos: boolean[] = []
+    // La página del profesor puede solo mirar: pide los datos con mira=1. Tiene su propia memoria, para no gastar las pulsaciones del otro equipo.
+    const vistosMira: boolean[] = []
+    let mira = false
     function digital(codigo: string, activo: () => boolean): void {
         const k = activos.length
         activos.push(activo)
         vistos.push(false)
+        vistosMira.push(false)
         declara(codigo, () => {
-            const si = vistos[k] || activo()
-            vistos[k] = false
+            const memoria = mira ? vistosMira : vistos
+            const si = memoria[k] || activo()
+            memoria[k] = false
             return si ? "1" : "0"
         }, null)
     }
@@ -228,11 +233,15 @@ namespace panelIoT {
         const corte = peticion.indexOf("?")
         const orden = corte >= 0 ? peticion.substr(0, corte) : peticion
         if (orden == "info") return "NOMBRE=" + codifica(nombre) + ",VERSION=" + VERSION
-        ultimaPeticion = input.runningTime()
-        for (let i = 0; i < vistos.length && orden == "inventario"; i++) vistos[i] = false   // lo anterior a la conexión no cuenta
+        const pares = corte >= 0 ? peticion.substr(corte + 1).split("&") : []
+        // Quien mira no cambia nada y no cuenta para la parada a los 15 segundos.
+        mira = pares.indexOf("mira=1") >= 0
+        if (!mira) ultimaPeticion = input.runningTime()
+        const memoria = mira ? vistosMira : vistos
+        for (let i = 0; i < memoria.length && orden == "inventario"; i++) memoria[i] = false   // lo anterior a la conexión no cuenta
         if (orden == "inventario") return lista.map(e => e.codigo).join(",")
         if (orden != "datos") return "ERROR=ORDEN"
-        if (corte >= 0) for (let par of peticion.substr(corte + 1).split("&")) {
+        if (!mira) for (let par of pares) {
             const igual = par.indexOf("=")
             const e = igual == 6 ? busca(par.substr(0, 6)) : null
             if (e && e.aplica) e.aplica(par.substr(7))
@@ -264,7 +273,7 @@ namespace panelIoT {
         })
         control.inBackground(function () {
             while (true) {
-                for (let i = 0; i < activos.length; i++) if (activos[i]()) vistos[i] = true
+                for (let i = 0; i < activos.length; i++) if (activos[i]()) vistos[i] = vistosMira[i] = true
                 basic.pause(20)
             }
         })

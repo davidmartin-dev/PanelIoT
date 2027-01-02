@@ -58,5 +58,6 @@ python3 generar.py ../../cyberpi_mbot2.py salida
 
 ## Cambios
 
+- **0.3.0:** quien conecta con «Solo mirar» no cuenta para la parada automática ni gasta las pulsaciones cortas. Los bloques no cambian.
 - **0.2.0:** bloques para poner nombre a la placa y para elegir qué no se para. Parada automática a los 15 segundos, pulsaciones cortas y claves de hasta 20 caracteres.
 - **0.1.0:** primera versión.
