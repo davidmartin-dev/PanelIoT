@@ -5,7 +5,7 @@ const {archivosJs} = require("../construir.js");
 
 const QUE = ["CATALOGO", "describe", "EnlaceRed", "EnlaceUsb", "EnlaceCyberPi", "creaBluetooth", "EnlaceSimulado", "EnlaceArchivo", "leeDatos", "ErrorPanel", "est", "leeValores", "peticiones", "MAX_PETICION",
   "analizaInventario", "analizaInfo", "limpiaTarjeta", "compara", "numero", "evalua", "recuerda", "decide", "calibrado", "calibraTodo", "faltaDato", "sensorPerdido", "normaliza", "calculaEnvio", "aplicaReglas", "olvida", "creaCsv", "creaControl", "leeControl",
-  "estadistica", "registrosVistos", "agrupa", "limpiaComparar", "anotaEvento", "anotaAlertas", "creaCsvEventos"];
+  "estadistica", "registrosVistos", "agrupa", "limpiaComparar", "anotaEvento", "anotaAlertas", "creaCsvEventos", "creaQr", "textoWifi", "ordenadas", "coloca", "limpiaPuestos", "anteriorA12"];
 
 /* globales: lo que cada prueba quiera cambiar del navegador, como fetch. */
 function carga(globales = {}) {

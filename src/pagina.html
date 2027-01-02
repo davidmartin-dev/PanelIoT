@@ -33,12 +33,14 @@
 <div class="fila"><label>Comienzo de la dirección<input id="prefijo" inputmode="decimal" autocomplete="off" placeholder="192.168.4"></label><button id="buscar" type="button">Buscar placas</button></div>
 <p id="avance" class="ayuda" role="status"></p><div id="hallazgos"></div>
 </details>
+<label data-solo="real" class="casilla" id="casillaMira"><input id="mira" type="checkbox"><span>Solo mirar <span class="ayuda">· ver la placa que maneja otro equipo, sin mandos ni reglas</span></span></label>
 <div class="botones">
 <button id="conectar" class="principal" type="button">Conectar</button>
 <button id="desconectar" type="button" disabled>Desconectar</button>
 <button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden><input id="archivoDatos" type="file" accept=".csv,text/csv" hidden>
 <button id="bajarControl" type="button" disabled>Descargar control</button>
 <button id="bajarDatos" type="button" disabled>Descargar datos</button>
+<button id="hojaQr" type="button" data-solo="hoja">Hoja con QR</button>
 <button id="deCero" type="button">Empezar de cero</button>
 </div>
 <p id="mensaje" role="status"></p>
@@ -66,7 +68,7 @@
 <div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todo</button><button type="button" id="pausar" hidden>Pausar las reglas</button><span id="textoParada" role="status"></span></div>
 <div id="barraSim" class="barra3" hidden><b>Simulador</b><label class="casilla"><input type="checkbox" id="muda">La placa no contesta</label><label class="casilla"><input type="checkbox" id="ruido">Lecturas con ruido</label><button type="button" id="automatico">Todo en automático</button></div>
 <div id="barraCsv" class="barra3" hidden><button type="button" id="reproduce" class="principal">Reproducir</button><button type="button" id="unPaso">Avanzar una medida</button><button type="button" id="otraVez">Desde el principio</button><label class="casilla">Velocidad<select id="velocidad"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></label><span id="dondeVa"></span></div>
-<div id="barraGraf" class="barra3"><label class="casilla">Gráficas<select id="intervalo"><option value="">Todas las medidas</option><option value="60">Último minuto</option><option value="300">Últimos 5 minutos</option></select></label><button type="button" id="pausaGrafica" aria-pressed="false">Pausar gráficas</button><button type="button" id="marcaAhora">Marcar ahora</button><button type="button" id="compara">Comparar</button><button type="button" id="verEventos">Eventos</button><span id="textoGraf" role="status"></span></div>
+<div id="barraGraf" class="barra3"><label class="casilla">Gráficas<select id="intervalo"><option value="">Todas las medidas</option><option value="60">Último minuto</option><option value="300">Últimos 5 minutos</option></select></label><button type="button" id="pausaGrafica" aria-pressed="false">Pausar gráficas</button><button type="button" id="marcaAhora">Marcar ahora</button><button type="button" id="compara">Comparar</button><button type="button" id="verEventos">Eventos</button><button type="button" id="ordena" aria-pressed="false">Ordenar tarjetas</button><span id="textoGraf" role="status"></span></div>
 <p id="lleno" class="nota-aviso" role="status" hidden></p>
 <div id="c3" class="cuerpo">
 <p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
@@ -77,6 +79,8 @@
 </main>
 
 <dialog id="ventana" aria-labelledby="tv"></dialog>
+<dialog id="ampliada" aria-labelledby="ta"><div class="a-cab"><h2 id="ta"></h2><button type="button" id="cierraAmpliada">Cerrar</button></div><p id="va"></p><div class="t-alertas"></div><div class="t-vista"></div></dialog>
+<div id="hoja"></div>
 
 <footer><div class="ancho">
 <button type="button" class="enlace" data-info="acerca">Acerca de PanelIoT</button>
@@ -101,6 +105,7 @@
 <li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED». El nivel avanzado añade calibración, tiempos y cambios.</li>
 <li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas, en tres formatos.</li>
 <li><strong>Analiza.</strong> Pon una tarjeta en vista de gráfica para ver el mínimo, el máximo y la media. «Comparar» junta hasta cuatro elementos, «Marcar ahora» señala un momento y «Eventos» explica qué ha pasado y por qué.</li>
+<li><strong>En clase.</strong> Amplía una tarjeta para el proyector, imprime la «Hoja con QR» de cada placa y usa «Solo mirar» para seguir desde otro equipo la placa de un grupo.</li>
 </ol>
 <h3>Si algo falla</h3>
 <ul>
@@ -148,6 +153,8 @@
 @@js/pantalla.js@@
 @@js/tarjetas.js@@
 @@js/graficas.js@@
+@@js/aula.js@@
+@@js/qr.js@@
 @@js/reglas.js@@
 @@js/actuadores.js@@
 @@js/eventos.js@@

@@ -3,7 +3,7 @@
 #include <Arduino.h>
 #include <WiFiS3.h>
 
-#define PANELIOT_VERSION "1.1.0"
+#define PANELIOT_VERSION "1.2.0"
 
 class PanelIoT {
 public:
@@ -49,6 +49,7 @@ private:
     Tipo tipo;
     uint8_t pin, activo;
     bool visto;                               // sensor digital: activo desde la ultima lectura
+    bool vistoMira;                           // lo mismo, para la pagina que solo mira
     bool para;                                // actuador: se para si la pagina calla
     Lectura lectura;
     Accion accion;

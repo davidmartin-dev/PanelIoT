@@ -85,6 +85,7 @@ function limpiaTarjeta(d) {
   const k = d.calibra, p = k?.puntos;
   if (Array.isArray(p) && p.length === 2 && p.every(x => Array.isArray(x) && x.length === 2 && x.every(Number.isFinite)) && p[0][0] !== p[1][0] && p[0][1] !== p[1][1])
     t.calibra = {puntos: p, unidad: String(k.unidad ?? "").trim().slice(0, 10)};
+  if (d.fija === true) t.fija = true;
   return Object.assign(t, limpiaReglas(d));
 }
 const ajustes = c => est.tarjetas[c] ||= limpiaTarjeta();
@@ -124,8 +125,8 @@ function creaTarjeta(e) {
   if (!vistasDe(e).includes(t.vista)) t.vista = "icono";
   raiz.className = "tarjeta"; raiz.dataset.c = e.codigo;
   raiz.setAttribute("aria-labelledby", `n-${e.codigo}`);   // un lector de pantalla dice de qué tarjeta es cada botón
-  raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
-<button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
+  raiz.innerHTML = `<div class="t-orden" hidden><span class="t-asa" title="Arrastra para mover la tarjeta" aria-hidden="true">⠿</span><button type="button" class="antes">Antes</button><button type="button" class="despues">Después</button><button type="button" class="fija">Fijar</button></div><div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
+<button type="button" class="t-color t-amplia" title="Ampliar para el proyector"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true"><path class="n" d="M6 18V6h12M30 6h12v12M42 30v12H30M18 42H6V30"/></svg><span class="oculto">Ampliar para el proyector</span></button><button type="button" class="t-color t-pinta" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
 <div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button><button type="button" class="t-calibra" hidden>Calibrar</button></div>
 <div class="t-vista"></div><div class="t-grafica" hidden><p class="t-datos"></p><button type="button" class="t-imagen">Guardar imagen</button></div><div class="t-alertas" role="status"></div>
 <div class="t-pie"><span>Valor actual</span><strong>…</strong></div>`;
@@ -135,10 +136,12 @@ function creaTarjeta(e) {
   q("select").value = t.vista;
   q("select").onchange = ev => { ajustes(e.codigo).vista = ev.target.value; carta.raton = null; dibuja(carta); guarda(); };
   q(".t-nombre").onclick = () => editaNombre(carta);
-  q(".t-color").onclick = () => abreColor(carta);
+  q(".t-amplia").onclick = () => amplia(carta);
+  q(".t-pinta").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
   q(".t-calibra").onclick = () => abreCalibra(carta);
   q(".t-imagen").onclick = () => imagenTarjeta(carta);
+  preparaOrden(carta);
   if (e.tipo === "A") creaMando(carta); else creaMandoSimulado(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
@@ -171,7 +174,7 @@ function editaNombre(carta) {
 
 /* Crea o quita tarjetas según los elementos marcados en el inventario. */
 function pintaTarjetas() {
-  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo));
+  const visibles = ordenadas().filter(e => !est.ocultos.has(e.codigo));
   const clave = visibles.map(e => e.codigo).join();
   if (clave !== est.claveTarjetas) {
     est.claveTarjetas = clave;
@@ -184,12 +187,12 @@ function pintaTarjetas() {
   // Con actuadores conectados, la sección se queda: contiene el botón de parada.
   $("s3").hidden = !visibles.length && !actuadores().length;
   $("sinTarjetas").hidden = visibles.length > 0;
-  pintaParada(); pintaBarraSimulador(); pintaBarraGraficas();
+  pintaOrden(); pintaParada(); pintaBarraSimulador(); pintaBarraGraficas();
 }
 function actualizaTarjetas() {
   if ($("c3").hidden) return;
   for (const carta of est.cartas.values()) dibuja(carta);
-  pintaComparacion();
+  pintaComparacion(); pintaAmpliada();
 }
 
 function dibuja(carta) {
@@ -202,13 +205,14 @@ function dibuja(carta) {
   const activas = t.alertas.filter(a => compara(v, a.op, a.valor, a.valor2)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia
   carta.avisos = firma;
-  carta.alertas.replaceChildren(...(activas.length ? activas.map(a => {
-    const p = document.createElement("p");
-    p.className = "tono-" + DE_ALERTA[a.icono][1];
-    p.innerHTML = icono(a.icono) + "<span></span>";
-    p.lastChild.textContent = a.texto || DE_ALERTA[a.icono][0];
-    return p;
-  }) : [Object.assign(document.createElement("p"), {className: "nada", textContent: "Ninguna alerta activa"})]));
+  carta.alertas.replaceChildren(...(activas.length ? activas.map(pintaAlerta) : [Object.assign(document.createElement("p"), {className: "nada", textContent: "Ninguna alerta activa"})]));
+}
+function pintaAlerta(a) {
+  const p = document.createElement("p");
+  p.className = "tono-" + DE_ALERTA[a.icono][1];
+  p.innerHTML = icono(a.icono) + "<span></span>";
+  p.lastChild.textContent = a.texto || DE_ALERTA[a.icono][0];
+  return p;
 }
 /* Encima del valor: si es actual, de cuándo es o si hay un cambio en camino. */
 function pintaPieTarjeta({e, raiz}) {

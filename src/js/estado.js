@@ -25,8 +25,11 @@ const est = {
   memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
   foto: null,                // los registros que se ven con las gráficas en pausa
   comparar: [],              // códigos que se comparan en una misma tarjeta
+  puestos: [],               // códigos en el orden de las tarjetas, si se ha cambiado
   eventos: [], avisados: {}, // qué ha pasado y por qué; alertas que se cumplían en la lectura anterior
   ultimo: {},                // última vez que una regla cambió cada actuador
+  mira: false,               // conectado para mirar: no se envía nada a la placa
+  nombrePlaca: "", ordenando: false,
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
   orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
@@ -68,7 +71,7 @@ async function pideInventario(enlace, sesion, via) {
   for (;;) {
     let error;
     try {
-      const r = await enlace.pide("inventario", {usb: 1500, ble: 4000}[via]);
+      const r = await enlace.pide(est.mira ? "inventario?mira=1" : "inventario", {usb: 1500, ble: 4000}[via]);
       if (r === "ERROR=CLAVE") throw new ErrorPanel("La clave no es correcta. Escribe la que aparece en el programa de la placa.");
       if (r.startsWith("ERROR=")) throw new ErrorPanel(`La placa ha respondido ${r}.`);
       return r;
@@ -107,14 +110,16 @@ const periodo = () => est.enlace?.periodo?.() ?? +$("muestreo").value * 1000;
 const horaDato = () => est.enlace?.hora ?? est.leido;
 /* Medidas de una placa real que se perderían. */
 const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
-const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
+const actuadoresConReglas = () => est.mira ? [] : actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
 
+const anteriorA12 = version => { const [a, b = 0] = version.split(".").map(Number); return a < 1 || a === 1 && b < 2; };
 /* via: «usb», «ble» o nada, para la WiFi y el simulador. */
 async function conectar(enlace, via = "") {
   const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado, archivo = enlace instanceof EnlaceArchivo;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
-  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, ultimo: {}, parado: false, prisa: false, ritmo: -Infinity});
+  const mira = $("mira").checked && !simulado;
+  Object.assign(est, {enlace, mira, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, ultimo: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
   mensaje(via === "usb" ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : via === "ble" ? "Conectando por Bluetooth. Puede tardar unos segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
@@ -142,13 +147,15 @@ async function conectar(enlace, via = "") {
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
-    est.titulo = enlace.titulo || `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
+    est.nombrePlaca = info.nombre;
+    est.titulo = enlace.titulo || `${mira ? "Solo mirar" : "Conectado"}: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
     pintaEstado("conectado", est.titulo);
     anotaEvento(est.titulo);
     mensaje((enlace.cuenta ? `${enlace.cuenta} ` : "") + `${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
       + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
+      + (mira ? " Solo miras: los mandos y las reglas están desactivados." + (!info.version || anteriorA12(info.version) ? " El programa de esta placa es anterior al 1.2: mientras miras, los motores no se paran solos si falla el otro equipo, y puede perder pulsaciones cortas." : "") : "")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
-      + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
+      + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas || mira ? "aviso" : "");
     pintaInventario(); bloquea(); pideDespierta();
     muestrea(sesion);
   } catch (e) {
@@ -182,10 +189,10 @@ async function muestrea(sesion) {
     est.pendientes = {}; est.enVuelo = cambios;
     try {
       let texto = "", rechazo = "";
-      for (const p of peticiones(cambios)) {
+      for (const p of est.mira ? ["datos?mira=1"] : peticiones(cambios)) {
         texto = await est.enlace.pide(p);
         if (texto === "ERROR=CLAVE") throw new ErrorPanel("La placa ya no acepta la clave. Vuelve a conectar.");
-        if (texto.startsWith("ERROR=") && p !== "datos") rechazo = [...new URLSearchParams(p.slice(6)).keys()].join(", ");
+        if (texto.startsWith("ERROR=") && p !== "datos" && !est.mira) rechazo = [...new URLSearchParams(p.slice(6)).keys()].join(", ");
       }
       // Un cambio rechazado no se repite: se avisa y se siguen leyendo los sensores.
       if (rechazo && texto.startsWith("ERROR=")) texto = await est.enlace.pide("datos");

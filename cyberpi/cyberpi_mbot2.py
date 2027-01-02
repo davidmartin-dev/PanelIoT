@@ -1,4 +1,4 @@
-# Panel IoT escolar 1.1.0 - CyberPi con mBot2. Licencia MIT.
+# Panel IoT escolar 1.2.0 - CyberPi con mBot2. Licencia MIT.
 # mBlock: dispositivo CyberPi, pestaña Python, modo "Subir" (Upload).
 import event
 import cyberpi
@@ -48,13 +48,14 @@ SIGUEN = []
 # ======================================================
 
 KIT = "mBot2"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 SIN_AVISOS = 15000
 PARAN = ("MENC", "MOTO", "BOMB", "TONO", "ATON")
 estado = {"ip": "", "ultima": 0}
 valores = {}                # último valor recibido por cada actuador
 usados = []                 # códigos en uso, en el orden de la lista
 vistos = {}                 # botones de la placa: ¿pulsados desde la última lectura?
+vistos_mira = {}            # lo mismo, para la página que solo mira
 
 
 # ---------- Funciones de la placa y de los módulos ----------
@@ -131,14 +132,14 @@ def medir(codigo):
     return placa("mbot2.EM_get_speed" if abr == "VENC" else "mbot2.EM_get_angle", "EM" + str(n))
 
 
-def leer(codigo):
+def leer(codigo, memoria):
     # Si un sensor falla, se responde vacío en lugar de parar el programa.
     try:
         v = medir(codigo)
-        if vistos.get(codigo):
+        if memoria.get(codigo):
             v = True
-        if codigo in vistos:
-            vistos[codigo] = False
+        if codigo in memoria:
+            memoria[codigo] = False
         if v is None:
             return ""
         if v is True or v is False:
@@ -155,7 +156,7 @@ def mirar_botones():
     for codigo in vistos:
         try:
             if medir(codigo):
-                vistos[codigo] = True
+                vistos[codigo] = vistos_mira[codigo] = True
         except Exception:
             pass
 
@@ -339,18 +340,23 @@ def responder(peticion, pedir_clave):
         return "ERROR=ORDEN"
     if pedir_clave and CLAVE and ["clave", CLAVE] not in pares:
         return "ERROR=CLAVE"
-    estado["ultima"] = milisegundos()
+    # Quien solo mira (mira=1) no cambia nada, no cuenta para la parada a los 15 segundos
+    # y no gasta las pulsaciones cortas del otro equipo.
+    mira = ["mira", "1"] in pares
+    memoria = vistos_mira if mira else vistos
+    if not mira:
+        estado["ultima"] = milisegundos()
     if orden == "inventario":
         for codigo in vistos:
-            vistos[codigo] = False      # lo anterior a la conexión no cuenta
+            memoria[codigo] = False      # lo anterior a la conexión no cuenta
         return ",".join(usados)
     for codigo, valor in pares:
-        if codigo in valores and codigo in usados:
+        if codigo in valores and codigo in usados and not mira:
             try:
                 valores[codigo] = actuar(codigo, valor)
             except Exception:
                 pass
-    return ",".join([c + "=" + (valores[c] if c in valores else leer(c)) for c in usados])
+    return ",".join([c + "=" + (valores[c] if c in valores else leer(c, memoria)) for c in usados])
 
 
 def panel(peticion):

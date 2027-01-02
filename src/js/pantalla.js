@@ -9,7 +9,7 @@ function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje
 
 function bloquea() {
   const libre = est.fase === "desconectado", foco = document.activeElement;
-  for (const id of ["placa", "modo", "ip", "clave", "kit", "escenario", "buscar", "prefijo"]) $(id).disabled = !libre;
+  for (const id of ["placa", "modo", "ip", "clave", "kit", "escenario", "buscar", "prefijo", "mira"]) $(id).disabled = !libre;
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
   // El botón que se acaba de pulsar se desactiva: con el teclado, el foco pasa al otro.
   if (foco === $("conectar") && foco.disabled) $("desconectar").focus();
@@ -30,7 +30,7 @@ function adapta() {
   if ($("modo").selectedOptions[0].disabled) $("modo").value = placa !== "M" ? "red" : !usb.disabled ? "usb" : !ble.disabled ? "ble" : "sim";
   const modo = $("modo").value;
   document.querySelectorAll("[data-solo]").forEach(e => {
-    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", sim: modo === "sim", placa: modo !== "csv", muestreo: modo !== "csv", kit: modo === "sim" && placa === "C" && !$("escenario").value}[e.dataset.solo];
+    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", sim: modo === "sim", real: modo !== "sim" && modo !== "csv", hoja: placa !== "M", placa: modo !== "csv", muestreo: modo !== "csv", kit: modo === "sim" && placa === "C" && !$("escenario").value}[e.dataset.solo];
   });
 }
 
@@ -159,7 +159,7 @@ const avanzado = () => $("nivel").value === "avanzado";
 /* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
-  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], comparar: est.comparar, plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], puestos: est.puestos, comparar: est.comparar, plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
   for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel", "intervalo"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
@@ -175,6 +175,7 @@ function recupera() {
   }
   if (Array.isArray(d.plegados)) for (const b of document.querySelectorAll(".plegar")) if (d.plegados.includes(b.getAttribute("aria-controls"))) pliega(b, false);
   if (d.tarjetas && typeof d.tarjetas === "object") for (const [c, t] of Object.entries(d.tarjetas)) if (FORMATO.test(c)) est.tarjetas[c] = limpiaTarjeta(t);
+  est.puestos = limpiaPuestos(d.puestos);
   est.comparar = limpiaComparar(d.comparar);
   if (Array.isArray(d.ocultos)) est.ocultos = new Set(d.ocultos.filter(c => FORMATO.test(c)));
 }

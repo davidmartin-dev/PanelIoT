@@ -4,7 +4,7 @@
 import ast, csv, io, json, sys, zipfile
 from pathlib import Path
 
-ID, VERSION = "panel_iot_escolar", "0.2.0"
+ID, VERSION = "panel_iot_escolar", "0.3.0"
 AQUI = Path(__file__).resolve().parent
 ORIGEN, SALIDA = Path(sys.argv[1]), Path(sys.argv[2])
 IDIOMAS = "zh de es fr id ja ja-jph ko pl uk zh-hant nl it hr ru pt fi tr tk en".split()

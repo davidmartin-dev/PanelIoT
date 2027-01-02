@@ -95,10 +95,10 @@ const PAGINA = "file://" + path.join(RAIZ, "panel-iot.html");
   await p.click("#s2 .plegar"); await p.waitForTimeout(400); await quieto(p);
   await foto(p, "14-plegado", ["#s2", "#barra3"]);
   await foto(p, "15-tarjetas", "#s3", {marcas: ["#parar", T("ATEMP1"), T("ALEDM1")]});
-  await foto(p, "16-tarjeta-sensor", T("ATEMP1"), {marcas: [[T("ATEMP1") + " .t-nombre", 180, 2], [T("ATEMP1") + " .t-cod", 62, 0], T("ATEMP1") + " .t-color", T("ATEMP1") + " select", T("ATEMP1") + " .t-alerta", [T("ATEMP1") + " .t-vista", 0, 50], [T("ATEMP1") + " .t-pie", 190, 26]]});
+  await foto(p, "16-tarjeta-sensor", T("ATEMP1"), {marcas: [[T("ATEMP1") + " .t-nombre", 180, 2], [T("ATEMP1") + " .t-cod", 62, 0], T("ATEMP1") + " .t-pinta", T("ATEMP1") + " select", T("ATEMP1") + " .t-alerta", [T("ATEMP1") + " .t-vista", 0, 50], [T("ATEMP1") + " .t-pie", 190, 26]]});
   await p.click(T("ATEMP1") + " .t-nombre"); await p.fill(T("ATEMP1") + " .t-id input", "Calor en clase"); await foto(p, "17-cambiar-nombre", T("ATEMP1"));
   await p.click("#t3"); await foto(p, "18-nombre-cambiado", T("ATEMP1"));
-  await p.click(T("AHUME1") + " .t-color"); await quieto(p); await foto(p, "19-color", "#ventana");
+  await p.click(T("AHUME1") + " .t-pinta"); await quieto(p); await foto(p, "19-color", "#ventana");
   await p.click("[data-color='#dcebfb']"); await p.click("[data-cierra]"); await foto(p, "20-color-cambiado", T("AHUME1"));
   // Alertas
   await p.click(T("ATEMP1") + " .t-alerta");

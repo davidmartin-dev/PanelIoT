@@ -6,7 +6,7 @@ const listaDe = e => LISTAS[e.abr] || [];
 
 /* Apunta un cambio para la siguiente petición. */
 function manda(codigo, valor) {
-  if (est.fase !== "conectado" || valor === null) return;
+  if (est.fase !== "conectado" || valor === null || est.mira) return;
   est.pendientes[codigo] = valor; est.mando[codigo] = valor;
 }
 /* Sus reglas empiezan de nuevo: se olvida lo enviado y lo que se cumplía. Sin código, las de todos. */
@@ -20,6 +20,7 @@ const actuadores = () => est.elementos.filter(e => e.tipo === "A");
 const conmuta = e => "dnc".includes(e.clase) && valorParada(e) !== null;
 /* Después de cada lectura. Solo se envía lo que cambia. */
 function aplicaReglas(cambios, toca = true) {
+  if (est.mira) return;
   for (const e of actuadores()) {
     const c = e.codigo, t = ajustes(c), v = est.valores[c];
     if (Object.hasOwn(cambios, c)) est.eco[c] = v;
@@ -59,7 +60,7 @@ function para(lista) {
 /* Un actuador sin tarjeta no se puede manejar: se para al ocultarlo. Se llama antes de añadirlo a los ocultos. */
 function paraOculto(codigo) {
   const e = est.elementos.find(x => x.codigo === codigo);
-  if (!e || e.tipo !== "A" || est.ocultos.has(codigo)) return;
+  if (!e || e.tipo !== "A" || est.ocultos.has(codigo) || est.mira) return;
   delete est.pendientes[codigo]; delete est.memoria[codigo];
   const valor = valorParada(e);
   if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); anotaEvento(`«${nombreDe(e)}» se para`, "Se ha quitado su tarjeta"); despierta(); }
@@ -67,18 +68,19 @@ function paraOculto(codigo) {
 /* Dos botones: uno pausa las reglas y deja los actuadores como están; el otro los para y también pausa las reglas. */
 function pintaParada() {
   const hay = actuadores().length > 0, n = est.fase === "conectado" ? actuadoresConReglas().length : 0;
-  $("barra3").hidden = !hay;
+  const mira = est.mira && est.fase === "conectado";
+  $("barra3").hidden = !hay && !mira; $("parar").hidden = mira;
   $("parar").disabled = est.fase !== "conectado";
   $("pausar").hidden = !est.parado && !n;
   $("pausar").textContent = est.parado ? "Activar las reglas" : "Pausar las reglas";
-  const texto = est.parado ? "Las reglas están en pausa." : "";
+  const texto = mira ? "Solo mirar: la placa la maneja otro equipo." : est.parado ? "Las reglas están en pausa." : "";
   if ($("textoParada").textContent !== texto) $("textoParada").textContent = texto;
 }
 
 /* Al desconectar, los motores y las bombas no deben quedarse en marcha. */
 async function despide() {
   const lista = actuadores().filter(e => ["MOTO", "MENC", "BOMB"].includes(e.abr) && numero(est.valores[e.codigo]));
-  if (est.fase === "conectado" && (lista.length || Object.keys(est.pendientes).length) && !est.fallos) {
+  if (est.fase === "conectado" && !est.mira && (lista.length || Object.keys(est.pendientes).length) && !est.fallos) {
     $("desconectar").disabled = true;
     if (lista.length) mensaje("Parando los motores antes de desconectar…");
     est.parado = true; para(lista);
@@ -212,11 +214,11 @@ const textoEnvio = (e, x) => x.tipo === "cambia" ? (e.clase === "d" ? "lo contra
 function pintaMando(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo], auto = t.modo === "reglas";
   const espera = Object.hasOwn(est.pendientes, e.codigo) || Object.hasOwn(est.enVuelo, e.codigo);
-  carta.mando.disabled = est.fase !== "conectado";
+  carta.mando.disabled = est.fase !== "conectado" || est.mira;
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
-  const vivo = est.fase === "conectado" && !est.parado, m = vivo ? est.memoria[e.codigo] : null, r = m?.r || evalua(t.reglas, est.valores);
+  const vivo = est.fase === "conectado" && !est.parado && !est.mira, m = vivo ? est.memoria[e.codigo] : null, r = m?.r || evalua(t.reglas, est.valores);
   const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, horaDato());
   const ultimo = est.ultimo[e.codigo], espera2 = !!(m && t.espera && m.total.cumple && !m.cumple);
   const firma = JSON.stringify([t, r, vivo, m?.envia, espera2, ultimo, perdido, est.parado, t.reglas.map(x => { const s = describe(x.sensor); return [nombreDe(s), unidadDe(s), est.valores[x.sensor]]; })]);

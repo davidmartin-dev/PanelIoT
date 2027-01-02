@@ -81,7 +81,7 @@ bool PanelIoT::mantiene(const char *codigo) {
 void PanelIoT::miraDigitales() {
   for (uint8_t i = 0; i < _cuantos; i++) {
     Elemento &e = _lista[i];
-    if (e.tipo == DIGITAL && digitalRead(e.pin) == e.activo) e.visto = true;
+    if (e.tipo == DIGITAL && digitalRead(e.pin) == e.activo) e.visto = e.vistoMira = true;
   }
 }
 
@@ -191,6 +191,16 @@ static void escribeNumero(float v, char *salida, size_t tam) {
   else snprintf(salida, tam, "%s%ld.%02ld", signo, entero, resto);
 }
 
+// La pagina del profesor puede solo mirar: pide los datos con mira=1.
+static bool soloMira(const char *p) {
+  while (p) {
+    if (strncmp(p, "mira=1", 6) == 0 && (p[6] == '\0' || p[6] == '&')) return true;
+    p = strchr(p, '&');
+    if (p) p++;
+  }
+  return false;
+}
+
 // Recibe "info", "inventario?clave=1234" o "datos?clave=1234&ALEDM1=1". Por USB no se pide la clave.
 // "info" no la necesita: sirve para saber que placa es cada una.
 const char *PanelIoT::responde(char *peticion, bool pedirClave) {
@@ -221,9 +231,11 @@ const char *PanelIoT::responde(char *peticion, bool pedirClave) {
     p = fin;
   }
   if (!claveCorrecta) { anade("ERROR=CLAVE", false); return _salida; }
-  _ultimaPeticion = millis();
+  // Quien mira no cambia nada, no cuenta para la parada a los 15 segundos y no gasta las pulsaciones cortas del otro equipo.
+  bool mira = soloMira(parametros);
+  if (!mira) _ultimaPeticion = millis();
 
-  if (!esInventario) {
+  if (!esInventario && !mira) {
     for (char *p = parametros; p;) {
       char *fin = strchr(p, '&');
       if (fin) *fin++ = '\0';
@@ -236,10 +248,11 @@ const char *PanelIoT::responde(char *peticion, bool pedirClave) {
     Elemento &e = _lista[i];
     if (i) anade(",", false);
     anade(e.codigo, false);
-    if (esInventario) { e.visto = false; continue; }   // lo anterior a la conexion no cuenta
+    bool &visto = mira ? e.vistoMira : e.visto;
+    if (esInventario) { visto = false; continue; }   // lo anterior a la conexion no cuenta
     anade("=", false);
     char numero[24];
-    if (e.tipo == DIGITAL) { anade(e.visto || digitalRead(e.pin) == e.activo ? "1" : "0", false); e.visto = false; }
+    if (e.tipo == DIGITAL) { anade(visto || digitalRead(e.pin) == e.activo ? "1" : "0", false); visto = false; }
     else if (e.tipo == ANALOGICO) { escribeNumero(analogRead(e.pin), numero, sizeof(numero)); anade(numero, false); }
     else if (e.tipo == LECTURA) { escribeNumero(e.lectura(), numero, sizeof(numero)); anade(numero, false); }
     else anade(e.valor, true);

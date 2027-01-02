@@ -24,6 +24,8 @@
 | `js/graficas.js` | Las gráficas, la comparación, la estadística y las imágenes |
 | `js/reglas.js` | El cálculo de las reglas |
 | `js/actuadores.js` | Los envíos, los mandos y la ventana de reglas |
+| `js/aula.js` | El orden de las tarjetas, la vista para el proyector y la hoja de la placa |
+| `js/qr.js` | El generador de códigos QR |
 | `js/eventos.js` | Los eventos y las marcas |
 | `js/archivos.js` | El CSV y el archivo de control |
 | `js/acciones.js` | Los botones y el arranque |

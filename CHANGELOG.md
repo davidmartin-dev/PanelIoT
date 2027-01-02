@@ -21,6 +21,11 @@
 - «Marcar ahora» señala un momento con un texto corto. Se ve en las gráficas y en la columna de notas de dos de los tres CSV. El formato «Hoja de cálculo, con códigos» no cambia.
 - «Guardar imagen» descarga una gráfica en PNG, con el nombre, la unidad, la fecha, la estadística y las marcas.
 - «Eventos» guarda los últimos 500: cambios de las reglas y por qué, alertas, cambios a mano, paradas y cortes. Se descargan aparte.
+- «Ordenar tarjetas» las mueve con botones o arrastrando, y fija las que quieras al principio. El orden se guarda en el control.
+- Cada tarjeta se puede ampliar a pantalla completa para el proyector, con el valor y la gráfica grandes.
+- «Hoja con QR» prepara una hoja para imprimir con la WiFi, la dirección IP y la clave de la placa. El QR une la tableta a la WiFi. La página no guarda la contraseña.
+- «Solo mirar» conecta un segundo equipo sin mandos ni reglas. Con los programas 1.2, ese equipo no cuenta para la parada a los 15 segundos ni gasta las pulsaciones cortas.
+- Programas de Arduino, micro:bit y CyberPi 1.2.0 y extensión de mBlock 0.3.0. Solo cambia lo necesario para «Solo mirar»: los de la 1.1 siguen funcionando con la página.
 - Los archivos de control pasan a la versión 2. Se abren los de la 1.0 y la 1.1, pero la 1.1 no abre los de la 1.2 y lo avisa.
 
 ## 1.1.1 (enero de 2027)
