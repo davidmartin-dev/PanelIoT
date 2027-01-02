@@ -131,7 +131,7 @@ namespace panelIoT {
         lee: () => string            // valor actual, ya codificado
         aplica: (v: string) => void  // null en los sensores
     }
-    const VERSION = "1.1.0"
+    const VERSION = "1.1.1"
     const lista: Elemento[] = []
     // Si la página calla, estos actuadores se paran. Los LED, los servos y las pantallas se quedan como están.
     const PARAN = ["MOTO", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "REPR", "ADIG", "AANA"]
@@ -355,7 +355,22 @@ namespace panelIoT {
     //% blockId=panel_altavoz block="añadir el altavoz de la placa"
     //% group="En la placa" weight=70
     export function anadeAltavoz(): void {
-        numerico("MTONO1", 0, 5000, n => { if (n > 0) music.ringTone(n); else music.stopAllSounds() })
+        // No se usa music.ringTone: con Bluetooth detiene la placa con el error 070 (codal-microbit-v2, aviso 506).
+        // Los efectos de sonido no tienen ese fallo, pero duran 10 segundos como mucho: uno sigue a otro.
+        let tono = 0, suena = 0, desde = 0
+        numerico("MTONO1", 0, 5000, n => { tono = n })
+        control.inBackground(function () {
+            while (true) {
+                const cambia = tono != suena
+                if (cambia && suena > 0) music.__stopSoundExpressions()
+                if (tono > 0 && (cambia || input.runningTime() - desde > 9900)) {
+                    suena = tono
+                    music.play(music.createSoundExpression(WaveShape.Square, suena, suena, 255, 255, 9999, SoundExpressionEffect.None, InterpolationCurve.Linear), music.PlaybackMode.InBackground)
+                    desde = input.runningTime()
+                } else if (cambia) suena = tono
+                basic.pause(20)
+            }
+        })
         let volumen = 128
         declara("MVOLU1", () => "" + volumen, (v: string) => {
             const n = parseInt(v)
@@ -476,7 +491,7 @@ namespace panelIoT {
     }
 
     /**
-     * Añade la tira de 30 LED. El color y el número de LED encendidos son dos actuadores.
+     * Añade la tira de 30 LED. El color y el número de LED encendidos son dos actuadores. Úsala por USB: con Bluetooth puede reiniciar la placa.
      */
     //% blockId=panel_tira block="añadir tira de 30 LED en %pin"
     //% group="Actuadores" weight=65 pin.defl=DigitalPin.P16

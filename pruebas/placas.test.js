@@ -42,11 +42,13 @@ test("micro:bit: nombre, pulsaciones cortas, parada a los 15 segundos y Bluetoot
   const ts = ["panel-iot.ts", "panel-iot-bluetooth.ts"].map(n => fs.readFileSync(aqui("../microbit/extension/" + n), "utf8")).join("\n")
     .replace(/\n\}\n+\/\*\*[^/]*?\*\/\nnamespace panelIoT \{\n/, "\n");   // los dos archivos forman un solo espacio de nombres
   const quita = require("node:module").stripTypeScriptTypes, js = quita(ts, {mode: "transform"});
-  let reloj = 0, botonA = false, recibe, recibeBt, linea; const fondo = [], sale = [], bt = [], pines = {};
+  let reloj = 0, botonA = false, recibe, recibeBt, linea, toques = 0; const fondo = [], sale = [], bt = [], pines = {};
   const fijo = new Proxy({}, {get: (_, k) => k});
   const c = vm.createContext({Button: fijo, Dimension: fijo, Rotation: fijo, DigitalPin: fijo, AnalogPin: fijo, Delimiters: fijo, BaudRate: fijo, NumberFormat: fijo, PinPullMode: fijo, PulseValue: fijo,
     input: {runningTime: () => reloj, buttonIsPressed: b => b === "A" && botonA}, basic: {pause() { throw "pausa"; }},
-    control: {inBackground: f => fondo.push(f), runInParallel: f => f(), waitMicros() {}}, music: {ringTone: n => { pines.tono = n; }, stopAllSounds: () => { pines.tono = 0; }, setVolume() {}},
+    control: {inBackground: f => fondo.push(f), runInParallel: f => f(), waitMicros() {}}, WaveShape: fijo, SoundExpressionEffect: fijo, InterpolationCurve: fijo,
+    // Sin ringTone ni stopAllSounds: con Bluetooth reinician la placa.
+    music: {PlaybackMode: fijo, createSoundExpression: (_, n) => n, play: n => { pines.tono = n; toques++; }, __stopSoundExpressions: () => { pines.tono = 0; }, setVolume() {}},
     pins: {digitalWritePin: (p, v) => { pines[p] = v; }, analogWritePin: (p, v) => { pines[p] = v; }},
     serial: {delimiters: x => x, redirectToUSB() {}, setBaudRate() {}, setRxBufferSize() {}, setTxBufferSize() {}, onDataReceived: (_, f) => { recibe = f; }, readUntil: () => linea, writeLine: t => sale.push(t)},
     bluetooth: {startUartService() {}, onUartDataReceived: (_, f) => { recibeBt = f; }, uartReadUntil: () => linea, uartWriteString: t => bt.push(t)}});
@@ -54,15 +56,15 @@ test("micro:bit: nombre, pulsaciones cortas, parada a los 15 segundos y Bluetoot
   vm.runInContext(js + ";panelIoT.ponNombre('Grupo 3'); panelIoT.anadeIntegrado(panelIoT.Integrado.BotonA); panelIoT.anadeAltavoz(); panelIoT.anadeEncendido(panelIoT.Encendido.Rele, 'P8'); panelIoT.anadeEncendido(panelIoT.Encendido.LedBlanco, 'P12'); panelIoT.anadeEncendido(panelIoT.Encendido.Generico, 'P9'); panelIoT.mantiene('MADIG1'); panelIoT.empiezaBluetooth()", c);
   const vuelta = () => { for (const f of fondo) try { f(); } catch (e) { if (e !== "pausa") throw e; } };
   const pide = t => { linea = t; recibe(); return sale.pop(); };
-  ok.equal(pide("info"), "NOMBRE=Grupo%203,VERSION=1.1.0");
+  ok.equal(pide("info"), "NOMBRE=Grupo%203,VERSION=1.1.1");
   botonA = true; vuelta(); botonA = false;
   ok.equal(pide("inventario"), "MBOTA1,MTONO1,MVOLU1,MRELE1,MLEDM1,MADIG1");
   ok.match(pide("datos"), /MBOTA1=0/);
   botonA = true; vuelta(); botonA = false; vuelta();
   ok.match(pide("datos"), /MBOTA1=1/); ok.match(pide("datos"), /MBOTA1=0/);
   pide("datos?MTONO1=440&MRELE1=1&MLEDM1=1&MADIG1=1");
-  reloj = 14900; vuelta(); ok.deepEqual({...pines}, {P8: 1, P12: 1, P9: 1, tono: 440});
-  reloj = 15100; vuelta(); ok.deepEqual({...pines}, {P8: 0, P12: 1, P9: 1, tono: 0});
+  reloj = 5000; vuelta(); ok.equal(toques, 1); reloj = 9000; vuelta(); ok.equal(toques, 1, "no se repite sin motivo"); reloj = 14950; vuelta(); ok.equal(toques, 2, "el tono largo continúa"); ok.deepEqual({...pines}, {P8: 1, P12: 1, P9: 1, tono: 440});
+  reloj = 15100; vuelta(); vuelta(); ok.deepEqual({...pines}, {P8: 0, P12: 1, P9: 1, tono: 0});
   ok.equal(pide("datos"), "MBOTA1=0,MTONO1=0,MVOLU1=128,MRELE1=0,MLEDM1=1,MADIG1=1");
   linea = "inventario"; recibeBt();
   ok.equal(bt.join(""), "MBOTA1,MTONO1,MVOLU1,MRELE1,MLEDM1,MADIG1\n"); ok.ok(bt.every(t => t.length <= 20));

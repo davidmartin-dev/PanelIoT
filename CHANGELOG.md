@@ -1,5 +1,12 @@
 # Cambios
 
+## 1.1.1 (enero de 2027)
+
+Solo cambian los programas de micro:bit. Para actualizar, vuelve a cargar el `.hex` en la placa, o sustituye `panel-iot.ts` en tu proyecto de MakeCode. La página, Arduino y CyberPi siguen en la 1.1.0.
+
+- El altavoz ya no reinicia la placa (error 070) cuando el programa usa Bluetooth.
+- La tira de 30 LED debe usarse con un programa sin Bluetooth, porque puede causar el mismo reinicio.
+
 ## 1.1.0 (enero de 2027)
 
 Para actualizar, sustituye `panel-iot.html`, la biblioteca de Arduino, los proyectos de micro:bit y los programas de CyberPi. Los archivos de control guardados siguen sirviendo.
