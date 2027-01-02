@@ -1,0 +1,167 @@
+/* =====================================================================
+   3. ESTADO Y MUESTREO
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const est = {
+  fase: "desconectado",      // desconectado | conectando | conectado
+  sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
+  enlace: null, placa: "", elementos: [], valores: {}, registros: [],
+  tarjetas: {},              // configuración de cada tarjeta, por código
+  cartas: new Map(), claveTarjetas: "",   // tarjetas que están en pantalla
+  ocultos: new Set(),        // códigos que el usuario ha decidido no mostrar
+  pendientes: {},            // cambios de actuadores para la siguiente petición
+  enVuelo: {},               // cambios que viajan en la petición en curso
+  mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
+  memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
+  parado: false, prisa: false, suelta: null,
+  fallos: 0, filtro: "",
+  orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
+};
+const MAX_PETICION = 180;    // el CyberPi pierde las peticiones más largas
+
+/* La CyberPi da los colores en inglés; la página los muestra y los compara en español. */
+const COLOR_ES = {white: "blanco", red: "rojo", orange: "naranja", yellow: "amarillo", green: "verde", cyan: "cian", blue: "azul", purple: "morado", violet: "morado", violeta: "morado", pink: "rosa", black: "negro"};
+const enEspanol = v => { const c = String(v).trim().toLowerCase(); return Object.hasOwn(COLOR_ES, c) ? COLOR_ES[c] : c; };
+
+function leeValores(texto) {
+  const v = {};
+  for (const par of texto.split(",")) {
+    const i = par.indexOf("=");
+    if (i !== 6) continue;
+    let dato = par.slice(7);
+    try { dato = decodeURIComponent(dato); } catch (e) {}
+    v[par.slice(0, 6)] = par.slice(1, 5) === "COLN" && dato ? enEspanol(dato) : dato;
+  }
+  return v;
+}
+
+/* Reparte los cambios en tantas peticiones como haga falta. */
+function peticiones(cambios) {
+  const lista = [];
+  let actual = "datos";
+  for (const [c, v] of Object.entries(cambios)) {
+    const par = `${c}=${encodeURIComponent(v)}`;
+    if (actual !== "datos" && actual.length + par.length + 1 > MAX_PETICION) { lista.push(actual); actual = "datos"; }
+    actual += (actual === "datos" ? "?" : "&") + par;
+  }
+  lista.push(actual);
+  return lista;
+}
+
+async function pideInventario(enlace, sesion, usb) {
+  // Al abrir el USB la placa puede reiniciarse: se insiste hasta que arranque.
+  const limite = performance.now() + (usb ? 40000 : 0);
+  for (;;) {
+    let error;
+    try {
+      const r = await enlace.pide("inventario", usb ? 1500 : undefined);
+      if (r === "ERROR=CLAVE") throw new ErrorPanel("La clave no es correcta. Escribe la que aparece en el programa de la placa.");
+      if (r.startsWith("ERROR=")) throw new ErrorPanel(`La placa ha respondido ${r}.`);
+      return r;
+    } catch (e) { error = e; }
+    if (sesion !== est.sesion) return null;
+    if (error instanceof ErrorPanel) throw error;
+    if (performance.now() >= limite) throw error;
+    await pausa(200);
+  }
+}
+
+function analizaInventario(texto, placa) {
+  const avisos = [], vistos = new Set(), elementos = [];
+  for (const bruto of texto.split(",")) {
+    const c = bruto.trim();
+    if (!c) continue;
+    if (!FORMATO.test(c)) { avisos.push(`«${c.slice(0, 20)}» no tiene el formato de un código`); continue; }
+    if (vistos.has(c)) { avisos.push(`${c} está repetido`); continue; }
+    vistos.add(c);
+    if (c[0] !== placa) avisos.push(`${c} es de otra placa (${NOMBRES[c[0]]})`);
+    elementos.push(describe(c));
+  }
+  return {elementos, avisos};
+}
+
+async function conectar(enlace, usb) {
+  const sesion = ++est.sesion, placa = $("placa").value;
+  // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
+  if (placa !== est.placa) { est.elementos = []; est.registros = []; $("s2").hidden = $("s3").hidden = true; }
+  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false});
+  pintaEstado("conectando", "Conectando…");
+  mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
+  bloquea();
+  try {
+    await enlace.abrir();
+    const texto = await pideInventario(enlace, sesion, usb);
+    if (sesion !== est.sesion) return;
+    const {elementos, avisos} = analizaInventario(texto, placa);
+    if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
+    est.elementos = elementos; est.valores = {}; est.registros = [];
+    est.fase = "conectado";
+    const s = elementos.filter(e => e.tipo === "S").length;
+    pintaEstado("conectado", `Conectado: ${NOMBRES[placa]}`);
+    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.` + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length ? "aviso" : "");
+    pintaInventario(); bloquea();
+    muestrea(sesion);
+  } catch (e) {
+    if (sesion !== est.sesion) return;
+    await desconectar(e instanceof ErrorPanel ? e.message : usb
+      ? (enlace.sinPrograma ? "La placa contesta, pero el programa del panel no está en marcha. Súbelo de nuevo en modo Subir y mira si la pantalla muestra «Panel IoT»."
+        : "La placa no contesta. Comprueba que tiene cargado el programa del panel y que has elegido el microcontrolador correcto.") + enlace.detalle()
+      : "No se llega a la placa. Comprueba la dirección IP y que este equipo está en la misma WiFi. En un móvil o tablet, desactiva los datos móviles.", "mal");
+  }
+}
+
+async function muestrea(sesion) {
+  while (sesion === est.sesion && est.fase === "conectado") {
+    const inicio = performance.now();
+    const cambios = est.pendientes;
+    est.pendientes = {}; est.enVuelo = cambios;
+    try {
+      let texto = "", rechazo = "";
+      for (const p of peticiones(cambios)) {
+        texto = await est.enlace.pide(p);
+        if (texto === "ERROR=CLAVE") throw new ErrorPanel("La placa ya no acepta la clave. Vuelve a conectar.");
+        if (texto.startsWith("ERROR=") && p !== "datos") rechazo = [...new URLSearchParams(p.slice(6)).keys()].join(", ");
+      }
+      // Un cambio rechazado no se repite: se avisa y se siguen leyendo los sensores.
+      if (rechazo && texto.startsWith("ERROR=")) texto = await est.enlace.pide("datos");
+      if (texto.startsWith("ERROR=")) throw new Error(`La placa ha respondido ${texto}`);
+      if (sesion !== est.sesion) return;
+      est.enVuelo = {};
+      if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
+      est.valores = leeValores(texto);
+      est.registros.push({t: Date.now(), v: est.valores});
+      recorta();
+      if (est.fallos) { pintaEstado("conectado", `Conectado: ${NOMBRES[est.placa]}`); mensaje("La placa vuelve a contestar."); }
+      est.fallos = 0;
+      aplicaReglas(cambios);
+      pintaValores();
+    } catch (e) {
+      if (sesion !== est.sesion) return;
+      // Los cambios que no han llegado se envían de nuevo, salvo que ya haya otros más recientes.
+      est.pendientes = {...cambios, ...est.pendientes}; est.enVuelo = {};
+      if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
+      est.fallos++;
+      if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
+    }
+    const resto = +$("muestreo").value * 1000 - (performance.now() - inicio);
+    if (!est.prisa) await Promise.race([pausa(Math.max(50, resto)), new Promise(r => { est.suelta = r; })]);
+    est.prisa = false; est.suelta = null;
+  }
+}
+
+function recorta() {
+  const max = numRegistros();
+  if (est.registros.length > max) est.registros.splice(0, est.registros.length - max);
+}
+const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros").value) || 100));
+
+async function desconectar(texto = "Desconectado de la placa.", clase = "") {
+  est.sesion++;
+  Object.assign(est, {fase: "desconectado", pendientes: {}, enVuelo: {}, parado: false});
+  const enlace = est.enlace; est.enlace = null;
+  pintaEstado(clase === "mal" ? "fallo" : "", "Desconectado");
+  mensaje(texto, clase);
+  bloquea();
+  if (enlace) await enlace.cerrar();
+}
+

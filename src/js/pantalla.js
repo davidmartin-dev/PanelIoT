@@ -1,0 +1,136 @@
+/* =====================================================================
+   4. PANTALLA
+   ===================================================================== */
+function pintaEstado(clase, texto) { $("estado").className = clase; $("estado").textContent = texto; }
+function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje").textContent = texto; $("mensaje").hidden = !texto;
+  // Un error no debe quedar escondido en un panel plegado.
+  if (clase === "mal") pliega(document.querySelector("[aria-controls=c1]"), true);
+}
+
+function bloquea() {
+  const libre = est.fase === "desconectado";
+  for (const id of ["placa", "modo", "ip", "clave", "kit", "buscar", "prefijo"]) $(id).disabled = !libre;
+  $("conectar").disabled = !libre; $("desconectar").disabled = libre;
+  $("todosPuertos").hidden = true;
+  if (libre) adapta();
+  pintaParada(); pintaArchivos(); actualizaTarjetas();
+}
+
+function adapta() {
+  const placa = $("placa").value;
+  const red = $("modo").querySelector("[value=red]"), usb = $("modo").querySelector("[value=usb]");
+  red.disabled = placa === "M";
+  usb.disabled = !("serial" in navigator);
+  usb.textContent = usb.disabled ? "USB (no disponible en este navegador)" : "USB";
+  if ($("modo").selectedOptions[0].disabled) $("modo").value = placa === "M" && !usb.disabled ? "usb" : placa === "M" ? "sim" : "red";
+  const modo = $("modo").value;
+  document.querySelectorAll("[data-solo]").forEach(e => {
+    e.hidden = e.dataset.solo === "red" ? modo !== "red" : !(modo === "sim" && placa === "C");
+  });
+}
+
+function pintaInventario() {
+  const cuerpo = $("lista");
+  cuerpo.textContent = "";
+  est.filas = new Map();
+  for (const e of est.elementos) {
+    const tr = document.createElement("tr");
+    tr.dataset.c = e.codigo; tr.dataset.t = e.tipo;
+    tr.innerHTML = `<td class="cod"><code></code></td><td class="t"><span class="tipo ${e.tipo}">${e.tipo === "S" ? "Sensor" : "Actuador"}</span></td><td class="nombre"></td><td class="valor">…</td><td class="ver"><label><span class="oculto"></span><input type="checkbox"></label></td>`;
+    tr.querySelector("code").textContent = e.codigo;
+    tr.querySelector(".nombre").textContent = e.nombre;
+    if (e.raro) { const d = document.createElement("div"); d.className = "raro"; d.textContent = e.raro; tr.querySelector(".nombre").append(d); }
+    tr.querySelector(".oculto").textContent = `Mostrar ${e.nombre}`;
+    tr.querySelector("input").checked = !est.ocultos.has(e.codigo);
+    cuerpo.append(tr);
+    est.filas.set(e.codigo, tr);
+  }
+  $("s2").hidden = false;
+  est.cartas = new Map(); est.claveTarjetas = null;
+  ordena();
+  filtra(); pintaPie();
+}
+
+const PULSABLES = ["PULS", "BOTA", "BOTB", "JARR", "JABA", "JIZQ", "JDER", "JCEN", "JOYB", "LOGO", "TACT", "FCAR"];
+const palabra = (e, v) => (e.tipo === "A" ? ["encendido", "apagado"] : PULSABLES.includes(e.abr) ? ["pulsado", "sin pulsar"] : ["detectado", "no detectado"])[v === "1" ? 0 : 1];
+function escribeValor(td, e, v) {
+  td.textContent = "";
+  if (v === undefined || v === "") { td.textContent = e.tipo === "A" && v === "" ? "vacío" : "sin dato"; return; }
+  if (e.clase === "d") td.textContent = `${v} · ${palabra(e, v)}`;
+  else if (e.clase === "c" && /^[0-9a-f]{6}$/i.test(v)) {
+    const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v;
+    td.append(m, "#" + v.toUpperCase());
+  } else if (e.clase === "n" && v !== "" && isFinite(v)) td.textContent = (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (e.unidad ? " " + e.unidad : "");
+  else td.textContent = v;
+}
+
+function pintaValores() {
+  for (const e of est.elementos) { const tr = est.filas.get(e.codigo); if (tr) escribeValor(tr.querySelector(".valor"), e, est.valores[e.codigo]); }
+  pintaPie(); pintaArchivos(); actualizaTarjetas();
+}
+function pintaPie() {
+  const n = est.elementos.filter(e => !est.ocultos.has(e.codigo)).length;
+  pintaTarjetas();
+  const r = est.registros.at(-1);
+  $("pie").textContent = `Se mostrarán ${n} de ${est.elementos.length} elementos. Registros guardados: ${est.registros.length} de ${numRegistros()}.` + (r ? ` Última lectura: ${new Date(r.t).toLocaleTimeString("es-ES")}.` : "");
+}
+/* Ordena moviendo las filas que ya existen. Los elementos sin dato van siempre al final. */
+function ordena() {
+  const {campo, sentido} = est.orden;
+  const lista = [...est.elementos];
+  if (campo) {
+    const dato = {codigo: e => e.codigo, tipo: e => e.tipo === "S" ? "Sensor" : "Actuador", nombre: e => e.nombre,
+      ver: e => est.ocultos.has(e.codigo) ? 1 : 0,
+      valor: e => { const v = est.valores[e.codigo]; return v === undefined || v === "" ? null : e.clase !== "c" && isFinite(v) ? +v : v; }}[campo];
+    lista.sort((a, b) => {
+      const x = dato(a), y = dato(b);
+      if (x === null || y === null) return (x === null) - (y === null);
+      const r = typeof x === "number" && typeof y === "number" ? x - y : typeof x === "number" ? -1 : typeof y === "number" ? 1 : x.localeCompare(y, "es", {numeric: true});
+      return r * sentido;
+    });
+  }
+  $("lista").append(...lista.map(e => est.filas.get(e.codigo)));
+  for (const b of document.querySelectorAll("[data-orden]"))
+    b.parentElement.setAttribute("aria-sort", b.dataset.orden !== campo ? "none" : sentido === 1 ? "ascending" : "descending");
+}
+
+function pliega(boton, abrir) {
+  boton.setAttribute("aria-expanded", String(abrir));
+  boton.firstElementChild.textContent = abrir ? "Ocultar" : "Mostrar";
+  $(boton.getAttribute("aria-controls")).hidden = !abrir;
+}
+
+function filtra() {
+  for (const tr of $("lista").children) tr.hidden = !!est.filtro && tr.dataset.t !== est.filtro;
+  for (const b of $("filtros").children) b.setAttribute("aria-pressed", String(b.dataset.f === est.filtro));
+}
+function marca(mostrar) {
+  for (const tr of $("lista").children) {
+    if (tr.hidden) continue;
+    if (!mostrar) paraOculto(tr.dataset.c);
+    tr.querySelector("input").checked = mostrar;
+    mostrar ? est.ocultos.delete(tr.dataset.c) : est.ocultos.add(tr.dataset.c);
+  }
+  pintaPie(); guarda();
+}
+
+/* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
+const ALMACEN = "panel-iot-escolar";
+function guarda() {
+  const d = {tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) d[id] = $(id).value;
+  try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
+}
+function recupera() {
+  let d;
+  try { d = JSON.parse(localStorage.getItem(ALMACEN)); } catch (e) {}
+  if (!d || typeof d !== "object") return;
+  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) if (typeof d[id] === "string" && d[id]) {
+    const antes = $(id).value; $(id).value = d[id];
+    if (!$(id).value) $(id).value = antes;
+  }
+  if (Array.isArray(d.plegados)) for (const b of document.querySelectorAll(".plegar")) if (d.plegados.includes(b.getAttribute("aria-controls"))) pliega(b, false);
+  if (d.tarjetas && typeof d.tarjetas === "object") for (const [c, t] of Object.entries(d.tarjetas)) if (FORMATO.test(c)) est.tarjetas[c] = limpiaTarjeta(t);
+  if (Array.isArray(d.ocultos)) est.ocultos = new Set(d.ocultos.filter(c => FORMATO.test(c)));
+}
+

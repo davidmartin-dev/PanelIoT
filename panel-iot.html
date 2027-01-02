@@ -649,9 +649,11 @@ class EnlaceSimulado {
       for (let i = 1; i <= veces; i++) this.codigos.push(clave + i);
     }
     this.act = {}; this.t0 = performance.now();
+    this.averias = {sinDato: new Set(), muda: false};   // averías provocadas; de momento, solo para las pruebas
   }
   async abrir() { await pausa(400); }
   valor(codigo, k) {
+    if (this.averias.sinDato.has(codigo)) return "";
     const c = describe(codigo), t = (performance.now() - this.t0) / 1000;
     if (c.tipo === "A") return this.act[codigo] ?? (c.clase === "c" ? "000000" : c.clase === "n" ? String(Math.max(0, c.min)) : c.clase === "d" ? "0" : "");
     const onda = (Math.sin(t / (6 + k % 7) + k * 1.7) + Math.sin(t / (2.3 + k % 3) + k)) / 4 + .5;
@@ -665,6 +667,7 @@ class EnlaceSimulado {
   }
   async pide(orden) {
     await pausa(40 + Math.random() * 80);
+    if (this.averias.muda) throw new Error("La placa no contesta");
     const [que, resto] = orden.split("?");
     if (que === "inventario") return this.codigos.join(",");
     for (const par of (resto || "").split("&")) {
@@ -690,6 +693,7 @@ const est = {
   pendientes: {},            // cambios de actuadores para la siguiente petición
   enVuelo: {},               // cambios que viajan en la petición en curso
   mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
+  memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
   orden: {campo: "", sentido: 1}   // sin campo: el orden en que la placa envía el inventario
@@ -761,7 +765,7 @@ async function conectar(enlace, usb) {
   const sesion = ++est.sesion, placa = $("placa").value;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) { est.elementos = []; est.registros = []; $("s2").hidden = $("s3").hidden = true; }
-  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, parado: false, prisa: false});
+  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false});
   pintaEstado("conectando", "Conectando…");
   mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
@@ -1049,21 +1053,8 @@ const ESCALA = {PRES: [950, 1050], TBMP: [-10, 50], TNTC: [-10, 50], TLMC: [0, 5
 const VISTAS = {icono: "Icono", medidor: "Medidor", grafica: "Gráfica", historial: "Últimos valores"};
 const vistasDe = e => e.clase === "n" ? ["icono", "medidor", "grafica", "historial"] : e.clase === "d" ? ["icono", "grafica", "historial"] : ["icono", "historial"];
 const COLORES = {Blanco: "#ffffff", Azul: "#dcebfb", Turquesa: "#d5f0ee", Verde: "#dff2df", Amarillo: "#fdf3c7", Naranja: "#fde3cc", Rosa: "#fbdfe8", Lila: "#e9e2f8", Gris: "#e6ebec", Noche: "#1d2f45"};
-const OPERADORES = {"<": "menor que", "<=": "menor o igual que", ">": "mayor que", ">=": "mayor o igual que", "==": "igual a", "!=": "distinto de"};
 const operadoresDe = e => e.clase === "d" || e.clase === "o" ? ["==", "!="] : Object.keys(OPERADORES);
 const MAX_ALERTAS = 3;
-
-const numero = v => { const t = String(v ?? "").trim().replace(",", "."); return t !== "" && isFinite(t) ? +t : null; };
-/* También servirá para las reglas de los actuadores. Sin dato, nada se cumple. */
-function compara(a, op, b) {
-  if (a === undefined || a === "") return false;
-  let x = numero(a), y = numero(b);
-  if (x === null || y === null) {
-    x = enEspanol(a); y = enEspanol(b);
-    if (op !== "==" && op !== "!=") return false;
-  }
-  return op === "<" ? x < y : op === "<=" ? x <= y : op === ">" ? x > y : op === ">=" ? x >= y : op === "==" ? x === y : x !== y;
-}
 
 /* Deja solo lo válido: la configuración puede venir de un archivo o de otra versión. */
 function limpiaTarjeta(d) {
@@ -1376,11 +1367,22 @@ ${e.clase === "n" ? '<fieldset><legend>Escala del icono y del medidor</legend><d
 }
 
 /* =====================================================================
-   6. ACTUADORES: ENVÍOS Y REGLAS
+   6. REGLAS: se calculan con los valores que reciben, sin tocar la pantalla ni la placa
    ===================================================================== */
 const MAX_REGLAS = 3, MAX_TEXTO = 150;   // texto ya codificado: tiene que caber en una petición
-const LISTAS = {MICO: ["corazon", "feliz", "triste", "si", "no", "arriba", "abajo", "izquierda", "derecha", "nada"], QLED: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"], COLN: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"]};
-const listaDe = e => LISTAS[e.abr] || [];
+const OPERADORES = {"<": "menor que", "<=": "menor o igual que", ">": "mayor que", ">=": "mayor o igual que", "==": "igual a", "!=": "distinto de"};
+
+const numero = v => { const t = String(v ?? "").trim().replace(",", "."); return t !== "" && isFinite(t) ? +t : null; };
+/* La usan las alertas y las reglas. Sin dato, nada se cumple. */
+function compara(a, op, b) {
+  if (a === undefined || a === "") return false;
+  let x = numero(a), y = numero(b);
+  if (x === null || y === null) {
+    x = enEspanol(a); y = enEspanol(b);
+    if (op !== "==" && op !== "!=") return false;
+  }
+  return op === "<" ? x < y : op === "<=" ? x <= y : op === ">" ? x > y : op === ">=" ? x >= y : op === "==" ? x === y : x !== y;
+}
 
 function limpiaEnvio(d) {
   if (!d || typeof d !== "object") return null;
@@ -1404,24 +1406,41 @@ function normaliza(e, v) {
   while (encodeURIComponent(t.join("")).length > MAX_TEXTO) t.pop();
   return t.join("");
 }
-function calculaEnvio(e, envio) {
+function calculaEnvio(e, envio, valores) {
   if (envio.tipo === "fijo") return normaliza(e, envio.valor);
-  const v = est.valores[envio.sensor];
+  const v = valores[envio.sensor];
   if (v === undefined || v === "") return null;
   if (e.clase === "c") return TINTES[v.toLowerCase()] ? normaliza(e, TINTES[v.toLowerCase()]) : null;
   if (e.clase === "n" && envio.ajusta) { const p = parte(describe(envio.sensor), v); return p === null ? null : normaliza(e, e.min + p * (e.max - e.min)); }
   return normaliza(e, e.clase === "t" && envio.delante ? `${envio.delante} ${v}` : v);
 }
 /* De izquierda a derecha: A Y B O C se lee (A Y B) O C. Sin reglas, se cumple siempre. */
-function evalua(t) {
-  const cada = t.reglas.map(r => { const v = est.valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
-  return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : t.reglas[i].union === "O" ? a || c : a && c, true)};
+function evalua(reglas, valores) {
+  const cada = reglas.map(r => { const v = valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
+  return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : reglas[i].union === "O" ? a || c : a && c, true)};
 }
+/* Memoria de las reglas de un actuador: cómo está cada condición y desde qué lectura. null = sin dato.
+   La usarán las reglas con histéresis y con tiempo. */
+function recuerda(previa, r, t) {
+  const sigue = (antes, cumple) => antes && antes.cumple === cumple ? antes : {cumple, desde: t};
+  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c)), total: sigue(previa?.total, r.falta ? null : r.cumple)};
+}
+
+/* =====================================================================
+   7. ACTUADORES: ENVÍOS, TARJETAS Y VENTANA DE REGLAS
+   ===================================================================== */
+const LISTAS = {MICO: ["corazon", "feliz", "triste", "si", "no", "arriba", "abajo", "izquierda", "derecha", "nada"], QLED: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"], COLN: ["blanco", "rojo", "amarillo", "verde", "cian", "azul", "morado", "negro"]};
+const listaDe = e => LISTAS[e.abr] || [];
 
 /* Apunta un cambio para la siguiente petición. */
 function manda(codigo, valor) {
   if (est.fase !== "conectado" || valor === null) return;
   est.pendientes[codigo] = valor; est.mando[codigo] = valor;
+}
+/* Sus reglas empiezan de nuevo: se olvida lo enviado y lo que se cumplía. Sin código, las de todos. */
+function olvida(codigo) {
+  if (codigo) { delete est.mando[codigo]; delete est.memoria[codigo]; }
+  else { est.mando = {}; est.memoria = {}; }
 }
 const SONIDOS = ["SEFE", "ASON"];
 const actuadores = () => est.elementos.filter(e => e.tipo === "A");
@@ -1433,11 +1452,12 @@ function aplicaReglas(cambios) {
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const r = evalua(t);
+    const r = evalua(t.reglas, est.valores);
+    est.memoria[c] = recuerda(est.memoria[c], r, est.registros.at(-1).t);
     if (r.falta) continue;
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
-    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio);
+    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio, est.valores);
     if (valor !== null && valor !== est.mando[c]) manda(c, valor);
   }
 }
@@ -1455,7 +1475,7 @@ function para(lista) {
 function paraOculto(codigo) {
   const e = est.elementos.find(x => x.codigo === codigo);
   if (!e || e.tipo !== "A" || est.ocultos.has(codigo)) return;
-  delete est.pendientes[codigo];
+  delete est.pendientes[codigo]; delete est.memoria[codigo];
   const valor = valorParada(e);
   if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
 }
@@ -1559,7 +1579,7 @@ function creaMando(carta) {
   for (const b of caja.querySelectorAll("[data-modo]")) b.onclick = () => {
     const t = ajustes(c);
     if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
-    t.modo = b.dataset.modo; delete est.mando[c]; guarda(); dibuja(carta);
+    t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta);
   };
   const envia = v => { manda(c, normaliza(e, v)); dibuja(carta); }, k = carta.control;
   if (e.clase === "d") {
@@ -1602,7 +1622,7 @@ function pintaMando(carta) {
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
-  const r = evalua(t), vivo = est.fase === "conectado" && !est.parado;
+  const r = evalua(t.reglas, est.valores), vivo = est.fase === "conectado" && !est.parado;
   const firma = JSON.stringify([t, r, vivo, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
   if (firma === carta.firmaFrase) return;
   carta.firmaFrase = firma;
@@ -1728,7 +1748,7 @@ function abreReglas(carta) {
       if (!(x instanceof ErrorCampo)) throw x;
       const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;
     }
-    delete est.mando[e.codigo]; delete est.pendientes[e.codigo];
+    olvida(e.codigo); delete est.pendientes[e.codigo];
     rotula(carta); dibuja(carta); guarda(); v.close();
   };
   v.querySelector("[data-cierra]").onclick = () => v.close();
@@ -1736,9 +1756,11 @@ function abreReglas(carta) {
 }
 
 /* =====================================================================
-   7. ARCHIVOS: DATOS EN CSV Y CONTROL
+   8. ARCHIVOS: DATOS EN CSV Y CONTROL
    ===================================================================== */
 const FORMATO_CONTROL = "panel-iot-escolar", MARCA_ORDEN = "\uFEFF";   // la marca hace que Excel lea bien las tildes
+// Súbela solo si un panel anterior leería mal el archivo. leeControl() tiene que seguir abriendo las anteriores.
+const VERSION_CONTROL = 1;
 const dos = n => String(n).padStart(2, "0");
 
 function descarga(nombre, contenido, tipo) {
@@ -1776,7 +1798,7 @@ function creaControl() {
   const placa = est.placa || $("placa").value, mia = c => c[0] === placa;
   const codigos = est.elementos.length ? est.elementos.map(e => e.codigo) : [];
   const elementos = Object.fromEntries([...new Set([...codigos, ...[...est.ocultos].filter(mia)])].map(c => [c, !est.ocultos.has(c)]));
-  return {formato: FORMATO_CONTROL, version: 1, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
+  return {formato: FORMATO_CONTROL, version: VERSION_CONTROL, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
     tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c)))};
 }
 
@@ -1785,7 +1807,7 @@ function leeControl(texto) {
   let d;
   try { d = JSON.parse(texto.replace(MARCA_ORDEN, "")); } catch (e) { throw new ErrorPanel("El archivo no se puede leer. Elige uno guardado con «Descargar control»."); }
   if (!d || d.formato !== FORMATO_CONTROL || !Object.hasOwn(NOMBRES, d.placa)) throw new ErrorPanel("Este archivo no es un control del panel. Elige uno guardado con «Descargar control».");
-  if (d.version > 1) throw new ErrorPanel("Este control se guardó con una versión más nueva del panel.");
+  if (d.version > VERSION_CONTROL) throw new ErrorPanel("Este control se guardó con una versión más nueva del panel.");
   const mios = o => Object.entries(o && typeof o === "object" ? o : {}).filter(([c]) => FORMATO.test(c) && c[0] === d.placa);
   return {placa: d.placa, muestreo: [...$("muestreo").options].some(o => +o.value === d.muestreo) ? String(d.muestreo) : null,
     registros: Number.isFinite(d.registros) ? Math.min(5000, Math.max(10, Math.round(d.registros))) : null,
@@ -1795,7 +1817,7 @@ function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
-  est.mando = {}; est.pendientes = {};
+  olvida(); est.pendientes = {};
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
   if (d.muestreo) $("muestreo").value = d.muestreo;
@@ -1817,7 +1839,7 @@ function pintaArchivos() {
 }
 
 /* =====================================================================
-   8. ACCIONES
+   9. ACCIONES
    ===================================================================== */
 const FABRICANTE = {A: [0x2341, 0x2a03], C: [0x1a86], M: [0x0d28]};
 async function conectarUsb(todos) {
@@ -1861,7 +1883,7 @@ $("archivo").onchange = async () => {
   }
 };
 $("parar").onclick = () => {
-  if (est.parado) { est.parado = false; est.mando = {}; despierta(); }
+  if (est.parado) { est.parado = false; olvida(); despierta(); }
   else { para(actuadores()); est.parado = actuadores().some(e => ajustes(e.codigo).modo === "reglas" && !est.ocultos.has(e.codigo)); }
   pintaParada(); actualizaTarjetas();
 };

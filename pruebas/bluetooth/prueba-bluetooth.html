@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de Bluetooth de PanelIoT</title>
+<style>
+*{box-sizing:border-box}
+body{max-width:760px;margin:0 auto;padding:24px 16px 48px;background:#eef3f3;color:#17313a;font:1rem/1.5 system-ui,sans-serif}
+h1{margin:0 0 4px;font-size:1.6rem}h2{margin:28px 0 8px;font-size:1.15rem}p{margin:8px 0}
+label{display:block;max-width:340px;font-weight:600}
+select,button{min-height:44px;font:inherit}
+select{display:block;width:100%;margin-top:6px;padding:0 10px;border:1px solid #80969d;border-radius:7px;background:#fff;color:inherit}
+.fila{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+button{padding:6px 18px;border:1px solid #0b6b74;border-radius:7px;background:#fff;color:#0b6b74;font-weight:600;cursor:pointer}
+button.principal{background:#0b6b74;color:#fff}button:disabled{border-color:#cbd7da;background:#f0f4f4;color:#66797f;cursor:default}
+:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+#estado{min-height:48px;margin-top:16px;padding:11px 14px;border-radius:8px;background:#fff;font-weight:600}
+#estado.mal{background:#fbdedb;color:#7d1a14}
+pre{min-height:120px;margin:0;padding:14px;border:1px solid #cbd7da;border-radius:8px;background:#fff;font:.92rem/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Prueba de Bluetooth</h1>
+<p>Mide si una placa contesta bien por Bluetooth. No cambia nada de PanelIoT.</p>
+<label>Placa<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="M">micro:bit v2</option><option value="C">CyberPi</option></select></label>
+<div class="fila"><button id="conecta" class="principal">1. Conectar</button><button id="enciende" disabled>2. Encender</button><button id="apaga" disabled>Apagar</button><button id="mide" disabled>3. Medir 200 lecturas</button><button id="corta" disabled>Desconectar</button></div>
+<p id="estado" role="status">Elige la placa y pulsa Conectar.</p>
+<h2>Resultados</h2>
+<p>Prueba las placas que quieras, una detrás de otra. Al final, copia todo el texto.</p>
+<pre id="salida"></pre>
+<div class="fila"><button id="copia">Copiar resultados</button></div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id), pausa = ms => new Promise(r => setTimeout(r, ms));
+const UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", MAKEBLOCK = 0xffe1;
+const NOMBRES = {A: "Arduino", M: "micro:bit", C: "CyberPi"};
+// Lo que se envía para ver un cambio en la placa.
+const ENCIENDE = {A: ["ALEDI1=1", "ALEDI1=0"], M: ["MMICO1=corazon", "MMICO1=nada"], C: ["CLEDT1=0000FF", "CLEDT1=000000"]};
+const CODIGO = /^[ACM][A-Z]{4}[1-9]([,=]|$)/;
+let enlace = null;
+
+const estado = (t, mal) => { $("estado").textContent = t; $("estado").className = mal ? "mal" : ""; };
+const apunta = t => { $("salida").textContent += t + "\n"; };
+function botones(libres) {
+  const si = !!enlace && libres;
+  for (const id of ["enciende", "apaga", "mide", "corta"]) $(id).disabled = !si;
+  $("conecta").disabled = $("placa").disabled = !!enlace || !libres;
+}
+
+class EnlaceBle {
+  constructor(aparato, placa) { this.aparato = aparato; this.placa = placa; this.bytes = []; this.n = 0; }
+  async abrir() {
+    const gatt = await this.aparato.gatt.connect();
+    const s = await gatt.getPrimaryService(this.placa === "C" ? MAKEBLOCK : UART), lista = await s.getCharacteristics();
+    // Arduino y micro:bit usan los mismos códigos al revés: se eligen por lo que sabe hacer cada uno.
+    const avisa = lista.filter(c => c.properties.notify || c.properties.indicate), recibe = lista.filter(c => c.properties.write || c.properties.writeWithoutResponse);
+    const con = (l, corto) => l.find(c => c.uuid.startsWith("0000" + corto)) || l[0];
+    this.entra = this.placa === "C" ? con(avisa, "ffe2") : avisa[0];
+    this.sale = this.placa === "C" ? con(recibe, "ffe3") : recibe.find(c => c !== this.entra);
+    if (!this.entra || !this.sale) throw new Error("La placa no ofrece el servicio esperado. Encontrado: " + lista.map(c => c.uuid).join(", "));
+    this.entra.addEventListener("characteristicvaluechanged", ev => { const v = ev.target.value; this.bytes.push(...new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); });
+    await this.entra.startNotifications();
+  }
+  async escribe(datos) {
+    for (let i = 0; i < datos.length; i += 20) {
+      const trozo = datos.slice(i, i + 20);
+      if (this.sale.properties.write) await this.sale.writeValueWithResponse(trozo); else await this.sale.writeValueWithoutResponse(trozo);
+    }
+  }
+  async pide(orden, espera = 4000) {
+    this.bytes = [];
+    const esC = this.placa === "C", esDatos = orden.startsWith("datos");
+    await this.escribe(esC ? this.trama(orden) : new TextEncoder().encode(orden + "\n"));
+    const limite = performance.now() + espera;
+    while (performance.now() < limite) {
+      if (!this.aparato.gatt.connected) throw new Error("se ha cortado");
+      const r = esC ? this.leeTrama() : new TextDecoder().decode(new Uint8Array(this.bytes)).split("\n").slice(0, -1).map(l => l.trim()).find(l => l.startsWith("ERROR=") || CODIGO.test(l) && /^.{6}=/.test(l) === esDatos);
+      if (r) {
+        if (esC && r === orden) throw new Error("el programa de PanelIoT no está en marcha en la placa");
+        if (!CODIGO.test(r)) throw new Error("respuesta inesperada: " + r.slice(0, 120));
+        return r;
+      }
+      await pausa(4);
+    }
+    throw new Error("no contesta" + (this.bytes.length ? `, aunque han llegado ${this.bytes.length} bytes: ${[...this.bytes.slice(0, 24)].map(b => b.toString(16).padStart(2, "0")).join(" ")}` : ""));
+  }
+  // CyberPi: el mismo formato que PanelIoT usa por USB.
+  trama(orden) {
+    const g = [...new TextEncoder().encode(`getattr(__import__("cyberpi"),"panel",str)(${JSON.stringify(orden)})`)];
+    this.n = this.n % 0xFFFF + 1;
+    const c = [0x28, 0x01, this.n & 255, this.n >> 8, g.length & 255, g.length >> 8, ...g], lo = c.length & 255, hi = c.length >> 8;
+    return new Uint8Array([0xF3, (0xF3 + lo + hi) & 255, lo, hi, ...c, c.reduce((a, b) => a + b, 0) & 255, 0xF4]);
+  }
+  leeTrama() {
+    const b = this.bytes;
+    for (let i = 0; i + 10 <= b.length; i++) {
+      if (b[i] !== 0xF3 || ((0xF3 + b[i + 2] + b[i + 3]) & 255) !== b[i + 1]) continue;
+      const fin = i + 5 + (b[i + 2] | b[i + 3] << 8);
+      if (fin >= b.length || b[fin] !== 0xF4 || b[i + 4] !== 0x28 || (b[i + 6] | b[i + 7] << 8) !== this.n) continue;
+      const t = new TextDecoder().decode(new Uint8Array(b.slice(i + 8, fin - 1))), m = /\{\s*"ret"\s*:\s*"([\s\S]*)"\s*\}/.exec(t);
+      return m ? m[1].trim() : t;
+    }
+    return null;
+  }
+}
+
+$("conecta").onclick = async () => {
+  const placa = $("placa").value, filtro = {A: {filters: [{services: [UART]}, {namePrefix: "PanelIoT"}]}, M: {filters: [{namePrefix: "BBC micro:bit"}]}, C: {acceptAllDevices: true}}[placa];
+  let aparato;
+  try { aparato = await navigator.bluetooth.requestDevice({...filtro, optionalServices: [UART, MAKEBLOCK]}); }
+  catch (e) { estado(e.name === "NotFoundError" ? "No se ha elegido ninguna placa." : "No se puede buscar: " + e.message, true); return; }
+  const t0 = performance.now(), nuevo = new EnlaceBle(aparato, placa);
+  enlace = nuevo; botones(false); estado("Conectando…");
+  try {
+    await nuevo.abrir();
+    const inv = await nuevo.pide("inventario");
+    apunta(`== ${NOMBRES[placa]} · ${aparato.name || "sin nombre"} · ${new Date().toLocaleString("es-ES")}`);
+    apunta(`Conexión: ${Math.round(performance.now() - t0)} ms. Inventario: ${inv}`);
+    aparato.ongattserverdisconnected = () => {
+      if (enlace !== nuevo) return;
+      enlace = null; apunta(nuevo.pedido ? "Desconectada con el botón." : `Corte detectado a las ${new Date().toLocaleTimeString("es-ES")}.`); estado("Desconectada.", !nuevo.pedido); botones(true);
+    };
+    if (!aparato.gatt.connected) throw new Error("se ha cortado");
+    estado("Conectada. Prueba a encender y apagar, y después mide."); botones(true);
+  } catch (e) {
+    apunta(`== ${NOMBRES[placa]} · ${aparato.name || "sin nombre"}: fallo al conectar: ${e.message}`);
+    enlace = null; aparato.gatt.disconnect(); estado("No ha funcionado: " + e.message, true); botones(true);
+  }
+};
+const cambia = async i => {
+  const e = enlace; botones(false);
+  try {
+    const par = ENCIENDE[e.placa][i], t = performance.now(), r = await e.pide("datos?" + par);
+    const bien = r.split(",").includes(par);
+    apunta(`${i ? "Apagar" : "Encender"}: ${Math.round(performance.now() - t)} ms, ${bien ? "confirmado por la placa" : "la placa no lo confirma: " + r}`);
+    estado(bien ? "Hecho. ¿Ha cambiado la placa?" : "La placa no confirma el cambio.", !bien);
+  } catch (x) { apunta("Cambio fallido: " + x.message); estado("Ha fallado: " + x.message, true); }
+  botones(true);
+};
+$("enciende").onclick = () => cambia(0);
+$("apaga").onclick = () => cambia(1);
+$("mide").onclick = async () => {
+  const e = enlace, tiempos = [], fallos = {}; let letras = 0;
+  botones(false);
+  const inicio = performance.now();
+  for (let i = 1; i <= 200 && enlace === e; i++) {
+    const t = performance.now();
+    try { letras = (await e.pide("datos", 3000)).length; tiempos.push(performance.now() - t); } catch (x) { fallos[x.message] = (fallos[x.message] || 0) + 1; }
+    if (i % 5 === 0) estado(`Midiendo: ${i} de 200…`);
+  }
+  tiempos.sort((a, b) => a - b);
+  const q = p => Math.round(tiempos[Math.min(tiempos.length - 1, Math.floor(tiempos.length * p))]), malas = Object.values(fallos).reduce((a, b) => a + b, 0);
+  apunta(tiempos.length ? `Lecturas: ${tiempos.length} bien y ${malas} mal, de ${letras} letras. Mitad por debajo de ${q(.5)} ms, 95 % por debajo de ${q(.95)} ms, peor ${q(1)} ms. Total: ${Math.round((performance.now() - inicio) / 1000)} s.` : "Ninguna lectura ha llegado bien.");
+  for (const [m, n] of Object.entries(fallos)) apunta(`  ${n} veces: ${m}`);
+  if (enlace === e) { estado("Medida terminada. Ahora apaga la placa para ver si se detecta el corte."); botones(true); }
+};
+$("corta").onclick = () => { enlace.pedido = true; enlace.aparato.gatt.disconnect(); };
+$("copia").onclick = async () => {
+  try { await navigator.clipboard.writeText($("salida").textContent); estado("Resultados copiados."); }
+  catch (e) { getSelection().selectAllChildren($("salida")); estado("Texto seleccionado. Cópialo con Ctrl y C."); }
+};
+apunta(navigator.userAgent);
+if (!navigator.bluetooth) {
+  $("conecta").disabled = true;
+  estado("Este navegador no ofrece Bluetooth. Usa Chrome o Edge en Windows o en Android. En Ubuntu hay que activar chrome://flags/#enable-experimental-web-platform-features y reiniciar el navegador.", true);
+}
+</script>
+</body>
+</html>

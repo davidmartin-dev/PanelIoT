@@ -1,5 +1,11 @@
 # Cambios
 
+## 1.1.0 (en preparación)
+
+- El código de la página está dividido en archivos, en `src/`. `panel-iot.html` sigue siendo un único archivo y funciona igual que en la 1.0.1.
+- Pruebas automáticas de las reglas, las respuestas de las placas, los archivos y la página completa.
+- Prueba de Bluetooth para las tres placas, aparte de la página.
+
 ## Documentación (31 de diciembre de 2026)
 
 - Guía visual con capturas de todas las secciones y ventanas de la página.
