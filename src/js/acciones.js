@@ -69,6 +69,7 @@ $("pausar").onclick = () => {
 };
 $("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
 $("ip").onchange = $("prefijo").onchange = guarda;
+$("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); };
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
 $("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };

@@ -24,6 +24,7 @@
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
+<label>Nivel<select id="nivel"><option value="basico">Básico</option><option value="avanzado">Avanzado</option></select><span class="ayuda" style="display:block;margin-top:4px">El avanzado añade calibración, tiempos y cambios</span></label>
 </div>
 <details data-solo="red" id="busqueda">
 <summary>No sé la dirección IP de la placa</summary>
@@ -92,7 +93,7 @@
 <li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa. Por Bluetooth, pulsa Conectar y elige tu placa en la lista.</li>
 <li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
-<li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
+<li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED». El nivel avanzado añade calibración, tiempos y cambios.</li>
 <li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas, en tres formatos.</li>
 </ol>
 <h3>Si algo falla</h3>

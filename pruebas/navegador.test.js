@@ -290,3 +290,74 @@ prueba("Bluetooth: conecta, maneja un LED, y vuelve solo después de un corte", 
   // micro:bit y CyberPi no piden clave por Bluetooth.
   await p.selectOption("#placa", "M"); ok.equal(await p.inputValue("#modo"), "ble"); ok.equal(await p.isVisible("#clave"), false);
 });
+
+/* Sensores del simulador con el valor que diga la prueba. */
+const mueve = (p, valores) => p.evaluate(v => {
+  if (!window.fijos) { window.fijos = {}; const antes = EnlaceSimulado.prototype.valor; EnlaceSimulado.prototype.valor = function (c, k) { return window.fijos[c] ?? antes.call(this, c, k); }; }
+  Object.assign(window.fijos, v);
+}, valores);
+const espera = (p, codigo, valor) => p.waitForFunction(([c, v]) => est.valores[c] === v, [codigo, valor]);
+
+prueba("el nivel básico no enseña lo avanzado, salvo lo que ya se usa", async p => {
+  await mueve(p, {ATEMP1: "20"}); await conecta(p);
+  const led = carta(p, "ALEDM1"), opciones = () => p.$$eval("#ventana .op option", l => l.map(o => o.value));
+  ok.equal(await p.inputValue("#nivel"), "basico");
+  ok.equal(await p.locator(".t-calibra:visible").count(), 0);
+  await led.locator(".t-alerta").click(); await p.selectOption("#ventana .sensor", "ATEMP1");
+  ok.deepEqual(await opciones(), ["<", "<=", ">", ">=", "==", "!=", "entre", "fuera"]);
+  ok.equal(await p.locator("#tiempos").isVisible(), false); ok.equal(await p.locator("#ventana .suelta").count(), 0);
+  await p.click("#ventana [data-cierra]");
+  await p.selectOption("#nivel", "avanzado");
+  ok.ok(await p.locator(".t-calibra:visible").count() > 3);
+  await led.locator(".t-alerta").click(); await p.selectOption("#ventana .sensor", "ATEMP1");
+  ok.ok((await opciones()).includes("sube"));
+  await p.selectOption("#ventana .op", ">="); await p.fill("#ventana input.val", "27"); await p.fill("#ventana .suelta", "30");
+  await p.click("#ventana .principal"); ok.match(await p.textContent("#ventana .error"), /menor que el primero/);
+  await p.fill("#ventana .suelta", "24"); await p.selectOption("#envios fieldset:last-child select", "fijo"); await p.selectOption("#envios fieldset:last-child .val", "0");
+  await p.click("#ventana .principal");
+  await led.getByText("hasta que baje a 24 °C · ahora 20 °C").waitFor();
+  await mueve(p, {ATEMP1: "27"}); await espera(p, "ALEDM1", "1"); await led.getByText(/Último cambio: .*encendido/).waitFor();
+  await mueve(p, {ATEMP1: "25"}); await espera(p, "ATEMP1", "25"); await p.waitForTimeout(700); await espera(p, "ALEDM1", "1");
+  await mueve(p, {ATEMP1: "24"}); await espera(p, "ALEDM1", "0");
+  await p.selectOption("#nivel", "basico"); await led.locator(".t-alerta").click();
+  ok.equal(await p.inputValue("#ventana .suelta"), "24"); ok.equal(await p.locator("#tiempos").isVisible(), false);
+});
+
+prueba("un botón enciende durante un tiempo, y otro enciende y apaga", async p => {
+  await mueve(p, {MBOTA1: "0"}); await p.selectOption("#nivel", "avanzado"); await conecta(p, "M");
+  const pulsa = async () => { await mueve(p, {MBOTA1: "1"}); await espera(p, "MBOTA1", "1"); await mueve(p, {MBOTA1: "0"}); await espera(p, "MBOTA1", "0"); };
+  const led = carta(p, "MLEDM1"); await led.locator(".t-alerta").click();
+  await p.selectOption("#ventana .sensor", "MBOTA1"); await p.selectOption("#ventana .op", "activa");
+  ok.equal(await p.locator("#ventana .cv").count(), 0); ok.equal(await p.locator("#espera").isVisible(), false);
+  const no = "#envios fieldset:last-child";
+  await p.fill("#dura", "2"); await p.click("#ventana .principal"); ok.match(await p.textContent("#ventana .error"), /al terminar/);
+  await p.selectOption(no + " select", "fijo"); await p.selectOption(no + " .val", "0"); await p.fill("#dura", "");
+  ok.ok(await p.locator("#avisoCambio").isVisible()); await p.fill("#dura", "2"); ok.equal(await p.locator("#avisoCambio").isVisible(), false);
+  await p.click("#ventana .principal"); await led.getByText("pasa a pulsado").waitFor(); await p.waitForFunction(() => est.memoria.MLEDM1?.antes);
+  const t = await p.evaluate(() => performance.now()); await pulsa(); await espera(p, "MLEDM1", "1"); await espera(p, "MLEDM1", "0");
+  const duro = await p.evaluate(t => performance.now() - t, t); ok.ok(duro > 1800 && duro < 4500, String(duro));
+  await led.locator(".t-alerta").click(); ok.equal(await p.inputValue("#dura"), "2");
+  await p.selectOption("#envios fieldset:first-child select", "cambia");
+  ok.equal(await p.locator(no).isVisible(), false); ok.equal(await p.locator("#dura").isVisible(), false);
+  await p.click("#ventana .principal"); await p.waitForTimeout(600);
+  await pulsa(); await espera(p, "MLEDM1", "1"); await p.waitForTimeout(700); await espera(p, "MLEDM1", "1"); await pulsa(); await espera(p, "MLEDM1", "0");
+});
+
+prueba("calibrar cambia la tarjeta, avisa y deja las reglas en pausa", async p => {
+  await mueve(p, {MHSUE1: "200"}); await p.selectOption("#nivel", "avanzado"); await conecta(p, "M");
+  await carta(p, "MBOMB1").locator(".t-alerta").click(); await p.selectOption("#ventana .sensor", "MHSUE1"); await p.selectOption("#ventana .op", "<"); await p.fill("#ventana input.val", "300");
+  await p.fill("#envios fieldset:first-child .val", "50"); await p.click("#ventana .principal"); await espera(p, "MBOMB1", "50");
+  const suelo = carta(p, "MHSUE1"); await suelo.locator(".t-calibra").click();
+  await p.click("#ventana .principal"); ok.match(await p.textContent("#ventana .error"), /cuatro casillas/);
+  await p.click("#ventana fieldset:nth-of-type(1) .usa"); ok.equal(await p.inputValue("#ventana fieldset:nth-of-type(1) .lee"), "200");
+  await p.fill("#ventana fieldset:nth-of-type(1) .es", "0"); await p.fill("#ventana fieldset:nth-of-type(2) .lee", "800"); await p.fill("#ventana fieldset:nth-of-type(2) .es", "100"); await p.fill("#unidad", "%");
+  await p.click("#ventana .principal"); await p.getByText(/reglas de «Bomba de agua/).waitFor(); await p.click("#ventana [data-que=si]");
+  await espera(p, "MHSUE1", "0"); ok.equal(await p.evaluate(() => est.parado), true); ok.equal(await p.locator("#pausar").textContent(), "Activar las reglas");
+  await mueve(p, {MHSUE1: "500"}); await suelo.locator("strong").getByText("50 %").waitFor();
+  ok.equal(await p.evaluate(() => est.registros.at(-1).v.MHSUE1), "500"); ok.match(await suelo.locator(".t-escala").textContent(), /Mín. 0Máx. 100/);
+  await suelo.locator(".t-alerta").click(); await p.selectOption("#ventana .op", "entre"); await p.fill("#ventana .val", "60"); await p.fill("#ventana .val2", "40");
+  await p.click("#ventana .principal"); ok.match(await p.textContent("#ventana .error"), /mayor que el primero/);
+  await p.fill("#ventana .val", "40"); await p.fill("#ventana .val2", "60"); await p.fill("#ventana .txt", "Riego correcto"); await p.click("#ventana .principal"); await suelo.getByText("Riego correcto").waitFor();
+  await suelo.locator(".t-ctrl select").selectOption("grafica"); await suelo.locator(".umbral").nth(1).waitFor({state: "attached"});
+  await p.reload(); await mueve(p, {MHSUE1: "500"}); await conecta(p, "M"); await suelo.locator("strong").getByText("50 %").waitFor();
+});

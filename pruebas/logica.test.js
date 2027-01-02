@@ -98,3 +98,57 @@ test("el catálogo describe los códigos de las tres placas", () => {
   ok.equal(p.describe("AXXXX1").tipo, "S");
   ok.ok(p.describe("AXXXX1").raro);
 });
+
+/* Pasa una lista de lecturas [segundo, valor del sensor] y devuelve lo que se decide en cada una. */
+function decisiones(d, sensor, lecturas) {
+  let m;
+  return lecturas.map(([s, v, toca]) => (m = p.decide(p.limpiaTarjeta({modo: "reglas", si: {tipo: "fijo", valor: "1"}, no: {tipo: "fijo", valor: "0"}, ...d}), m, {[sensor]: v}, s * 1000, toca)).envia);
+}
+const cada = (valores, paso = 1) => valores.map((v, i) => [i * paso, v]);
+
+test("intervalos: los extremos cuentan como dentro", () => {
+  for (const [v, r] of [["19.9", false], ["20", true], ["25", true], ["30", true], ["30.1", false]]) { ok.equal(p.compara(v, "entre", "20", "30"), r, v); ok.equal(p.compara(v, "fuera", "20", "30"), !r, v); }
+  for (const op of ["entre", "fuera"]) { ok.equal(p.compara("", op, "1", "2"), false); ok.equal(p.compara("rojo", op, "1", "2"), false); }
+});
+
+test("histéresis: se enciende con 27 y no se apaga hasta 24", () => {
+  const d = {reglas: [{...regla("ATEMP1", ">=", "27"), suelta: "24"}]};
+  ok.deepEqual(decisiones(d, "ATEMP1", cada(["24", "26", "27", "25", "24", "23"])), ["no", "no", "si", "si", "no", "no"]);
+  ok.deepEqual(decisiones(d, "ATEMP1", cada(["27", "", "25", "24"])), ["si", null, "si", "no"], "un dato suelto que falta no la borra");
+  const baja = {reglas: [{...regla("AHUME1", "<", "30"), suelta: "60"}]};
+  ok.deepEqual(decisiones(baja, "AHUME1", cada(["40", "29", "50", "60", "40"])), ["no", "si", "si", "no", "no"]);
+});
+
+test("espera: todo ese tiempo seguido, y un dato que falta la reinicia", () => {
+  const d = {reglas: [regla("ATEMP1", ">", "25")], espera: 4};
+  ok.deepEqual(decisiones(d, "ATEMP1", [[0, "20"], [2, "26"], [4, "26"], [5.95, "26"], [8, "20"]]), ["no", "no", "no", "si", "no"]);
+  ok.deepEqual(decisiones(d, "ATEMP1", cada(["26", "26", "", "26", "26", "26"], 2)), ["no", "no", null, "no", "no", "si"]);
+});
+
+test("duración: termina a su hora, aunque falte el dato, y no se repite sola", () => {
+  const d = {reglas: [regla("ATEMP1", ">", "25")], dura: 4};
+  ok.deepEqual(decisiones(d, "ATEMP1", cada(["20", "26", "26", "26", "26", "26", "20", "26"])), ["no", "si", "si", "si", "si", "no", "no", "si"]);
+  ok.deepEqual(decisiones(d, "ATEMP1", cada(["26", "20", "", "", "", "", "26", "26"])), ["si", "si", "si", "si", "no", "no", "si", "si"]);
+  ok.deepEqual(decisiones(d, "ATEMP1", cada(["26", "26", "", "26", "26", "26"])), ["si", "si", "si", "si", "no", "no"], "un hueco no la vuelve a empezar");
+});
+
+test("cambios: al pulsar, al soltar y al subir o bajar desde la lectura anterior", () => {
+  const con = (op, valor, lecturas, s = "APULS1") => decisiones({reglas: [regla(s, op, valor)]}, s, lecturas);
+  ok.deepEqual(con("activa", "", cada(["1", "0", "1", "1", "", "1", "0"])), ["no", "no", "si", "no", null, "no", "no"]);
+  ok.deepEqual(con("desactiva", "", cada(["0", "1", "0", "0"])), ["no", "no", "si", "no"]);
+  ok.deepEqual(con("sube", "2", cada(["20.3", "22.3", "24.4", "20"]), "ATEMP1"), ["no", "no", "si", "no"]);
+  ok.deepEqual(con("baja", "2", cada(["20", "19", "16"]), "ATEMP1"), ["no", "no", "si"]);
+  ok.deepEqual(con("sube", "2", [[0, "20"], [1, "23", false], [2, "23"], [3, "23"]], "ATEMP1"), ["no", "no", "si", "no"], "las lecturas adelantadas no cuentan como anteriores");
+  ok.deepEqual(decisiones({reglas: [regla("APULS1", "activa", "")], dura: 3}, "APULS1", cada(["0", "1", "0", "1", "0", "0", "0"])), ["no", "si", "si", "si", "si", "si", "no"], "otra pulsación alarga el tiempo");
+});
+
+test("un botón enciende y apaga", () => {
+  for (const [codigo, valor, apagado] of [["ALEDM1", "1", "0"], ["ALEDV1", "60", "0"], ["CLEDR1", "00FF00", "000000"]]) for (const [op, v] of [["activa", ""], ["==", "1"]]) {
+    const q = carga(), {est} = q;
+    Object.assign(est, {fase: "conectado", placa: "A", elementos: ["APULS1", codigo].map(q.describe)});
+    est.tarjetas[codigo] = q.limpiaTarjeta({modo: "reglas", reglas: [regla("APULS1", op, v)], si: {tipo: "cambia", valor}});
+    let ahora = apagado, t = 0;
+    const lee = b => { const c = plano(est.pendientes); est.pendientes = {}; ahora = c[codigo] ?? ahora; est.valores = {APULS1: b, [codigo]: ahora}; est.leido = t += 1000; q.aplicaReglas(c); return est.pendientes[codigo]; };
+    ok.deepEqual(["1", "0", "1", "1", "0", "0", "1", "0", "1"].map(lee), [undefined, undefined, valor, undefined, undefined, undefined, apagado, undefined, valor], codigo + op);
+  }
+});
