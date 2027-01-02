@@ -67,7 +67,7 @@ function aparato(contesta, {uuids = ["6e400002", "6e400003"], conRespuesta = tru
   const escribe = async d => { trozos.push(d.length); junto.push(...d); const r = contesta(new Uint8Array(junto)); if (r) { junto = []; for (const x of r) { const b = typeof x === "string" ? bytes(x) : x; llega({target: {value: new DataView(b.buffer, b.byteOffset, b.byteLength)}}); } } };
   const sale = {uuid: uuids[0], properties: {write: conRespuesta, writeWithoutResponse: true}, writeValueWithResponse: escribe, writeValueWithoutResponse: escribe};
   const entra = {uuid: uuids[1], properties: {notify: true}, addEventListener: (_, f) => { llega = f; }, removeEventListener() {}, startNotifications: async () => {}};
-  const a = {trozos, pedido: null, addEventListener: (n, f) => { oyentes[n] = f; }, removeEventListener: n => { delete oyentes[n]; }, cae() { a.gatt.connected = false; oyentes.gattserverdisconnected?.(); },
+  const a = {trozos, pedido: null, vacia() { junto = []; }, addEventListener: (n, f) => { oyentes[n] = f; }, removeEventListener: n => { delete oyentes[n]; }, cae() { a.gatt.connected = false; oyentes.gattserverdisconnected?.(); },
     gatt: {connected: false, connect: async () => { a.gatt.connected = true; return {getPrimaryService: async s => { a.pedido = s; return {getCharacteristics: async () => [entra, sale]}; }}; }, disconnect() { a.gatt.connected = false; }}};
   return a;
 }
@@ -93,6 +93,20 @@ test("Bluetooth: CyberPi usa las mismas tramas que por USB", async () => {
   const a = aparato(d => d.at(-1) === 0xF4 && d.length === 10 + (d[8] | d[9] << 8) + 2 ? [tramaCyberPi(d[6] | d[7] << 8, '{"ret":"CBATE1=80"}').slice(0, 20), tramaCyberPi(d[6] | d[7] << 8, '{"ret":"CBATE1=80"}').slice(20)] : null, {uuids: ["0000ffe3", "0000ffe2"]});
   const e = p.creaBluetooth(a, "C", "1234"); await e.abrir();
   ok.equal(a.pedido, 0xffe1); ok.equal(await e.pide("datos", 300), "CBATE1=80"); ok.equal(await e.pide("datos", 300), "CBATE1=80");
+  const mayor = Math.max(...a.trozos); ok.ok(mayor > 20 && mayor <= 64, `${mayor} letras`);
+});
+test("Bluetooth: si el CyberPi no admite trozos grandes, se vuelve a los de 20", async () => {
+  let n = 0;
+  for (const falla of ["error", "silencio"]) {
+    const a = aparato(d => d.at(-1) === 0xF4 ? [tramaCyberPi(d[6] | d[7] << 8, '{"ret":"CBATE1=80"}')] : null, {uuids: ["0000ffe3", "0000ffe2"]});
+    const e = p.creaBluetooth(a, "C", ""); await e.abrir();
+    const escribe = e.sale.writeValueWithResponse;
+    e.sale.writeValueWithResponse = async d => { if (d.length > 20) { n++; if (falla === "error") throw new Error("GATT Error: invalid attribute length."); return; } return escribe(d); };
+    await ok.rejects(e.pide("inventario", 60));
+    e.sale.writeValueWithResponse = async d => { ok.ok(d.length <= 20); return escribe(d); };
+    a.vacia(); ok.equal(await e.pide("inventario", 300), "CBATE1=80");
+  }
+  ok.ok(n >= 2);
 });
 test("Bluetooth: otro aparato da un aviso que se entiende", async () => {
   const a = aparato(() => null); a.gatt.connect = async () => ({getPrimaryService: async () => { throw Object.assign(new Error("No Services"), {name: "NotFoundError"}); }});

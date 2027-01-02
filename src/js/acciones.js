@@ -27,8 +27,8 @@ async function conectarBluetooth(todos) {
     return;
   }
   if (est.fase !== "desconectado") return;
-  // El CyberPi tarda cerca de un segundo en contestar por Bluetooth.
-  if (placa === "C" && +$("muestreo").value < 2) { $("muestreo").value = 2; pintaCapacidad(); guarda(); }
+  // El CyberPi puede tardar más de medio segundo en contestar por Bluetooth.
+  if (placa === "C" && +$("muestreo").value < 1) { $("muestreo").value = 1; pintaCapacidad(); guarda(); }
   conectar(creaBluetooth(aparato, placa, $("clave").value), "ble");
 }
 $("conectar").onclick = () => {

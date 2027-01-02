@@ -147,7 +147,8 @@ class EnlaceCyberPi extends EnlaceUsb {
   cambia() { if (!this.vale) this.funcion = this.funcion === "panel" ? "panel_prueba" : "panel"; }
 }
 
-/* Bluetooth: las mismas órdenes que por USB, en trozos de 20 letras.
+/* Bluetooth: las mismas órdenes que por USB, en trozos. Todas las placas admiten 20 letras.
+   El CyberPi real contesta en la mitad de tiempo con 64 (720 y 360 ms) y falla con 128; si no los admite, se vuelve a 20.
    Arduino y micro:bit ofrecen el servicio UART de Nordic; CyberPi, el de Makeblock. */
 const SERVICIO_UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", SERVICIO_MAKEBLOCK = 0xffe1;
 const BUSCA_BLUETOOTH = {
@@ -155,13 +156,13 @@ const BUSCA_BLUETOOTH = {
   M: [{namePrefix: "BBC micro:bit"}, {services: [SERVICIO_UART]}],
   C: [{namePrefix: "Makeblock"}, {namePrefix: "CyberPi"}]
 };
-const TROZO_BLUETOOTH = 20;
+const TROZO_BLUETOOTH = 20, TROZO_CYBERPI = 64;
 const conLimite = (promesa, ms) => Promise.race([promesa, pausa(ms).then(() => { throw new Error("La placa tarda demasiado"); })]);
 
 const porBluetooth = Enlace => class extends Enlace {
   constructor(aparato, placa, clave = "") {
     super(null);
-    Object.assign(this, {aparato, placa, clave, via: "Bluetooth", espera: 5000});
+    Object.assign(this, {aparato, placa, clave, via: "Bluetooth", espera: 5000, trozo: placa === "C" ? TROZO_CYBERPI : TROZO_BLUETOOTH});
     this.corta = () => { this.roto = true; };
     this.avisa = ev => { const v = ev.target.value; this.llega(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
   }
@@ -187,16 +188,17 @@ const porBluetooth = Enlace => class extends Enlace {
   }
   async escribe(datos) {
     try {
-      for (let i = 0; i < datos.length; i += TROZO_BLUETOOTH) {
-        const trozo = datos.slice(i, i + TROZO_BLUETOOTH);
+      for (let i = 0; i < datos.length; i += this.trozo) {
+        const trozo = datos.slice(i, i + this.trozo);
         await conLimite(this.sale.properties.write ? this.sale.writeValueWithResponse(trozo) : this.sale.writeValueWithoutResponse(trozo), 5000);
       }
-    } catch (e) { if (this.roto || !this.aparato.gatt.connected) { this.roto = true; throw new ErrorCable(this.via); } throw e; }
+    } catch (e) { if (this.roto || !this.aparato.gatt.connected) { this.roto = true; throw new ErrorCable(this.via); } this.trozo = TROZO_BLUETOOTH; throw e; }
   }
   // Por el aire puede llamar cualquiera que esté cerca: el Arduino pide la clave, como por WiFi.
-  pide(orden, espera) {
+  async pide(orden, espera) {
     if (this.placa === "A" && this.clave && orden !== "info") { const [ruta, resto] = orden.split("?"); orden = `${ruta}?clave=${encodeURIComponent(this.clave)}${resto ? "&" + resto : ""}`; }
-    return super.pide(orden, espera);
+    try { return await super.pide(orden, espera); }
+    catch (e) { if (this.placa === "C" && !this.vale) this.trozo = TROZO_BLUETOOTH; throw e; }
   }
   async cerrar() {
     this.aparato.removeEventListener("gattserverdisconnected", this.corta);
