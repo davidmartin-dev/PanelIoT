@@ -10,9 +10,9 @@ Es un único archivo HTML. No necesita instalación, registro ni conexión a int
 
 | Placa | Se programa con | Conexión con la página |
 | --- | --- | --- |
-| Arduino UNO R4 WiFi | IDE de Arduino | USB o WiFi |
-| CyberPi, con mBot2 o módulos mBuild | mBlock, en Python o con bloques | USB o WiFi |
-| micro:bit v2 | MakeCode | USB |
+| Arduino UNO R4 WiFi | IDE de Arduino | USB, WiFi o Bluetooth |
+| CyberPi, con mBot2 o módulos mBuild | mBlock, en Python o con bloques | USB, WiFi o Bluetooth |
+| micro:bit v2 | MakeCode | USB o Bluetooth |
 
 ## Empezar
 
@@ -22,12 +22,16 @@ Es un único archivo HTML. No necesita instalación, registro ni conexión a int
 4. Carga en tu placa uno de los programas de ejemplo. La [guía de las placas](docs/guia-placas.md) explica cada paso.
 5. Elige tu placa y la conexión, y pulsa **Conectar**.
 
-La conexión por USB está pensada para un ordenador. Las tabletas y los móviles se conectan por WiFi, en la misma red que la placa. Abre la página desde el archivo descargado: publicada en una web con HTTPS, el navegador puede bloquear la conexión WiFi con la placa.
+La conexión por USB está pensada para un ordenador. Las tabletas y los móviles se conectan por WiFi, en la misma red que la placa, y en Android también por Bluetooth. Abre la página desde el archivo descargado: publicada en una web con HTTPS, el navegador puede bloquear la conexión WiFi con la placa.
 
 ## Qué se puede hacer
 
 - Ver cada sensor como icono, medidor, gráfica o lista de últimos valores, con nombre, color y alertas propias.
 - Manejar cada actuador a mano o con reglas, como «si la luz es menor que 200, enciende el LED».
+- Calibrar sensores y crear reglas con tiempos, en el nivel avanzado.
+- Comparar gráficas, marcar un momento y saber por qué ha actuado cada regla.
+- Practicar sin placa, con escenarios como un huerto o un robot, o repitiendo un archivo de datos.
+- Ampliar una tarjeta para el proyector, imprimir una hoja con QR para cada placa y mirar desde otro equipo la de un grupo.
 - Guardar las medidas en un archivo CSV, para la hoja de cálculo o para tus programas.
 - Parar todo con un botón. Si se corta la conexión, la placa para sola los motores y las bombas.
 - Guardar las tarjetas y las reglas en un archivo, y recuperarlas otro día.
@@ -46,7 +50,7 @@ Vienen dentro de la biblioteca [PanelIoT.zip](arduino/PanelIoT.zip), en Archivo 
 | [03_EstacionMeteorologica](arduino/PanelIoT/examples/03_EstacionMeteorologica/03_EstacionMeteorologica.ino) | DHT11, BMP180 y pantalla OLED |
 | [04_KitCompleto](arduino/PanelIoT/examples/04_KitCompleto/04_KitCompleto.ino) | Los módulos que elijas |
 | [05_ElementosGenericos](arduino/PanelIoT/examples/05_ElementosGenericos/05_ElementosGenericos.ino) | Elementos que no vienen en el kit |
-| [06_Bluetooth](arduino/PanelIoT/examples/06_Bluetooth/06_Bluetooth.ino) | Solo la placa. Contesta por USB y por Bluetooth, que la página usará en la versión 1.2 |
+| [06_Bluetooth](arduino/PanelIoT/examples/06_Bluetooth/06_Bluetooth.ino) | Solo la placa. Contesta por USB y por Bluetooth |
 
 ### micro:bit v2
 
@@ -59,7 +63,7 @@ Arrastra el archivo a la página de inicio de MakeCode para ver y cambiar sus bl
 | [2-huerto](microbit/2-huerto.hex) | Humedad de la tierra, temperatura NTC, luz LDR, bomba y servo |
 | [3-alarma](microbit/3-alarma.hex) | Movimiento, ultrasonidos, LED, zumbador y display |
 | [4-elementos-genericos](microbit/4-elementos-genericos.hex) | Elementos que no vienen en el kit |
-| [0-proyecto-vacio-bluetooth](microbit/0-proyecto-vacio-bluetooth.hex) y [5-bluetooth](microbit/5-bluetooth.hex) | Contestan por USB y por Bluetooth, que la página usará en la versión 1.2. Sin módulos |
+| [0-proyecto-vacio-bluetooth](microbit/0-proyecto-vacio-bluetooth.hex) y [5-bluetooth](microbit/5-bluetooth.hex) | Contestan por USB y por Bluetooth. Sin módulos |
 
 ### CyberPi
 

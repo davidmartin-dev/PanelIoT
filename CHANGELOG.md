@@ -1,6 +1,8 @@
 # Cambios
 
-## 1.2.0 (en preparación)
+## 1.2.0 (enero de 2027)
+
+Para actualizar, sustituye `panel-iot.html`. Los programas 1.1 de las placas siguen funcionando: cárgalos de nuevo si quieres usar «Solo mirar». Lo guardado en el equipo y los archivos de control se conservan.
 
 - Conexión por Bluetooth con las tres placas, desde Chrome o Edge. Arduino y micro:bit necesitan un programa 1.1 con Bluetooth; CyberPi, el suyo de siempre. Solo el Arduino pide la clave.
 - Si el Bluetooth se corta, la página intenta volver a conectar sola y conserva las medidas.

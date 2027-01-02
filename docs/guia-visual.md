@@ -1,6 +1,6 @@
 # Guía visual del panel
 
-Todas las pantallas de PanelIoT 1.1.0, explicadas con capturas. Los círculos rojos con número señalan cada parte: su explicación está en la lista que sigue a la imagen.
+Todas las pantallas de PanelIoT 1.2.0, explicadas con capturas. Los círculos rojos con número señalan cada parte: su explicación está en la lista que sigue a la imagen.
 
 Las capturas se han hecho con el simulador y con placas inventadas, así que tus valores serán distintos. Puedes repetir casi todos los pasos sin placa: elige **Simulador, sin placa** y pulsa **Conectar**.
 
@@ -45,24 +45,29 @@ Con la conexión por red se ven todas las opciones:
 4. **Clave de seguridad**, de 0 a 20 caracteres. Es la que está escrita en el programa de la placa.
 5. **Tiempo de muestreo.** Cada cuánto se piden los datos: 0,5 segundos o de 1 a 10 segundos.
 6. **Registros que se guardan.** Cuántas de las últimas lecturas se conservan, de 10 a 5000. Debajo pone cuánto tiempo caben.
-7. **No sé la dirección IP de la placa.** Abre el buscador de placas.
-8. **Conectar.** Empieza la comunicación.
-9. **Desconectar.** Para los motores y las bombas, y termina la comunicación.
-10. **Cargar control.** Recupera las tarjetas y las reglas de un archivo.
-11. **Descargar control.** Guarda las tarjetas y las reglas en un archivo.
-12. **Descargar datos.** Guarda las medidas en un archivo CSV.
-13. **Empezar de cero.** Borra las medidas o todo lo guardado en este equipo.
-14. **Mensajes.** Aquí la página dice qué está pasando y qué hacer si algo falla.
+7. **Nivel.** El básico enseña lo necesario para empezar. El avanzado añade calibración, tiempos y cambios.
+8. **No sé la dirección IP de la placa.** Abre el buscador de placas.
+9. **Solo mirar.** Conecta este equipo sin mandos ni reglas, para seguir la placa que maneja otro.
+10. **Conectar.** Empieza la comunicación.
+11. **Desconectar.** Para los motores y las bombas, y termina la comunicación.
+12. **Cargar control.** Recupera las tarjetas y las reglas de un archivo.
+13. **Descargar control.** Guarda las tarjetas y las reglas en un archivo.
+14. **Descargar datos.** Guarda las medidas en un archivo CSV.
+15. **Hoja con QR.** Prepara una hoja para imprimir con los datos de la placa.
+16. **Empezar de cero.** Borra las medidas o todo lo guardado en este equipo.
+17. **Mensajes.** Aquí la página dice qué está pasando y qué hacer si algo falla.
 
 Los botones en gris no se pueden usar todavía. Con la placa conectada se puede cambiar el tiempo de muestreo y el número de registros, pero no la placa ni el tipo de conexión.
 
 ### Tipos de conexión según la placa
 
-| Placa | Red (WiFi) | USB | Simulador |
-| --- | --- | --- | --- |
-| Arduino UNO R4 WiFi | Sí | Sí | Sí |
-| CyberPi | Sí | Sí | Sí, con mBot2 o mBuild |
-| micro:bit v2 | No tiene WiFi | Sí | Sí |
+| Placa | Red (WiFi) | USB | Bluetooth | Simulador |
+| --- | --- | --- | --- | --- |
+| Arduino UNO R4 WiFi | Sí | Sí | Sí, en lugar de la WiFi | Sí |
+| CyberPi | Sí | Sí | Sí | Sí, con mBot2 o mBuild |
+| micro:bit v2 | No tiene WiFi | Sí | Sí | Sí |
+
+Hay otra opción, **Reproducir un archivo de datos**, que no necesita placa. Se explica en [Simulador](#simulador).
 
 ### Conexión por USB
 
@@ -78,11 +83,74 @@ Al pulsar **Conectar**, el navegador abre una ventana con los puertos disponible
 
 Si el cable se suelta, vuelve a enchufarlo: la página se conecta sola cuando el navegador recuerda el permiso. Si no lo hace, pulsa **Conectar**.
 
+### Conexión por Bluetooth
+
+No pide dirección IP. Solo el Arduino pide la clave. Necesita Chrome o Edge en un ordenador con Windows o en un móvil o una tableta Android.
+
+![La sección Conexión con la conexión por Bluetooth](imagenes/guia-visual/70-conexion-bluetooth.png)
+
+1. Comprueba que el programa de la placa lleva Bluetooth. La [guía de las placas](guia-placas.md#conectar-por-bluetooth) dice cuál es el de cada una.
+2. Pulsa **Conectar**. El navegador abre una lista con las placas cercanas.
+3. Elige la tuya y acéptala.
+
+Cada placa admite una sola página a la vez. Si la conexión se corta, la página intenta recuperarla sola y conserva las medidas.
+
+En Ubuntu, Chrome no ofrece el Bluetooth hasta que se activa `chrome://flags/#enable-experimental-web-platform-features`. Allí es más cómodo el USB.
+
+### Solo mirar
+
+Sirve para que el profesor, o un segundo equipo, vea los datos de una placa que ya maneja un grupo. Usa la conexión por WiFi, porque el cable y el Bluetooth solo admiten una página. Marca **Solo mirar** antes de pulsar **Conectar**.
+
+![La página conectada con Solo mirar](imagenes/guia-visual/71-solo-mirar.png)
+
+Los mandos y las reglas quedan desactivados. Lo demás funciona igual: puedes cambiar las tarjetas, ver las gráficas y descargar los datos.
+
+La placa necesita un programa de la versión 1.2. Con uno anterior también se puede mirar, pero mientras alguien mira, la placa no nota si el equipo que la maneja se desconecta, y la parada de los 15 segundos no llega. Además, las pulsaciones cortas pueden perderse. La página lo avisa.
+
 ### Simulador
 
 Crea una placa inventada con todos los elementos del kit. Con CyberPi aparece otro campo, **Kit simulado**, para elegir entre mBot2 y mBuild.
 
 ![La sección Conexión con el simulador de CyberPi](imagenes/guia-visual/05-conexion-simulador.png)
+
+En las tarjetas de los sensores aparecen unos mandos que no salen con una placa real. Mueve el deslizador para fijar un valor, o pulsa **Sin dato** para ver qué pasa si falla el sensor. **Automático** lo devuelve a su valor inventado.
+
+<p align="center"><img src="imagenes/guia-visual/73-mover-sensor.png" width="290" alt="Un sensor simulado movido a mano"></p>
+
+Encima de las tarjetas hay tres mandos más:
+
+![Mandos del simulador](imagenes/guia-visual/74-averias.png)
+
+1. **La placa no contesta.** Imita un corte de la conexión.
+2. **Lecturas con ruido.** Los valores saltan, como en un sensor real con malas conexiones.
+3. **Todo en automático.** Quita las averías y los valores puestos a mano.
+
+### Escenarios
+
+En el campo **Escenario**, el simulador ofrece cuatro montajes en los que el actuador cambia lo que mide el sensor. Sirven para ver el efecto de una regla sin montar nada.
+
+| Escenario | Qué ocurre |
+| --- | --- |
+| Huerto | La tierra se seca poco a poco y la bomba la riega |
+| Aula | La luz cambia durante un día de dos minutos y sube con la lámpara |
+| Invernadero | El sol lo calienta hasta 38 °C y el ventilador lo enfría |
+| Robot | Al avanzar se acerca a un obstáculo |
+
+En este huerto, la regla enciende la bomba cuando la humedad baja de 540:
+
+![El escenario del huerto con una regla de riego](imagenes/guia-visual/75-escenario.png)
+
+### Reproducir un archivo de datos
+
+Repite las medidas de un CSV descargado antes, en cualquiera de sus tres formatos. Así se pueden comparar varias reglas con los mismos datos. Elige el tipo de conexión **Reproducir un archivo de datos**, pulsa **Conectar** y busca el archivo.
+
+![Mandos para reproducir un archivo](imagenes/guia-visual/76-reproducir.png)
+
+1. **Reproducir** o poner en pausa.
+2. **Avanzar una medida.**
+3. **Desde el principio.**
+4. **Velocidad**, hasta 10 veces más rápido.
+5. **Medida** por la que va.
 
 ### Buscar la dirección IP
 
@@ -167,6 +235,8 @@ Lo que no está marcado tampoco se usa: las reglas de un actuador oculto no act�
 2. **Tarjeta de un sensor.** Muestra un dato.
 3. **Tarjeta de un actuador.** Tiene además los mandos para manejarlo.
 
+La fila **Simulador** solo aparece sin placa. La fila **Gráficas** se explica en [Gráficas y registro](#gráficas-y-registro).
+
 Si no hay ningún elemento marcado en el inventario, la sección lo avisa:
 
 ![La sección Tarjetas sin ninguna tarjeta](imagenes/guia-visual/13-sin-tarjetas.png)
@@ -179,11 +249,13 @@ Si no hay ningún elemento marcado en el inventario, la sección lo avisa:
 
 1. **Nombre.** Púlsalo para cambiarlo.
 2. **Código** del elemento.
-3. **Color de fondo.**
-4. **Representación.** Icono, medidor, gráfica o últimos valores.
-5. **Alertas.** Crea avisos según el valor.
-6. **Dibujo** del dato.
-7. **Valor actual**, con su unidad.
+3. **Ampliar para el proyector.**
+4. **Color de fondo.**
+5. **Representación.** Icono, medidor, gráfica o últimos valores.
+6. **Alertas.** Crea avisos según el valor.
+7. **Dibujo** del dato.
+8. **Mandos del simulador.** Con una placa real no aparecen.
+9. **Valor actual**, con su unidad.
 
 ### Cambiar el nombre
 
@@ -214,7 +286,7 @@ El botón **Alertas** abre esta ventana. Cada sensor puede tener hasta tres.
 
 <p align="center"><img src="imagenes/guia-visual/21-alertas.png" width="440" alt="Ventana de alertas"></p>
 
-1. **Si el valor es.** La comparación: menor, mayor, igual, distinto…
+1. **Si el valor es.** La comparación: menor, mayor, igual, entre dos valores, fuera de ellos…
 2. **Valor** con el que se compara.
 3. **Icono** que se muestra.
 4. **Mensaje**, de hasta 60 letras.
@@ -226,6 +298,19 @@ El botón **Alertas** abre esta ventana. Cada sensor puede tener hasta tres.
 Si falta algo, la ventana lo dice y no se cierra. Cuando se cumple la condición, la alerta aparece en la tarjeta. El botón indica cuántas hay creadas.
 
 <p align="center"><img src="imagenes/guia-visual/22-alerta-error.png" width="330" alt="Error: falta el valor de la alerta"> <img src="imagenes/guia-visual/23-alerta-activa.png" width="270" alt="Tarjeta con una alerta activa"></p>
+
+### Calibrar un sensor
+
+Es del nivel avanzado. Convierte lo que da la placa en una unidad que se entienda, a partir de dos lecturas conocidas. Por ejemplo: la tierra seca da 200 y la tierra mojada, 800.
+
+<p align="center"><img src="imagenes/guia-visual/77-calibrar.png" width="380" alt="Ventana Calibrar"> <img src="imagenes/guia-visual/78-calibrada.png" width="230" alt="Tarjeta de un sensor calibrado, en tanto por ciento"></p>
+
+1. **Cuando la placa da.** El número que envía la placa.
+2. **El valor es.** Lo que significa ese número.
+3. **Usar la lectura de ahora.** Copia lo que mide el sensor en ese momento.
+4. **Unidad.**
+
+La página calcula los demás valores en línea recta. El cambio afecta a la tarjeta, las alertas, las reglas y los datos descargados. El formato técnico guarda también lo que midió la placa. Si el sensor ya tenía reglas, quedan en pausa para que revises sus números.
 
 ## Tarjetas de actuadores
 
@@ -263,14 +348,14 @@ El nombre, el color y la representación funcionan igual que en los sensores.
 <p align="center"><img src="imagenes/guia-visual/25-reglas.png" width="420" alt="Ventana de reglas"></p>
 
 1. **Sensor** que se vigila.
-2. **Comparación.**
+2. **Comparación.** Además de mayor y menor, hay «entre» y «fuera de», con dos valores.
 3. **Valor** con el que se compara.
 4. **Añadir regla.** Puede haber hasta tres.
 5. **Si se cumple.** Lo que se envía al actuador.
 6. **Si no se cumple.** Lo que se envía en el otro caso, o **No enviar nada**.
 7. **Guardar.** La tarjeta pasa al modo Reglas.
 
-La tarjeta muestra la regla con palabras. Un círculo relleno indica que la condición se cumple, y la línea en negrita es lo que se está enviando.
+La tarjeta muestra la regla con palabras, lo que mide el sensor y la hora del último cambio. Un círculo relleno indica que la condición se cumple, y la línea en negrita es lo que se está enviando.
 
 <p align="center"><img src="imagenes/guia-visual/26-regla-activa.png" width="300" alt="Tarjeta con una regla activa"></p>
 
@@ -288,6 +373,22 @@ Sin ninguna regla, el valor se envía siempre. Si en **Enviar** eliges **El valo
 
 <p align="center"><img src="imagenes/guia-visual/29-seguir-sensor.png" width="350" alt="Ventana para seguir un sensor"> <img src="imagenes/guia-visual/30-seguir-sensor-tarjeta.png" width="250" alt="Tarjeta que sigue a un sensor"></p>
 
+### Reglas del nivel avanzado
+
+Con el **Nivel** avanzado, la ventana de reglas tiene tres campos más:
+
+<p align="center"><img src="imagenes/guia-visual/79-regla-avanzada.png" width="330" alt="Ventana de reglas del nivel avanzado"></p>
+
+1. **Deja de cumplirse cuando baje a.** Evita que el actuador se encienda y se apague sin parar. En el ejemplo, el ventilador arranca con más de 27 °C y no se para hasta 24 °C.
+2. **Esperar antes de actuar.** La regla tiene que cumplirse todo ese tiempo, en segundos.
+3. **Duración del envío.** El valor se envía solo durante ese tiempo.
+
+Los tiempos los cuenta la página, así que dependen de que siga abierta.
+
+También hay comparaciones que reaccionan a un cambio: «pasa a pulsado», «pasa a sin pulsar», o que un número suba o baje más de lo que escribas. Con **Cambiar de encendido a apagado, y al revés**, un pulsador funciona como un interruptor: una pulsación enciende el LED y la siguiente lo apaga.
+
+<p align="center"><img src="imagenes/guia-visual/80-interruptor.png" width="380" alt="Regla que convierte un pulsador en interruptor"></p>
+
 ### Si falla el sensor de una regla
 
 Cuando el sensor deja de dar datos durante tres lecturas y al menos 5 segundos, la página para los motores, las bombas, los relés, los zumbadores y los actuadores genéricos que dependen de él. La regla sigue sola cuando vuelve el dato.
@@ -303,6 +404,77 @@ Así quedan las tarjetas después de pulsar **Parar todo**:
 
 <p align="center"><img src="imagenes/guia-visual/31-parada.png" width="560" alt="Las tarjetas con las reglas en pausa"></p>
 
+## Gráficas y registro
+
+![Mandos de las gráficas](imagenes/guia-visual/82-barra-graficas.png)
+
+1. **Gráficas.** Muestran todas las medidas, los últimos 5 minutos o el último minuto.
+2. **Pausar gráficas.** Las congela para verlas con calma. La página sigue midiendo.
+3. **Marcar ahora.** Señala un momento con un texto.
+4. **Comparar.** Junta varios elementos.
+5. **Eventos.** Lista lo que ha pasado.
+6. **Ordenar tarjetas.** Se explica en [Para la clase](#para-la-clase).
+
+### Estadística e imagen
+
+Con la vista **Gráfica**, la tarjeta añade dos cosas:
+
+<p align="center"><img src="imagenes/guia-visual/83-grafica.png" width="300" alt="Tarjeta con gráfica, estadística y una marca"></p>
+
+1. **Mínimo, máximo, media y número de medidas** de lo que se ve en la gráfica. El nivel avanzado añade la mediana, la desviación típica y el tiempo activo de los sensores digitales.
+2. **Guardar imagen.** Descarga la gráfica en PNG, con el nombre, la unidad, la fecha y las marcas. Sirve para un informe.
+
+### Marcar un momento
+
+Escribe qué acaba de pasar. La marca sale como una línea de puntos en las gráficas y se guarda en la columna de notas de los formatos «con nombres» y «técnico».
+
+<p align="center"><img src="imagenes/guia-visual/81-marcar.png" width="400" alt="Ventana Marcar ahora"></p>
+
+### Comparar
+
+Elige hasta cuatro sensores o actuadores. Los que tienen la misma unidad comparten gráfica; los demás van debajo, con el mismo tiempo.
+
+<p align="center"><img src="imagenes/guia-visual/84-elegir-comparar.png" width="400" alt="Elegir qué se compara"></p>
+
+![Comparación de dos temperaturas y un LED](imagenes/guia-visual/85-comparacion.png)
+
+Pasa el ratón o el dedo por encima para leer los valores de un mismo momento.
+
+### Eventos
+
+Guarda los últimos 500: cambios de las reglas y su motivo, alertas, cambios a mano, paradas, marcas y cortes. Ayuda a entender por qué se ha encendido algo. Se descargan en un CSV aparte.
+
+<p align="center"><img src="imagenes/guia-visual/86-eventos.png" width="420" alt="Ventana Eventos"></p>
+
+## Para la clase
+
+### Ordenar las tarjetas
+
+Pulsa **Ordenar tarjetas** y cada una muestra estos mandos. Al acabar, pulsa otra vez el mismo botón.
+
+<p align="center"><img src="imagenes/guia-visual/87-ordenar.png" width="480" alt="Dos tarjetas con los mandos para ordenarlas"></p>
+
+1. **Arrastrar**, con el ratón o con el dedo.
+2. **Antes.** La adelanta un puesto.
+3. **Después.** La atrasa un puesto.
+4. **Fijar.** La deja siempre al principio.
+
+El orden se guarda en el equipo y en el archivo de control.
+
+### Ver una tarjeta en el proyector
+
+El botón de las cuatro esquinas amplía la tarjeta a pantalla completa, con el valor y la gráfica en grande. Se sale con Escape o con **Cerrar**.
+
+![Una tarjeta ampliada para el proyector](imagenes/guia-visual/88-proyector.png)
+
+### Hoja con QR
+
+Prepara una hoja para cada placa. Con la cámara, una tableta o un móvil se une a la WiFi sin escribir nada. Después hay que abrir la página, que debe estar guardada en ese equipo, y conectar con los datos de la hoja.
+
+<p align="center"><img src="imagenes/guia-visual/89-hoja-datos.png" width="330" alt="Ventana para rellenar la hoja"> <img src="imagenes/guia-visual/90-hoja-impresa.png" width="290" alt="La hoja impresa"></p>
+
+Escribe el nombre y la contraseña de la red a la que se une la placa, o de la que crea ella. La contraseña y la clave quedan a la vista en el papel, y la página no las guarda. La micro:bit no tiene WiFi, así que no usa esta hoja.
+
 ## Guardar y recuperar el trabajo
 
 ### Descargar datos
@@ -314,7 +486,7 @@ Crea un archivo CSV con las lecturas guardadas. Hay una fila por lectura y una c
 | Formato | Separador | Decimales | Para qué |
 | --- | --- | --- | --- |
 | Hoja de cálculo, con códigos | Punto y coma | Coma: 27,4 | Excel o LibreOffice en español, y el visualizador de la situación de aprendizaje 5 |
-| Hoja de cálculo, con nombres | Punto y coma | Coma: 27,4 | Lo mismo, con el nombre de cada tarjeta, su unidad y los cortes de comunicación en la columna Notas |
+| Hoja de cálculo, con nombres | Punto y coma | Coma: 27,4 | Lo mismo, con el nombre de cada tarjeta, su unidad, los cortes de comunicación y las marcas en la columna Notas |
 | Técnico, para programas | Coma | Punto: 27.4 | Python, Processing y otros programas |
 
 El primer formato queda así:
@@ -333,9 +505,11 @@ Al reconectar la misma placa se conservan las medidas. Si conectas otra y hay me
 
 ### Descargar y cargar el control
 
-**Descargar control** guarda qué elementos se muestran, sus nombres, colores, representaciones, alertas y reglas. También el tiempo de muestreo y el número de registros. **Cargar control** lo recupera, con la placa conectada o sin ella. Si trae reglas, esperan en pausa hasta que pulses **Activar las reglas**.
+**Descargar control** guarda qué elementos se muestran y en qué orden, sus nombres, colores, representaciones, alertas, reglas y calibraciones. También el tiempo de muestreo y el número de registros. **Cargar control** lo recupera, con la placa conectada o sin ella. Si trae reglas, esperan en pausa hasta que pulses **Activar las reglas**.
 
 ![Mensaje de control cargado](imagenes/guia-visual/32-control-cargado.png)
+
+Los controles de la 1.0 y la 1.1 se abren en la 1.2. Al revés no: la 1.1 avisa de que el archivo es más nuevo.
 
 El control solo sirve para la misma clase de placa:
 
@@ -375,7 +549,7 @@ La página se adapta a la pantalla. Las tarjetas se colocan una debajo de otra y
 
 <p align="center"><img src="imagenes/guia-visual/60-movil-conexion.png" width="200" alt="Conexión en el móvil"> <img src="imagenes/guia-visual/61-movil-inventario.png" width="200" alt="Inventario en el móvil"> <img src="imagenes/guia-visual/62-movil-tarjetas.png" width="200" alt="Tarjetas en el móvil"></p>
 
-Desde el móvil o la tableta se conecta por WiFi. El USB solo puede funcionar con Android 17 o posterior, y si el fabricante lo permite.
+Desde el móvil o la tableta se conecta por WiFi o, en Android, también por Bluetooth. El USB solo puede funcionar con Android 17 o posterior, y si el fabricante lo permite.
 
 ## Galería de dibujos
 

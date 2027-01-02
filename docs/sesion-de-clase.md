@@ -17,7 +17,7 @@ Propuesta: tres equipos de tres o cuatro alumnos, uno por placa.
 - [ ] Instalar en el IDE de Arduino la placa y la biblioteca PanelIoT
 - [ ] Dar a cada placa un nombre y una clave distintos, y otro nombre de red a las que crean su WiFi
 - [ ] Pulsar «Empezar de cero» en los ordenadores que haya usado otro grupo
-- [ ] Si hay tabletas Android, conectarlas por WiFi
+- [ ] Si hay tabletas, imprimir la «Hoja con QR» de cada placa con WiFi
 - [ ] Dejar una placa de reserva con el programa ya cargado
 
 Las instrucciones de cada placa están en la [guía de las placas](guia-placas.md).
@@ -30,7 +30,7 @@ Las instrucciones de cada placa están en la [guía de las placas](guia-placas.m
 4. **Sensores (10 minutos).** Ponen nombre a las tarjetas, cambian la vista y crean una alerta.
 5. **Actuadores (10 minutos).** Prueban el actuador a mano y crean la regla de su reto.
 6. **Guardar (5 minutos).** Descargan el control y los datos. Vuelven a abrir la página, cargan el control y pulsan «Activar las reglas».
-7. **Puesta en común (5 minutos).** Cada equipo dice qué le costó más.
+7. **Puesta en común (5 minutos).** Amplía una tarjeta de cada equipo en el proyector; por WiFi puedes verla desde tu equipo con «Solo mirar». Cada equipo dice qué le costó más.
 
 Si un equipo se atasca más de cinco minutos, dale la placa de reserva y anota en qué paso ocurrió.
 
@@ -50,7 +50,7 @@ Escribe sí, no o con ayuda.
 | El control se recupera al cargarlo |  |  |  |
 | El CSV se abre bien en la hoja de cálculo |  |  |  |
 | Sigue conectado después de 15 minutos |  |  |  |
-| Funciona desde la tableta Android |  | No tiene WiFi |  |
+| Funciona desde la tableta Android, por WiFi o Bluetooth |  |  |  |
 
 ### Módulos que conviene mirar
 
