@@ -284,7 +284,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 @media print{
  body.imprime{background:#fff}
  body.imprime>*{display:none!important}
- body.imprime>#hoja{display:block!important;color:#000;font-size:15pt;line-height:1.45}
+ body.imprime>#hoja{display:block!important;page:hoja;box-sizing:border-box;margin:0;padding:1cm;-webkit-box-decoration-break:clone;box-decoration-break:clone;color:#000;font-size:15pt;line-height:1.45}
  #hoja h1{margin:0 0 6mm;font-size:34pt;line-height:1.1;overflow-wrap:anywhere}
  #hoja h2{margin:7mm 0 2mm;font-size:18pt}
  #hoja .qr{display:flex;align-items:center;gap:10mm}
@@ -293,7 +293,8 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
  #hoja dt{color:#333}
  #hoja dd{margin:0;font:700 17pt ui-monospace,"Cascadia Mono","Ubuntu Mono",monospace;overflow-wrap:anywhere}
  #hoja p{margin:2mm 0}
- @page{margin:16mm}
+ /* El margen va en la hoja: así sale igual aunque en la impresora se elija «Márgenes: ninguno». */
+ @page hoja{margin:0}
 }
 </style>
 </head>

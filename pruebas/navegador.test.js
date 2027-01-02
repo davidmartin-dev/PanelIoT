@@ -488,7 +488,9 @@ prueba("hoja con QR: se imprime sola y no guarda la contraseña", async p => {
   await p.emulateMedia({media: "print"});
   const texto = await p.locator("body").innerText(); ok.match(texto, /Grupo <3>/); ok.match(texto, /secreta-88/); ok.match(texto, /192\.168\.4\.1/); ok.doesNotMatch(texto, /Inventario|Conectar\n/);
   if (process.env.CAPTURAS) { await p.setViewportSize({width: 680, height: 960}); await p.screenshot({path: process.env.CAPTURAS + "/hoja.png"}); }
-  const hojas = (await p.pdf({format: "A4"})).toString("latin1").match(/\/Type\s*\/Page\b/g).length; ok.equal(hojas, 1);
+  ok.equal(await p.evaluate(() => getComputedStyle($("hoja")).padding), "37.7953px");
+  const pdf = await p.pdf({format: "A4", preferCSSPageSize: true}); if (process.env.CAPTURAS) require("fs").writeFileSync(process.env.CAPTURAS + "/hoja.pdf", pdf);
+  const hojas = pdf.toString("latin1").match(/\/Type\s*\/Page\b/g).length; ok.equal(hojas, 1);
   await p.clock.fastForward(61000); ok.equal(await p.textContent("#hoja"), "");
   ok.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /secreta/);
   await p.emulateMedia({media: null}); await p.selectOption("#placa", "M"); ok.ok(await p.locator("#hojaQr").isHidden(), "la micro:bit no tiene WiFi");
