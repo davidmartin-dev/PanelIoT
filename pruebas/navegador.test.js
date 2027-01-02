@@ -214,7 +214,7 @@ prueba("se ve el nombre de la placa, y una pulsación corta llega al registro", 
 
 prueba("empezar de cero borra las medidas o todo", async p => {
   await guardado(p, {placa: "A", tarjetas: {ATEMP1: {nombre: "De otro grupo"}}}); await p.reload(); await conecta(p); await p.waitForFunction(() => est.registros.length > 2);
-  await p.click("#deCero"); await p.click("#ventana [data-que=medidas]"); await p.getByText("Medidas borradas").waitFor();
+  await p.click("#deCero"); await p.click("#ventana [data-que=medidas]"); await p.getByText("Medidas y eventos borrados").waitFor();
   ok.ok(await p.evaluate(() => est.registros.length < 3)); ok.equal(await carta(p, "ATEMP1").locator(".t-nombre").textContent(), "De otro grupo");
   await p.click("#deCero"); await Promise.all([p.waitForEvent("load"), p.click("#ventana [data-que=todo]")]);
   ok.equal(await p.evaluate(() => localStorage.getItem("panel-iot-escolar")), null); ok.equal(await p.inputValue("#muestreo"), "2");
@@ -397,4 +397,50 @@ prueba("un CSV se reproduce a su ritmo y las reglas usan su hora", async p => {
   ok.deepEqual(await p.evaluate(t0 => [est.registros.length, (est.ultimo.ALEDM1.t - t0) / 1000, est.registros.at(-1).t - t0], t0), [12, 12, 22000]);
   await espera(p, "ALEDM1", "1"); ok.ok(await p.locator("#reproduce").isDisabled());
   await p.click("#otraVez"); await p.getByText("Medida 1 de 12").waitFor(); ok.equal(await p.evaluate(() => est.registros.length), 1);
+});
+
+prueba("gráficas: estadística, intervalo, pausa, marca, comparación e imagen", async p => {
+  await conecta(p);
+  await p.evaluate(() => { est.registros = [...Array.from({length: 80}, (_, i) => ({t: Date.now() - 400000 + i * 4500, v: {...est.registros[0].v, ATEMP1: String(20 + i % 5)}})), ...est.registros]; });
+  const t = carta(p, "ATEMP1"), medidas = async () => +/Medidas ([\d.]+)/.exec(await t.locator(".t-datos").textContent())[1];
+  await t.locator(".t-ctrl select").selectOption("grafica");
+  ok.match(await t.locator(".t-datos").textContent(), /Mín\. \d.*Máx\. \d.*Media \d/); ok.ok(await medidas() > 80);
+  ok.doesNotMatch(await t.locator(".t-datos").textContent(), /Mediana/);
+  await p.selectOption("#nivel", "avanzado"); ok.match(await t.locator(".t-datos").textContent(), /Mediana.*Desv\. típica/);
+  await p.selectOption("#intervalo", "60"); ok.ok(await medidas() < 40);
+  await p.click("#pausaGrafica");
+  const n = await medidas(), total = await p.evaluate(() => est.registros.length);
+  await p.waitForFunction(x => est.registros.length > x + 1, total); ok.equal(await medidas(), n, "en pausa no cambia, aunque se siga midiendo");
+  await p.click("#pausaGrafica"); await p.waitForFunction(() => !est.foto);
+  await p.click("#marcaAhora"); await p.click("#ventana .principal"); ok.match(await p.textContent("#ventana .error"), /Escribe/);
+  await p.fill("#textoMarca", "<b>Abrimos</b>"); await p.keyboard.press("Enter");
+  await t.locator(".senal").waitFor({state: "attached"}); ok.match(await t.locator(".senala").textContent(), /<b>Abrimos/);
+  await p.click("#compara");
+  for (const c of ["ATEMP1", "AHUME1", "APULS1", "ALEDM1"]) await p.check(`#ventana [value=${c}]`);
+  ok.ok(await p.locator("#ventana [value=ALUZA1], #ventana .elige input:not(:checked)").first().isDisabled());
+  await p.click("#ventana .principal");
+  ok.equal(await p.locator("#comparada .nombre").count(), 4);
+  await p.locator("#comparada svg").focus(); await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft");
+  ok.match(await p.textContent("#comparada .momento"), /\d:\d\d:\d\d/);
+  for (const boton of ["#imagenComparar", ".tarjeta[data-c=ATEMP1] .t-imagen"]) {
+    const [d] = await Promise.all([p.waitForEvent("download"), p.click(boton)]), b = fs.readFileSync(await d.path());
+    ok.match(d.suggestedFilename(), /^(comparacion|grafica-ATEMP1)-arduino-.*\.png$/); ok.equal(b.toString("latin1", 1, 4), "PNG"); ok.equal(b.readUInt32BE(16), 1520);
+    if (process.env.CAPTURAS) fs.copyFileSync(await d.path(), `${process.env.CAPTURAS}/${d.suggestedFilename().split("-arduino")[0]}.png`);
+  }
+  if (process.env.CAPTURAS) { await p.locator("#s3").screenshot({path: process.env.CAPTURAS + "/s3.png", clip: undefined}); await p.setViewportSize({width: 375, height: 800}); await p.waitForTimeout(700); await p.locator("#comparada").screenshot({path: process.env.CAPTURAS + "/movil.png"}); ok.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
+  // La elección se recuerda al volver a abrir la página.
+  await p.evaluate(() => { est.sinBajar = false; }); await p.reload(); await conecta(p); await p.waitForFunction(() => est.registros.length > 1);
+  await p.locator("#comparada .nombre").first().waitFor(); ok.equal(await p.locator("#comparada .nombre").count(), 4); ok.equal(await p.inputValue("#intervalo"), "60");
+  await p.click("#quitaComparar"); ok.ok(await p.locator("#comparada").isHidden());
+});
+
+prueba("eventos: a mano, parada y descarga", async p => {
+  await conecta(p);
+  await carta(p, "ALEDM1").locator("[role=switch]").check(); await p.click("#parar");
+  await p.click("#verEventos");
+  const texto = await p.textContent("#ventana tbody");
+  ok.match(texto, /Parar todo.*encendido.*A mano.*Conectado|Parar todo.*encendido.*A mano/s);
+  const [d] = await Promise.all([p.waitForEvent("download"), p.click("#bajaEventos")]);
+  ok.match(d.suggestedFilename(), /^eventos-arduino/); ok.match(fs.readFileSync(await d.path(), "utf8"), /;Parar todo;A mano\r\n/);
+  if (process.env.CAPTURAS) await p.locator("#ventana").screenshot({path: process.env.CAPTURAS + "/eventos.png"});
 });

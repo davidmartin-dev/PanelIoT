@@ -74,15 +74,23 @@ $("velocidad").onchange = () => { if (est.enlace?.filas) est.enlace.velocidad = 
 $("otraVez").onclick = repiteArchivo;
 $("muda").onchange = $("ruido").onchange = ev => { est.enlace.averias[ev.target.id] = ev.target.checked; };
 $("automatico").onclick = () => { est.enlace.mano = {}; est.enlace.averias = {sinDato: new Set(), muda: false, ruido: false}; pintaBarraSimulador(); despierta(); actualizaTarjetas(); };
-$("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); pintaParada(); actualizaTarjetas(); };
+$("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); anotaEvento("Parar todo", "A mano"); pintaParada(); actualizaTarjetas(); };
 $("pausar").onclick = () => {
   est.parado = !est.parado;
+  anotaEvento(est.parado ? "Reglas en pausa" : "Reglas activadas", "A mano");
   if (!est.parado) { olvida(); despierta(); }
   pintaParada(); actualizaTarjetas();
 };
 $("placa").onchange = $("modo").onchange = $("kit").onchange = $("escenario").onchange = () => { adapta(); guarda(); };
 $("ip").onchange = $("prefijo").onchange = guarda;
-$("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); };
+$("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); actualizaTarjetas(); };
+$("intervalo").onchange = () => { guarda(); actualizaTarjetas(); };
+$("pausaGrafica").onclick = () => { est.foto = est.foto ? null : [...est.registros]; pintaBarraGraficas(); actualizaTarjetas(); };
+$("marcaAhora").onclick = abreMarca;
+$("compara").onclick = $("cambiaComparar").onclick = abreComparar;
+$("quitaComparar").onclick = () => { est.comparar = est.comparar.filter(c => c[0] !== est.placa); guarda(); pintaComparacion(); $("compara").focus(); };
+$("imagenComparar").onclick = imagenComparacion;
+$("verEventos").onclick = abreEventos;
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
 $("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };

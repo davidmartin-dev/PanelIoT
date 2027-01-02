@@ -66,9 +66,11 @@
 <div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todo</button><button type="button" id="pausar" hidden>Pausar las reglas</button><span id="textoParada" role="status"></span></div>
 <div id="barraSim" class="barra3" hidden><b>Simulador</b><label class="casilla"><input type="checkbox" id="muda">La placa no contesta</label><label class="casilla"><input type="checkbox" id="ruido">Lecturas con ruido</label><button type="button" id="automatico">Todo en automático</button></div>
 <div id="barraCsv" class="barra3" hidden><button type="button" id="reproduce" class="principal">Reproducir</button><button type="button" id="unPaso">Avanzar una medida</button><button type="button" id="otraVez">Desde el principio</button><label class="casilla">Velocidad<select id="velocidad"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></label><span id="dondeVa"></span></div>
+<div id="barraGraf" class="barra3"><label class="casilla">Gráficas<select id="intervalo"><option value="">Todas las medidas</option><option value="60">Último minuto</option><option value="300">Últimos 5 minutos</option></select></label><button type="button" id="pausaGrafica" aria-pressed="false">Pausar gráficas</button><button type="button" id="marcaAhora">Marcar ahora</button><button type="button" id="compara">Comparar</button><button type="button" id="verEventos">Eventos</button><span id="textoGraf" role="status"></span></div>
 <p id="lleno" class="nota-aviso" role="status" hidden></p>
 <div id="c3" class="cuerpo">
 <p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
+<article id="comparada" class="comparada" aria-labelledby="tcomp" hidden><div class="t-cab"><h3 id="tcomp">Comparación</h3><div class="t-ctrl"><button type="button" id="cambiaComparar">Cambiar</button><button type="button" id="imagenComparar">Guardar imagen</button><button type="button" id="quitaComparar">Quitar</button></div></div><div class="t-vista"></div></article>
 <div id="tarjetas"></div>
 </div>
 </section>
@@ -98,6 +100,7 @@
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
 <li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED». El nivel avanzado añade calibración, tiempos y cambios.</li>
 <li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas, en tres formatos.</li>
+<li><strong>Analiza.</strong> Pon una tarjeta en vista de gráfica para ver el mínimo, el máximo y la media. «Comparar» junta hasta cuatro elementos, «Marcar ahora» señala un momento y «Eventos» explica qué ha pasado y por qué.</li>
 </ol>
 <h3>Si algo falla</h3>
 <ul>
@@ -144,8 +147,10 @@
 @@js/estado.js@@
 @@js/pantalla.js@@
 @@js/tarjetas.js@@
+@@js/graficas.js@@
 @@js/reglas.js@@
 @@js/actuadores.js@@
+@@js/eventos.js@@
 @@js/archivos.js@@
 @@js/acciones.js@@
 </script>

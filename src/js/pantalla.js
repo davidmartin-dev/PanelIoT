@@ -58,15 +58,12 @@ function pintaInventario() {
 
 const PULSABLES = ["PULS", "BOTA", "BOTB", "JARR", "JABA", "JIZQ", "JDER", "JCEN", "JOYB", "LOGO", "TACT", "FCAR"];
 const palabra = (e, v) => (e.tipo === "A" ? ["encendido", "apagado"] : PULSABLES.includes(e.abr) ? ["pulsado", "sin pulsar"] : ["detectado", "no detectado"])[v === "1" ? 0 : 1];
+const esColor = (e, v) => e.clase === "c" && /^[0-9a-f]{6}$/i.test(v);
+const comoTexto = (e, v) => v === undefined || v === "" ? (e.tipo === "A" && v === "" ? "vacío" : "sin dato") : e.clase === "d" ? `${v} · ${palabra(e, v)}` : esColor(e, v) ? "#" + v.toUpperCase()
+  : e.clase === "n" && isFinite(v) ? (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (unidadDe(e) ? " " + unidadDe(e) : "") : v;
 function escribeValor(td, e, v) {
-  td.textContent = "";
-  if (v === undefined || v === "") { td.textContent = e.tipo === "A" && v === "" ? "vacío" : "sin dato"; return; }
-  if (e.clase === "d") td.textContent = `${v} · ${palabra(e, v)}`;
-  else if (e.clase === "c" && /^[0-9a-f]{6}$/i.test(v)) {
-    const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v;
-    td.append(m, "#" + v.toUpperCase());
-  } else if (e.clase === "n" && v !== "" && isFinite(v)) td.textContent = (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (unidadDe(e) ? " " + unidadDe(e) : "");
-  else td.textContent = v;
+  td.textContent = comoTexto(e, v);
+  if (esColor(e, v)) { const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v; td.prepend(m); }
 }
 
 function pintaValores() {
@@ -162,8 +159,8 @@ const avanzado = () => $("nivel").value === "avanzado";
 /* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
-  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
-  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
+  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], comparar: est.comparar, plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel", "intervalo"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
 function recupera() {
@@ -172,12 +169,13 @@ function recupera() {
   if (!d || typeof d !== "object") return;
   // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
   if (!d.version && d.registros === "100") delete d.registros;
-  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel", "intervalo"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;
   }
   if (Array.isArray(d.plegados)) for (const b of document.querySelectorAll(".plegar")) if (d.plegados.includes(b.getAttribute("aria-controls"))) pliega(b, false);
   if (d.tarjetas && typeof d.tarjetas === "object") for (const [c, t] of Object.entries(d.tarjetas)) if (FORMATO.test(c)) est.tarjetas[c] = limpiaTarjeta(t);
+  est.comparar = limpiaComparar(d.comparar);
   if (Array.isArray(d.ocultos)) est.ocultos = new Set(d.ocultos.filter(c => FORMATO.test(c)));
 }
 
