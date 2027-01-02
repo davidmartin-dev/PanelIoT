@@ -163,7 +163,7 @@ prueba("el registro avisa antes de llenarse, y parte de 1000", async p => {
 
 /* Una placa de mentira en la red: 192.168.4.1. */
 async function conRed(p, inventario) {
-  await p.route("http://192.168.4.1/**", r => r.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, body: r.request().url().includes("inventario") ? inventario.lista : inventario.lista.split(",").map(c => c + "=1").join(",")}));
+  await p.route("http://192.168.4.1/**", r => r.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, body: r.request().url().includes("info") && inventario.info ? inventario.info : r.request().url().includes("inventario") ? inventario.lista : inventario.lista.split(",").map(c => c + "=1").join(",")}));
   await p.selectOption("#modo", "red"); await p.selectOption("#muestreo", "0.5"); await p.fill("#ip", "192.168.4.1");
   await p.click("#conectar"); await p.waitForFunction(() => est.registros.length > 1);
 }
@@ -183,6 +183,25 @@ prueba("al reconectar se conservan las medidas, y con otra placa se pregunta", a
   // Al cerrar la página con medidas sin descargar, el navegador pregunta.
   const aviso = p.waitForEvent("dialog"); p.close({runBeforeUnload: true}).catch(() => {});
   const a = await aviso; ok.equal(a.type(), "beforeunload"); await a.dismiss();
+});
+
+prueba("se ve el nombre de la placa, y una pulsación corta llega al registro", async p => {
+  const inv = {lista: "APULS1,ALEDM1", info: "NOMBRE=Grupo%203,VERSION=1.1.0"};
+  await conRed(p, inv);
+  await p.getByText("Conectado: Arduino UNO R4 WiFi · Grupo 3").waitFor();
+  ok.equal(await p.getByText("anterior a la versión 1.1").count(), 0);
+  // La placa da el 1 una sola vez, en una lectura adelantada por un cambio a mano.
+  await p.selectOption("#muestreo", "2"); await p.waitForTimeout(600);
+  const r = await p.evaluate(async () => {
+    const pide = est.enlace.pide.bind(est.enlace), n = est.registros.length; let veces = 0;
+    est.enlace.pide = async o => { await pide(o); return `APULS1=${veces++ ? 0 : 1},ALEDM1=0`; };
+    est.ritmo = performance.now(); despierta();
+    while (est.registros.length === n) await new Promise(r => setTimeout(r, 20));
+    return {veces, v: est.registros.at(-1).v.APULS1, ahora: est.valores.APULS1};
+  });
+  ok.ok(r.veces >= 2); ok.equal(r.v, "1"); ok.equal(r.ahora, "0");
+  await p.click("#desconectar"); delete inv.info; await p.click("#conectar");
+  await p.getByText("anterior a la versión 1.1").waitFor();
 });
 
 prueba("empezar de cero borra las medidas o todo", async p => {

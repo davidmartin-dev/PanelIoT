@@ -131,7 +131,12 @@ namespace panelIoT {
         lee: () => string            // valor actual, ya codificado
         aplica: (v: string) => void  // null en los sensores
     }
+    const VERSION = "1.1.0"
     const lista: Elemento[] = []
+    // Si la página calla, estos actuadores se paran. Los LED, los servos y las pantallas se quedan como están.
+    const PARAN = ["MOTO", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "REPR", "ADIG", "AANA"]
+    const siguen: string[] = []
+    let nombre = ""
     let ultimaPeticion = 0
     let empezado = false
 
@@ -151,6 +156,19 @@ namespace panelIoT {
             return
         }
         lista.push({ codigo: codigo, lee: lee, aplica: aplica })
+    }
+    // Sensor de dos estados: recuerda si ha estado activo desde la última lectura, para no perder una pulsación corta.
+    const activos: (() => boolean)[] = []
+    const vistos: boolean[] = []
+    function digital(codigo: string, activo: () => boolean): void {
+        const k = activos.length
+        activos.push(activo)
+        vistos.push(false)
+        declara(codigo, () => {
+            const si = vistos[k] || activo()
+            vistos[k] = false
+            return si ? "1" : "0"
+        }, null)
     }
     // Actuador que recuerda su último valor numérico.
     function numerico(codigo: string, minimo: number, maximo: number, accion: (n: number) => void): void {
@@ -209,7 +227,9 @@ namespace panelIoT {
     export function responde(peticion: string): string {
         const corte = peticion.indexOf("?")
         const orden = corte >= 0 ? peticion.substr(0, corte) : peticion
+        if (orden == "info") return "NOMBRE=" + codifica(nombre) + ",VERSION=" + VERSION
         ultimaPeticion = input.runningTime()
+        for (let i = 0; i < vistos.length && orden == "inventario"; i++) vistos[i] = false   // lo anterior a la conexión no cuenta
         if (orden == "inventario") return lista.map(e => e.codigo).join(",")
         if (orden != "datos") return "ERROR=ORDEN"
         if (corte >= 0) for (let par of peticion.substr(corte + 1).split("&")) {
@@ -242,6 +262,30 @@ namespace panelIoT {
                 basic.pause(500)
             }
         })
+        control.inBackground(function () {
+            while (true) {
+                for (let i = 0; i < activos.length; i++) if (activos[i]()) vistos[i] = true
+                basic.pause(20)
+            }
+        })
+    }
+
+    /**
+     * Pone nombre a la placa para distinguirla de las demás, por ejemplo Grupo 3.
+     */
+    //% blockId=panel_nombre block="llamar a esta placa %texto"
+    //% group="Empezar" weight=90 texto.defl="Grupo 1"
+    export function ponNombre(texto: string): void {
+        nombre = texto.substr(0, 20)
+    }
+
+    /**
+     * Si la página deja de preguntar 15 segundos, los motores, las bombas, los relés, los zumbadores, los tonos y los genéricos se paran. Con este bloque, el actuador elegido sigue como está.
+     */
+    //% blockId=panel_mantiene block="no parar %codigo si se corta la conexión"
+    //% group="A tu manera" weight=10 codigo.defl="MADIG1" advanced=true
+    export function mantiene(codigo: string): void {
+        siguen.push(codigo)
     }
 
     /**
@@ -251,9 +295,9 @@ namespace panelIoT {
     //% group="En la placa" weight=90
     export function anadeIntegrado(que: Integrado): void {
         switch (que) {
-            case Integrado.BotonA: declara("MBOTA1", () => input.buttonIsPressed(Button.A) ? "1" : "0", null); break
-            case Integrado.BotonB: declara("MBOTB1", () => input.buttonIsPressed(Button.B) ? "1" : "0", null); break
-            case Integrado.Logo: declara("MLOGO1", () => input.logoIsPressed() ? "1" : "0", null); break
+            case Integrado.BotonA: digital("MBOTA1", () => input.buttonIsPressed(Button.A)); break
+            case Integrado.BotonB: digital("MBOTB1", () => input.buttonIsPressed(Button.B)); break
+            case Integrado.Logo: digital("MLOGO1", () => input.logoIsPressed()); break
             case Integrado.Luz: declara("MLUZI1", () => "" + input.lightLevel(), null); break
             case Integrado.Sonido: declara("MSONI1", () => "" + input.soundLevel(), null); break
             case Integrado.Temperatura: declara("MTEMI1", () => "" + input.temperature(), null); break
@@ -332,7 +376,7 @@ namespace panelIoT {
         const abreviatura = ["BARR", "TACT", "HALL", "SLIN", "OBST", "MOVI", "LLAD", "FCAR", "REED", "JOYB", "SDIG"][modulo]
         // Estos tres módulos dan 0 al detectar, según los programas del manual del kit.
         const alReves = modulo == SensorDigital.Siguelineas || modulo == SensorDigital.Llama || modulo == SensorDigital.Reed
-        declara("M" + abreviatura + numero, () => (pins.digitalReadPin(pin) == 1) != alReves ? "1" : "0", null)
+        digital("M" + abreviatura + numero, () => (pins.digitalReadPin(pin) == 1) != alReves)
     }
 
     /**
@@ -562,10 +606,14 @@ namespace panelIoT {
         pulso(canal + 1, tanto > 0 ? fuerza : 0)
         pulso(canal, tanto < 0 ? fuerza : 0)
     }
-    // Si la página deja de preguntar, los motores y las bombas se paran. El muestreo más lento es de 10 segundos.
+    // Si la página deja de preguntar, se para lo que puede dar problemas. El muestreo más lento es de 10 segundos.
     function vigila(): void {
         if (input.runningTime() - ultimaPeticion < 15000) return
-        for (let m = 1; m <= 4; m++) if (motores[m - 1] != 0) mueve(m, 0)
+        for (let e of lista) {
+            if (!e.aplica || PARAN.indexOf(e.codigo.substr(1, 4)) < 0 || siguen.indexOf(e.codigo) >= 0) continue
+            const v = e.lee()
+            if (v != "0" && v != "") e.aplica("0")
+        }
     }
 
     /**

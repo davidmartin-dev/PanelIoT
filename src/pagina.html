@@ -20,7 +20,7 @@
 <label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
 <label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="sim">Simulador, sin placa</option></select></label>
 <label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
-<label data-solo="red">Clave de seguridad<input id="clave" maxlength="6" autocomplete="off" placeholder="De 0 a 6 caracteres"></label>
+<label data-solo="red">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>

@@ -9,7 +9,8 @@
 #define RED_PROPIA 0               // 0 = se une a la WiFi RED. 1 = la placa crea la WiFi RED (IP 192.168.4.1)
 const char RED[]        = "";      // nombre de la WiFi (2,4 GHz). Vacio = solo USB. Red propia: uno distinto por placa (vacio = Arduino-IoT)
 const char CONTRASENA[] = "";      // contrasena de la WiFi. En la red propia, 8 caracteres o mas (si no, 12345678)
-const char CLAVE[]      = "1234";  // clave del panel, de 0 a 6 caracteres
+const char CLAVE[]      = "1234";  // clave del panel, de 0 a 20 caracteres. Mejor una distinta por grupo
+const char NOMBRE[]     = "";      // nombre de esta placa, hasta 20 caracteres. Por ejemplo: Grupo 3
 // ----------------------------------------
 
 PanelIoT panel;
@@ -31,6 +32,9 @@ void setup() {
   panel.actuadorDigital("AADIG1", 4);
   panel.actuadorPWM("AAANA1", 5);        // pines 3, 5, 6 y 9
   panel.actuador("AAANA2", moverAlgo);
+  // Si la pagina calla 15 segundos, los genericos se paran. Para que uno siga como esta:
+  // panel.mantiene("AADIG1");
+  panel.nombre(NOMBRE);
   panel.empieza(RED, CONTRASENA, CLAVE, RED_PROPIA);
 }
 

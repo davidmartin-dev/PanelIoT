@@ -22,10 +22,20 @@ Medidas:
 - «Descargar datos» ofrece tres formatos. El de siempre no cambia.
 - La página sigue midiendo cuando está oculta, y la pantalla no se apaga con una placa conectada.
 
+Placas:
+
+- Si la página calla 15 segundos, las tres placas paran motores, bombas, relés, zumbadores, tonos y genéricos. Antes, Arduino no paraba nada. Se puede excluir un actuador.
+- Una pulsación corta entre dos lecturas ya no se pierde.
+- Cada placa puede tener un nombre, que se ve al conectar y al buscar placas.
+- La clave admite hasta 20 caracteres, y la contraseña de la red propia del CyberPi se puede cambiar.
+- Arduino y micro:bit tienen programas que contestan también por Bluetooth, preparados para la versión 1.2 de la página.
+- La página sigue funcionando con los programas 1.0.1.
+
 Por dentro:
 
 - El código de la página está dividido en archivos, en `src/`. `panel-iot.html` sigue siendo un único archivo.
 - Pruebas automáticas de las reglas, las respuestas de las placas, los archivos y la página completa.
+- Pruebas de los programas de las placas, ejecutados en el ordenador.
 - Prueba de Bluetooth para las tres placas, aparte de la página.
 
 ## Documentación (31 de diciembre de 2026)

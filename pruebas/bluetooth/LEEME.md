@@ -1,21 +1,18 @@
 # Prueba de Bluetooth
 
-Sirve para saber si las tres placas funcionan bien por Bluetooth antes de añadirlo a PanelIoT. Usa Chrome o Edge en Windows 11 o en una tableta Android, con el Bluetooth encendido. No hace falta emparejar la placa en los ajustes del equipo.
+Sirve para saber si las tres placas funcionan bien por Bluetooth. La página de PanelIoT lo tendrá en la versión 1.2. Usa Chrome o Edge en Windows 11 o en una tableta Android, con el Bluetooth encendido. No hace falta emparejar la placa en los ajustes del equipo.
 
 ## Preparar cada placa
 
 **Arduino UNO R4 WiFi**
 
-1. En el IDE, instala la biblioteca **ArduinoBLE**.
-2. Abre `arduino_bluetooth/arduino_bluetooth.ino` y cárgalo en la placa.
-3. Abre el monitor serie a 115200. Debe decir «Listo». Si dice que el Bluetooth no arranca, actualiza el firmware en Herramientas > Firmware Updater.
+1. En el IDE, instala la biblioteca **ArduinoBLE** y la biblioteca PanelIoT 1.1.0.
+2. Carga el ejemplo **06_Bluetooth**.
+3. Abre el monitor serie a 115200. Debe decir «# Bluetooth: PanelIoT-01». Si dice que el Bluetooth no arranca, actualiza el firmware en Herramientas > Firmware Updater.
 
 **micro:bit v2**
 
-1. Conecta la placa por USB y copia `microbit_bluetooth.hex` en la unidad MICROBIT.
-2. Cuando termina, aparece un rombo pequeño en la placa.
-
-El programa está en `microbit_bluetooth.ts`. Para cambiarlo en MakeCode hacen falta la extensión **bluetooth** y la opción **No Pairing Required** en la configuración del proyecto.
+Conecta la placa por USB y copia [5-bluetooth.hex](../../microbit/5-bluetooth.hex) en la unidad MICROBIT.
 
 **CyberPi**
 

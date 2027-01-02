@@ -5,7 +5,7 @@
 | Orden | Para qué |
 | --- | --- |
 | `node construir.js` | Une los archivos en `panel-iot.html` |
-| `npm run prueba` | Prueba las reglas, las respuestas de las placas y los archivos |
+| `npm run prueba` | Prueba las reglas, los enlaces, los archivos y los programas de las placas, con placas de mentira. Los de las placas necesitan g++ y python3 |
 | `npm run prueba-navegador` | Recorre la página con el simulador. Necesita Playwright con Chromium |
 
 | Archivo | Contenido |
@@ -23,3 +23,9 @@
 | `js/actuadores.js` | Los envíos, los mandos y la ventana de reglas |
 | `js/archivos.js` | El CSV y el archivo de control |
 | `js/acciones.js` | Los botones y el arranque |
+
+## Cambiar los programas de las placas
+
+- **Arduino:** después de cambiar `arduino/PanelIoT/`, vuelve a crear el ZIP: `cd arduino && rm PanelIoT.zip && zip -rX PanelIoT.zip PanelIoT`.
+- **micro:bit:** `python3 microbit/construir.py RUTA_DE_MKC` actualiza los `.hex` con el código de `microbit/extension/`. Necesita el paquete `makecode` de npm y conexión a internet.
+- **CyberPi:** los dos programas son iguales salvo KIT y ELEMENTOS. Cambia los dos a la vez.

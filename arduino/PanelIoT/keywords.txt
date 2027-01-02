@@ -10,3 +10,6 @@ actuadorPWM	KEYWORD2
 actuador	KEYWORD2
 sinTildes	KEYWORD2
 conectadoWiFi	KEYWORD2
+nombre	KEYWORD2
+mantiene	KEYWORD2
+PanelIoTBluetooth	KEYWORD1

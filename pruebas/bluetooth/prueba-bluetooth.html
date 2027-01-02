@@ -24,6 +24,7 @@ pre{min-height:120px;margin:0;padding:14px;border:1px solid #cbd7da;border-radiu
 <h1>Prueba de Bluetooth</h1>
 <p>Mide si una placa contesta bien por Bluetooth. No cambia nada de PanelIoT.</p>
 <label>Placa<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="M">micro:bit v2</option><option value="C">CyberPi</option></select></label>
+<label>Clave, solo para Arduino<input id="clave" value="1234" maxlength="20" autocomplete="off"></label>
 <div class="fila"><button id="conecta" class="principal">1. Conectar</button><button id="enciende" disabled>2. Encender</button><button id="apaga" disabled>Apagar</button><button id="mide" disabled>3. Medir 200 lecturas</button><button id="corta" disabled>Desconectar</button></div>
 <p id="estado" role="status">Elige la placa y pulsa Conectar.</p>
 <h2>Resultados</h2>
@@ -71,6 +72,7 @@ class EnlaceBle {
   async pide(orden, espera = 4000) {
     this.bytes = [];
     const esC = this.placa === "C", esDatos = orden.startsWith("datos");
+    if (this.placa === "A" && $("clave").value) orden = orden.replace(/\?|$/, m => "?clave=" + encodeURIComponent($("clave").value) + (m ? "&" : ""));
     await this.escribe(esC ? this.trama(orden) : new TextEncoder().encode(orden + "\n"));
     const limite = performance.now() + espera;
     while (performance.now() < limite) {

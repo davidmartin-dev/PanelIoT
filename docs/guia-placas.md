@@ -52,6 +52,8 @@ La OLED y la matriz usan bibliotecas distintas: ArduinoGraphics es para la matri
 3. Si usas WiFi, escribe el nombre de la red, la contraseña y la clave. Con el nombre vacío solo funciona el USB.
 4. Selecciona la placa Arduino UNO R4 WiFi y pulsa Subir.
 
+En NOMBRE, escribe uno distinto para cada placa, como «Grupo 3». La página lo muestra al conectar y al buscar placas. Pon también una clave distinta por grupo: con la misma, un grupo puede manejar por error la placa de otro.
+
 ### Elegir la conexión
 
 Se decide en las primeras líneas del programa, antes de subirlo:
@@ -98,7 +100,7 @@ No uses delay() largos en loop(), porque la placa deja de contestar mientras esp
 | AADIG1 | Actuador digital | `actuadorDigital("AADIG1", 4)` |
 | AAANA1 | Actuador analógico, de 0 a 100 % | `actuadorPWM("AAANA1", 5)`, en los pines 3, 5, 6 o 9 |
 
-Los elementos genéricos no se paran solos si se corta la conexión. No los uses para motores o bombas que no puedan quedarse en marcha.
+Si la página deja de comunicarse durante 15 segundos, se paran solos los zumbadores y los actuadores genéricos. Para que uno siga como está, escribe `panel.mantiene("AADIG1");` antes de `panel.empieza(…)`. Los LED y las pantallas no cambian.
 
 Puedes usar hasta nueve de cada tipo, cambiando el número final, con un máximo de 24 elementos en total. En la página, pulsa el nombre de la tarjeta para escribir el del elemento. El ejemplo 05_ElementosGenericos los usa todos.
 
@@ -115,8 +117,9 @@ Solo usan la extensión «microphone», que MakeCode añade a todos los proyecto
 1. Abre MakeCode y arrastra 0-proyecto-vacio.hex sobre la página de inicio, o usa Importar.
 2. En la lista de bloques aparece el grupo Panel IoT.
 3. Dentro de «al iniciar», pon un bloque «añadir» por cada módulo. Elige el módulo y el pin en los desplegables.
-4. Deja «empezar el panel por USB» como último bloque.
-5. Descarga el programa en la micro:bit.
+4. Con «llamar a esta placa», pon un nombre distinto a cada placa.
+5. Deja «empezar el panel por USB» como último bloque.
+6. Descarga el programa en la micro:bit.
 
 Hay tres ejemplos hechos: 1-sin-modulos, 2-huerto y 3-alarma. Los .hex también se pueden copiar directamente en la unidad MICROBIT.
 
@@ -129,9 +132,9 @@ Hay tres ejemplos hechos: 1-sin-modulos, 2-huerto y 3-alarma. Los .hex también 
 
 ### Módulos y pines
 
-Los servos y los motores van en sus conectores de la placa de expansión (S1 a S8 y M1 a M4) y no gastan pines. No repitas un pin en dos módulos. Si un módulo no está en la lista, usa los dos bloques de «A tu manera».
+Los servos y los motores van en sus conectores de la placa de expansión (S1 a S8 y M1 a M4) y no gastan pines. No repitas un pin en dos módulos. Si un módulo no está en la lista, usa los dos primeros bloques de «A tu manera».
 
-Los motores y las bombas se paran solos si la página deja de comunicarse durante 15 segundos.
+Los motores, las bombas, el relé, los zumbadores, los tonos y los actuadores genéricos se paran solos si la página deja de comunicarse durante 15 segundos. Para que uno siga como está, usa el bloque «no parar… si se corta la conexión».
 
 ### Añadir elementos que no están en el kit
 
@@ -176,9 +179,11 @@ En mBuild, la tira de 6 LED y el anillo de 12 usan el mismo tipo de controlador.
 
 - USB: deja RED vacío.
 - WiFi de clase: escribe RED y CONTRASENA. La pantalla muestra la dirección IP.
-- Red propia: mantén pulsado B al encender. La placa crea su WiFi, con la contraseña 12345678 y la dirección 192.168.4.1. Pon un RED_PROPIA distinto en cada placa: CyberPi-01, CyberPi-02 y así.
+- Red propia: mantén pulsado B al encender. La placa crea su WiFi, con la contraseña de CONTRASENA_PROPIA y la dirección 192.168.4.1. Pon un RED_PROPIA distinto en cada placa: CyberPi-01, CyberPi-02 y así.
 
-Los motores y las bombas se paran solos si la página deja de comunicarse durante 15 segundos.
+En NOMBRE, escribe uno distinto para cada placa, y pon una CLAVE distinta por grupo.
+
+Los motores, las bombas y los tonos se paran solos si la página deja de comunicarse durante 15 segundos. Para que uno siga como está, escribe su código en SIGUEN.
 
 ### Sonidos grabados
 
@@ -192,6 +197,8 @@ La página pide el nombre en inglés. Por ejemplo: hello, bye, wow, laugh, sad, 
 4. En el inventario, marca lo que quieras ver. Las reglas solo actúan sobre actuadores marcados.
 5. Prueba primero cada actuador a mano. Después crea las reglas.
 6. Guarda tu trabajo con Descargar control y tus medidas con Descargar datos.
+
+Un botón u otro sensor digital vale 1 si está activo ahora o lo ha estado desde la última lectura. Así no se pierden las pulsaciones cortas. En el CyberPi ocurre con los botones y el joystick de la placa.
 
 ## Problemas frecuentes
 

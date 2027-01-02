@@ -110,3 +110,9 @@ test("averías del simulador: un sensor sin dato y una placa que no contesta", a
   s.averias.muda = false;
   ok.equal(p.leeValores(await s.pide("datos")).ALEDM1, "0", "la orden perdida no llegó");
 });
+
+test("info: nombre y versión, y los programas anteriores a la 1.1", async () => {
+  await conUsb(() => ["ATEMP1,ALEDM1\n", "NOMBRE=Grupo%203,VERSION=1.1.0\r\n"], async e => ok.deepEqual(plano(p.analizaInfo(await e.pide("info", 300))), {nombre: "Grupo 3", version: "1.1.0"}));
+  await conUsb(() => ["ERROR=ORDEN\n"], async e => ok.deepEqual(plano(p.analizaInfo(await e.pide("info", 300))), {nombre: "", version: ""}));
+  ok.deepEqual(plano(p.analizaInfo("NOMBRE=%E0%A4,VERSION=1.1.0")), {nombre: "%E0%A4", version: "1.1.0"});
+});
