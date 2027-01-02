@@ -12,7 +12,9 @@ const est = {
   pulsados: new Set(),       // sensores digitales activos desde el último registro
   conDato: {},               // hora del último dato de cada elemento
   ritmo: -Infinity,          // comienzo de la última lectura del muestreo; las que adelanta un cambio a mano no se registran
-  simulado: false, sinBajar: false,       // ¿son medidas inventadas? ¿queda alguna sin descargar?
+  simulado: false, sinBajar: false,       // ¿son medidas inventadas o de un archivo? ¿queda alguna sin descargar?
+  deArchivo: false, yaCalibrado: false,   // ¿salen de un archivo? ¿lleva ya aplicada la calibración?
+  rotulos: {},               // qué representa cada elemento en un escenario del simulador
   cable: null,               // placa cuyo cable USB se ha soltado, para volver a conectarla sola
   tarjetas: {},              // configuración de cada tarjeta, por código
   cartas: new Map(), claveTarjetas: "",   // tarjetas que están en pantalla
@@ -96,14 +98,16 @@ function anotaCorte(t) {
   if (u && !u.nota) { est.registros.push({t: Math.max(t, u.t + 1), v: {}, nota: CORTE}); recorta(); }
 }
 const lecturas = () => est.registros.reduce((n, r) => n + !r.nota, 0);
-const periodo = () => +$("muestreo").value * 1000;
+/* Al reproducir un archivo, el ritmo y la hora son los del archivo. */
+const periodo = () => est.enlace?.periodo?.() ?? +$("muestreo").value * 1000;
+const horaDato = () => est.enlace?.hora ?? est.leido;
 /* Medidas de una placa real que se perderían. */
 const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
 const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
 
 /* via: «usb», «ble» o nada, para la WiFi y el simulador. */
 async function conectar(enlace, via = "") {
-  const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
+  const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado, archivo = enlace instanceof EnlaceArchivo;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
   Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, ultimo: {}, parado: false, prisa: false, ritmo: -Infinity});
@@ -119,24 +123,24 @@ async function conectar(enlace, via = "") {
     const info = analizaInfo(await enlace.pide("info", 2000).catch(() => ""));
     if (sesion !== est.sesion) return;
     const codigos = l => l.map(e => e.codigo).join();
-    const sigue = est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
+    const sigue = !archivo && !est.deArchivo && est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
     if (!sigue && hayMedidas()) {
-      const que = await pregunta("Hay medidas sin descargar", ["Esta placa no tiene los mismos elementos que la anterior. Al conectarla se borran las medidas que hay."],
-        [["bajar", "Descargar las medidas y conectar"], ["borrar", "Borrar las medidas y conectar"], ["", "Cancelar"]]);
+      const que = await pregunta("Hay medidas sin descargar", [archivo ? "Al reproducir el archivo se borran las medidas que hay." : "Esta placa no tiene los mismos elementos que la anterior. Al conectarla se borran las medidas que hay."],
+        [["bajar", "Descargar las medidas y seguir"], ["borrar", "Borrar las medidas y seguir"], ["", "Cancelar"]]);
       if (sesion !== est.sesion) return;
       if (!que) { await desconectar("Conexión cancelada. Las medidas siguen aquí."); return; }
       if (que === "bajar") bajaDatos("normal");
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
     else Object.assign(est, {registros: [], sinBajar: false});
-    Object.assign(est, {placa, simulado, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
+    Object.assign(est, {placa, simulado, deArchivo: archivo, yaCalibrado: archivo && enlace.yaCalibrado, rotulos: enlace.rotulos || {}, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
-    est.titulo = `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
+    est.titulo = enlace.titulo || `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
     pintaEstado("conectado", est.titulo);
-    mensaje(`${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+    mensaje((enlace.cuenta ? `${enlace.cuenta} ` : "") + `${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
       + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
       + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
@@ -167,7 +171,7 @@ const textoReglas = n => `Hay reglas guardadas en ${n} ${n === 1 ? "actuador" : 
 
 async function muestrea(sesion) {
   while (sesion === est.sesion && est.fase === "conectado") {
-    const inicio = performance.now(), toca = inicio - est.ritmo >= periodo() - 60;
+    const inicio = performance.now(), toca = est.enlace.avanza ? est.enlace.avanza(inicio - est.ritmo) : inicio - est.ritmo >= periodo() - 60;
     if (toca) est.ritmo = inicio;
     const cambios = est.pendientes;
     est.pendientes = {}; est.enVuelo = cambios;
@@ -193,7 +197,7 @@ async function muestrea(sesion) {
         const v = {...est.crudos};
         for (const c of est.pulsados) v[c] = "1";
         est.pulsados.clear();
-        est.registros.push({t: est.leido, v});
+        est.registros.push(est.enlace.fila?.corte ? {t: horaDato(), v: {}, nota: CORTE} : {t: horaDato(), v});
         est.sinBajar = true; recorta();
       }
       if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
@@ -217,7 +221,7 @@ async function muestrea(sesion) {
       pintaAntiguos();
       if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
     }
-    const resto = periodo() - (performance.now() - est.ritmo);
+    const resto = est.enlace?.pausado ? 500 : periodo() - (performance.now() - est.ritmo);
     if (!est.prisa) await Promise.race([pausa(Math.max(50, resto)), new Promise(r => { est.suelta = r; })]);
     // Al mover un deslizador hay muchos cambios seguidos: entre dos peticiones pasan al menos 150 ms.
     const falta = 150 - (performance.now() - inicio);

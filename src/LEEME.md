@@ -16,7 +16,8 @@
 | `js/inicio.js` | El número de versión |
 | `js/catalogo.js` | Los códigos de los elementos |
 | `js/enlaces.js` | La conexión por WiFi y USB |
-| `js/simulador.js` | La placa simulada y sus averías |
+| `js/simulador.js` | La placa simulada, sus averías, sus mandos y los escenarios |
+| `js/reproductor.js` | La reproducción de un archivo de datos |
 | `js/estado.js` | El estado y el muestreo |
 | `js/pantalla.js` | La conexión y el inventario en pantalla |
 | `js/tarjetas.js` | Las tarjetas, las gráficas y las alertas |

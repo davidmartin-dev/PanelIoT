@@ -3,7 +3,7 @@ process.env.TZ = "Europe/Madrid";
 const vm = require("vm"), fs = require("fs"), path = require("path");
 const {archivosJs} = require("../construir.js");
 
-const QUE = ["CATALOGO", "describe", "EnlaceRed", "EnlaceUsb", "EnlaceCyberPi", "creaBluetooth", "EnlaceSimulado", "ErrorPanel", "est", "leeValores", "peticiones", "MAX_PETICION",
+const QUE = ["CATALOGO", "describe", "EnlaceRed", "EnlaceUsb", "EnlaceCyberPi", "creaBluetooth", "EnlaceSimulado", "EnlaceArchivo", "leeDatos", "ErrorPanel", "est", "leeValores", "peticiones", "MAX_PETICION",
   "analizaInventario", "analizaInfo", "limpiaTarjeta", "compara", "numero", "evalua", "recuerda", "decide", "calibrado", "calibraTodo", "faltaDato", "sensorPerdido", "normaliza", "calculaEnvio", "aplicaReglas", "olvida", "creaCsv", "creaControl", "leeControl"];
 
 /* globales: lo que cada prueba quiera cambiar del navegador, como fetch. */

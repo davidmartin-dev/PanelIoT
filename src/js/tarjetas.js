@@ -88,13 +88,14 @@ function limpiaTarjeta(d) {
   return Object.assign(t, limpiaReglas(d));
 }
 const ajustes = c => est.tarjetas[c] ||= limpiaTarjeta();
-const nombreDe = e => ajustes(e.codigo).nombre || e.nombre;
+const nombreBase = e => est.rotulos[e.codigo] || e.nombre;
+const nombreDe = e => ajustes(e.codigo).nombre || nombreBase(e);
 /* Calibración: dos lecturas conocidas definen una recta. Solo para sensores con números. */
 const calibraDe = e => e.tipo === "S" && e.clase === "n" ? est.tarjetas[e.codigo]?.calibra : undefined;
 const unidadDe = e => calibraDe(e) ? calibraDe(e).unidad : e.unidad;
 const pendiente = ({puntos: [[x1, y1], [x2, y2]]}) => (y2 - y1) / (x2 - x1);
 function calibrado(e, v) {
-  const k = calibraDe(e), n = k ? numero(v) : null;
+  const k = calibraDe(e), n = k && !est.yaCalibrado ? numero(v) : null;
   return n === null ? v : String(+(k.puntos[0][1] + (n - k.puntos[0][0]) * pendiente(k)).toFixed(3));
 }
 function calibraTodo() {
@@ -137,14 +138,14 @@ function creaTarjeta(e) {
   q(".t-color").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
   q(".t-calibra").onclick = () => abreCalibra(carta);
-  if (e.tipo === "A") creaMando(carta);
+  if (e.tipo === "A") creaMando(carta); else creaMandoSimulado(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
 }
 function rotula({e, raiz}) {
   const t = ajustes(e.codigo), act = e.tipo === "A", n = act ? t.reglas.length : t.alertas.length;
   raiz.querySelector(".t-nombre").textContent = nombreDe(e);
-  raiz.querySelector(".t-cod").textContent = t.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
+  raiz.querySelector(".t-cod").textContent = nombreDe(e) !== e.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
   raiz.querySelector(".t-alerta").textContent = `${act ? "Editar reglas" : "Alertas"}${n ? ` (${n})` : ""}`;
   raiz.querySelector(".t-calibra").hidden = act || e.clase !== "n" || !avanzado() && !t.calibra;
   if (!act) raiz.querySelector(".t-alertas").hidden = !n;
@@ -158,7 +159,7 @@ function editaNombre(carta) {
   const fin = (vale, foco) => {
     if (hecho) return;
     hecho = true;
-    if (vale) { const n = caja.value.trim(); t.nombre = n === carta.e.nombre ? "" : n; guarda(); }
+    if (vale) { const n = caja.value.trim(); t.nombre = n === nombreBase(carta.e) ? "" : n; guarda(); }
     caja.remove(); boton.hidden = false; rotula(carta);
     if (foco) boton.focus();
   };
@@ -182,7 +183,7 @@ function pintaTarjetas() {
   // Con actuadores conectados, la sección se queda: contiene el botón de parada.
   $("s3").hidden = !visibles.length && !actuadores().length;
   $("sinTarjetas").hidden = visibles.length > 0;
-  pintaParada();
+  pintaParada(); pintaBarraSimulador();
 }
 function actualizaTarjetas() {
   if ($("c3").hidden) return;
@@ -193,7 +194,7 @@ function dibuja(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
   if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
-  pintaPieTarjeta(carta);
+  pintaPieTarjeta(carta); carta.pintaSim?.();
   if (e.tipo === "A") { pintaMando(carta); return; }
   const activas = t.alertas.filter(a => compara(v, a.op, a.valor, a.valor2)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia

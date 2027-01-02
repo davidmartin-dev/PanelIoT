@@ -213,6 +213,15 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 .quieto{animation:none}
 @keyframes gira{to{transform:rotate(360deg)}}
 @keyframes fluye{to{stroke-dashoffset:-32}}
+.t-sim{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
+.t-sim[hidden]{display:none}
+.t-sim input[type=range]{width:100%;margin:0;padding:0;border:0;background:none;accent-color:var(--c-trazo)}
+.t-sim select{margin:0;color:var(--tinta)}
+.t-sim .modos button{min-height:36px;padding:2px 4px;font-size:.86rem;border-radius:0}
+.t-sim .modos button+button{border-left:0}
+.t-sim .modos button:first-child{border-radius:6px 0 0 6px}
+.t-sim .modos button:last-child{border-radius:0 6px 6px 0}
+.barra3 .casilla select{width:auto;margin:0}
 .casilla{display:flex;align-items:center;gap:10px;font-weight:400}
 .union{width:auto!important;margin:14px 0 0!important}
 @media (prefers-reduced-motion:reduce){.gira,.fluye{animation:none}}

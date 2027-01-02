@@ -34,7 +34,8 @@ async function conectarBluetooth(todos) {
 $("conectar").onclick = () => {
   guarda();
   const modo = $("modo").value;
-  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value));
+  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value, $("escenario").value));
+  else if (modo === "csv") $("archivoDatos").click();
   else if (modo === "usb") conectarUsb(false);
   else if (modo === "ble") conectarBluetooth(false);
   else {
@@ -61,13 +62,25 @@ $("archivo").onchange = async () => {
     mensaje(e.message, "mal");
   }
 };
+$("archivoDatos").onchange = async () => {
+  const f = $("archivoDatos").files[0];
+  $("archivoDatos").value = "";
+  if (!f) return;
+  try { await abreArchivoDatos(f); } catch (e) { if (!(e instanceof ErrorPanel)) throw e; mensaje(e.message, "mal"); }
+};
+$("reproduce").onclick = () => { const x = est.enlace; x.pausado = !x.pausado; if (!x.pausado) x.paso = true; pintaBarraSimulador(); despierta(); };
+$("unPaso").onclick = () => { est.enlace.pausado = true; est.enlace.paso = true; pintaBarraSimulador(); despierta(); };
+$("velocidad").onchange = () => { if (est.enlace?.filas) est.enlace.velocidad = +$("velocidad").value; despierta(); };
+$("otraVez").onclick = repiteArchivo;
+$("muda").onchange = $("ruido").onchange = ev => { est.enlace.averias[ev.target.id] = ev.target.checked; };
+$("automatico").onclick = () => { est.enlace.mano = {}; est.enlace.averias = {sinDato: new Set(), muda: false, ruido: false}; pintaBarraSimulador(); despierta(); actualizaTarjetas(); };
 $("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); pintaParada(); actualizaTarjetas(); };
 $("pausar").onclick = () => {
   est.parado = !est.parado;
   if (!est.parado) { olvida(); despierta(); }
   pintaParada(); actualizaTarjetas();
 };
-$("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
+$("placa").onchange = $("modo").onchange = $("kit").onchange = $("escenario").onchange = () => { adapta(); guarda(); };
 $("ip").onchange = $("prefijo").onchange = guarda;
 $("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); };
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
@@ -157,3 +170,4 @@ for (let i = 1; i <= 10; i++) $("muestreo").add(new Option(i === 1 ? "1 segundo"
 $("muestreo").value = 2;
 recupera(); bloquea();
 mensaje("Elige tu placa y pulsa Conectar. Si no tienes ninguna a mano, usa el simulador.");
+$("escenario").title = "Con un escenario, la placa simulada tiene pocos elementos y los actuadores cambian las medidas";

@@ -50,7 +50,7 @@ function creaCsv(formato = "normal") {
   };
   const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${unidadDe(e) ? ` (${unidadDe(e)})` : ""} · ${e.codigo}`), ";") : e.codigo;
   // El técnico añade lo que midió la placa en los sensores calibrados.
-  const crudas = tecnico ? columnas.filter(calibraDe) : [];
+  const crudas = tecnico ? columnas.filter(e => calibraDe(e) && !est.yaCalibrado) : [];
   const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...crudas.map(e => `${e.codigo}_original`), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
   for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
   return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
