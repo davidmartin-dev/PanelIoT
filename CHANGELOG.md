@@ -4,6 +4,7 @@
 
 - Conexión por Bluetooth con las tres placas, desde Chrome o Edge. Arduino y micro:bit necesitan un programa 1.1 con Bluetooth; CyberPi, el suyo de siempre. Solo el Arduino pide la clave.
 - Si el Bluetooth se corta, la página intenta volver a conectar sola y conserva las medidas.
+- micro:bit 1.1.1: el altavoz ya no usa la función de MakeCode que reinicia la placa (error 070) con Bluetooth. Hay que volver a cargar el programa. La tira de 30 LED debe usarse por USB, porque puede causar el mismo reinicio.
 - Dos niveles. El básico funciona como la 1.1; el avanzado añade lo marcado aquí con (A). Lo avanzado que ya se esté usando se ve en los dos.
 - Las reglas y las alertas comparan con un intervalo: «entre» y «fuera de». La página avisa si se usa «igual a» con un sensor que da decimales.
 - Cada regla muestra el valor medido, y la tarjeta, la hora del último cambio.
