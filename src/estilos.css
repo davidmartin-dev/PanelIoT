@@ -53,7 +53,7 @@ th.ver{text-align:center}
 [hidden]{display:none!important}
 .marca{display:flex;align-items:center;gap:12px}
 .marca svg{flex:none}
-#version,.version{font-size:.85rem;font-weight:400;opacity:.85;white-space:nowrap}
+#version,.version{font-size:.85rem;font-weight:400;white-space:nowrap}
 .cab{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cab h2{margin:0}
 .cuerpo{margin-top:16px}
@@ -191,7 +191,8 @@ legend{padding:0 6px;font-weight:700}
 #parar:disabled{border-color:var(--linea);background:#f0f4f4;color:#66797f}
 .nota-aviso{margin-top:12px;padding:10px 14px;border-radius:6px;background:#fdf3dc;color:#614000}
 #duracion{display:block;margin-top:4px}
-.antiguo .t-vista{opacity:.45}
+.antiguo .tarjeta{border:2px dashed var(--suave);padding:13px}
+.antiguo .t-vista{filter:grayscale(1)}
 .antiguo .t-pie>span{font-weight:700;color:var(--c-tinta)}
 .formatos{display:grid;gap:8px;margin-top:14px}
 .formatos label{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:12px;border:1px solid var(--linea);border-radius:8px;font-weight:400;cursor:pointer}

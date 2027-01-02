@@ -8,7 +8,8 @@ async function conectarUsb(todos) {
   try {
     puerto = await navigator.serial.requestPort(todos ? {} : {filters: FABRICANTE[placa].map(usbVendorId => ({usbVendorId}))});
   } catch (e) {
-    mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos.", "aviso");
+    mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos."
+      + (/Android/.test(navigator.userAgent) ? " En una tableta o un móvil, el USB necesita Android 17 o posterior y que el aparato lo permita. Si no, usa la WiFi." : ""), "aviso");
     $("todosPuertos").hidden = false;
     return;
   }
