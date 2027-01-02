@@ -26,15 +26,18 @@ function aplicaReglas(cambios, toca = true) {
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, horaDato(), toca), envio = m.envia && t[m.envia];
+    const previa = est.memoria[c], m = est.memoria[c] = decide(t, previa, est.valores, horaDato(), toca), envio = m.envia && t[m.envia];
     // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
-    if (sensorPerdido(m, horaDato()) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
+    if (sensorPerdido(m, horaDato()) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); anotaEvento(`«${nombreDe(e)}» se para`, "El sensor de su regla no da dato"); } continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if ((m.cumple === false && !t.no || m.evento) && SONIDOS.includes(e.abr)) delete est.mando[c];
-    if (!envio) continue;
+    const pasa = m.cumple !== null && m.cumple !== (previa?.ultimo ?? false);
+    if (!envio) { if (pasa) anotaRegla(e, t, m); continue; }
     const cambia = envio.tipo === "cambia", nada = cambia && valorParada(e);
     const valor = !cambia ? calculaEnvio(e, envio, est.valores) : v && v.toUpperCase() !== nada ? nada : normaliza(e, envio.valor);
-    if (valor === null || !cambia && valor === est.mando[c]) continue;
+    if (valor === null || !cambia && valor === est.mando[c]) { if (pasa) anotaRegla(e, t, m); continue; }
+    // Lo que copia un sensor cambia en cada lectura: solo se anota cuando empieza.
+    if (pasa || valor !== v && envio.tipo !== "sensor") anotaRegla(e, t, m, valor === v ? undefined : valor);
     manda(c, valor); anotaCambio(c, valor);
     // No espera a la siguiente lectura, salvo si copia un sensor: cambiaría en todas.
     if (envio.tipo !== "sensor") est.prisa = true;
@@ -59,7 +62,7 @@ function paraOculto(codigo) {
   if (!e || e.tipo !== "A" || est.ocultos.has(codigo)) return;
   delete est.pendientes[codigo]; delete est.memoria[codigo];
   const valor = valorParada(e);
-  if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
+  if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); anotaEvento(`«${nombreDe(e)}» se para`, "Se ha quitado su tarjeta"); despierta(); }
 }
 /* Dos botones: uno pausa las reglas y deja los actuadores como están; el otro los para y también pausa las reglas. */
 function pintaParada() {
@@ -165,7 +168,7 @@ function creaMando(carta) {
     if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
     t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta); pintaParada();
   };
-  const envia = v => { manda(c, normaliza(e, v)); despierta(); dibuja(carta); }, k = carta.control;
+  const envia = v => { const x = normaliza(e, v); manda(c, x); if (x !== null) anotaEvento(`«${nombreDe(e)}» pasa a ${textoValor(e, x)}`, "A mano", "mano " + c); despierta(); dibuja(carta); }, k = carta.control;
   if (e.clase === "d") {
     k.innerHTML = '<label class="interruptor"><input type="checkbox" role="switch"><span></span></label>';
     const i = k.querySelector("input"), s = k.querySelector("span");
@@ -194,7 +197,7 @@ function creaMando(carta) {
   }
 }
 
-const textoValor = (e, v) => { if (v === "") return "vacío"; const s = document.createElement("span"); escribeValor(s, e, v); return e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : s.textContent; };
+const textoValor = (e, v) => v === "" ? "vacío" : e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : comoTexto(e, v);
 const conValor = (s, v) => s.clase === "o" || s.clase === "t" ? v : textoValor(s, v);
 function textoRegla(r) {
   const s = describe(r.sensor), n = `«${nombreDe(s)}»`, v = x => conValor(s, x);

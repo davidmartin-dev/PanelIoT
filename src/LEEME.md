@@ -5,7 +5,7 @@
 | Orden | Para qué |
 | --- | --- |
 | `node construir.js` | Une los archivos en `panel-iot.html` |
-| `npm run prueba` | Prueba las reglas, los enlaces, los archivos y los programas de las placas, con placas de mentira. Los de las placas necesitan g++ y python3 |
+| `npm run prueba` | Prueba las reglas, las gráficas, los enlaces, los archivos y los programas de las placas, con placas de mentira. Los de las placas necesitan g++ y python3 |
 | `npm run prueba-navegador` | Recorre la página con el simulador. Necesita Playwright con Chromium |
 | `node construir.js --larga prueba-larga.html` | Crea una copia de la página con un medidor de fallos, tiempos y memoria |
 
@@ -20,9 +20,11 @@
 | `js/reproductor.js` | La reproducción de un archivo de datos |
 | `js/estado.js` | El estado y el muestreo |
 | `js/pantalla.js` | La conexión y el inventario en pantalla |
-| `js/tarjetas.js` | Las tarjetas, las gráficas y las alertas |
+| `js/tarjetas.js` | Las tarjetas y las alertas |
+| `js/graficas.js` | Las gráficas, la comparación, la estadística y las imágenes |
 | `js/reglas.js` | El cálculo de las reglas |
 | `js/actuadores.js` | Los envíos, los mandos y la ventana de reglas |
+| `js/eventos.js` | Los eventos y las marcas |
 | `js/archivos.js` | El CSV y el archivo de control |
 | `js/acciones.js` | Los botones y el arranque |
 

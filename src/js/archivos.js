@@ -32,8 +32,8 @@ function celda(e, v) {
    «nombres» lleva el código al final de cada título y «tecnico» usa coma, punto decimal y fecha ISO: así se podrán volver a abrir. */
 const FORMATOS_CSV = {
   normal: ["Hoja de cálculo, con códigos", "El de siempre. Punto y coma, coma decimal y el código de cada elemento."],
-  nombres: ["Hoja de cálculo, con nombres", "Igual, con el nombre de cada tarjeta, su unidad y una columna de notas."],
-  tecnico: ["Técnico, para programas", "Coma, punto decimal, fecha ISO 8601, segundos desde el inicio y notas."]
+  nombres: ["Hoja de cálculo, con nombres", "Igual, con el nombre de cada tarjeta, su unidad y una columna de notas con los cortes y las marcas."],
+  tecnico: ["Técnico, para programas", "Coma, punto decimal, fecha ISO 8601, segundos desde el inicio, notas y marcas."]
 };
 function creaCsv(formato = "normal") {
   const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos, reg = est.registros;
@@ -52,7 +52,7 @@ function creaCsv(formato = "normal") {
   // El técnico añade lo que midió la placa en los sensores calibrados.
   const crudas = tecnico ? columnas.filter(e => calibraDe(e) && !est.yaCalibrado) : [];
   const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...crudas.map(e => `${e.codigo}_original`), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
-  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
+  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [entreComillas(sinFormula([r.nota, r.marca].filter(Boolean).join(" · ")), tecnico ? "," : ";")] : [])]);
   return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
 }
 function bajaDatos(formato) {
@@ -78,9 +78,9 @@ async function empiezaDeCero() {
   if (que === "datos") { bajaDatos("normal"); return empiezaDeCero(); }
   if (que === "control") { bajaControl(); return empiezaDeCero(); }
   if (que === "medidas") {
-    Object.assign(est, {registros: [], sinBajar: false});
+    borraMedidas();
     if (est.fase !== "conectado") est.valores = est.crudos = {};
-    pintaValores(); mensaje("Medidas borradas.");
+    pintaValores(); mensaje("Medidas y eventos borrados.");
   }
   if (que === "todo") {
     await despide();
@@ -95,7 +95,7 @@ function creaControl() {
   const codigos = est.elementos.length ? est.elementos.map(e => e.codigo) : [];
   const elementos = Object.fromEntries([...new Set([...codigos, ...[...est.ocultos].filter(mia)])].map(c => [c, !est.ocultos.has(c)]));
   return {formato: FORMATO_CONTROL, version: VERSION_CONTROL, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
-    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c)))};
+    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c))), comparar: est.comparar.filter(mia)};
 }
 
 /* Todo se comprueba antes de cambiar nada: un archivo erróneo no estropea lo que hay. */
@@ -107,13 +107,14 @@ function leeControl(texto) {
   const mios = o => Object.entries(o && typeof o === "object" ? o : {}).filter(([c]) => FORMATO.test(c) && c[0] === d.placa);
   return {placa: d.placa, muestreo: [...$("muestreo").options].some(o => +o.value === d.muestreo) ? String(d.muestreo) : null,
     registros: Number.isFinite(d.registros) ? Math.min(5000, Math.max(10, Math.round(d.registros))) : null,
-    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)])};
+    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)]), comparar: limpiaComparar(d.comparar).filter(c => c[0] === d.placa)};
 }
 function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
   if (est.fase === "desconectado" && est.placa && est.placa !== d.placa && hayMedidas()) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y hay medidas de ${NOMBRES[est.placa]} sin descargar. Descarga antes los datos.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
+  est.comparar = [...est.comparar.filter(otra), ...d.comparar];
   olvida(); est.pendientes = {}; calibraTodo();
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
@@ -121,7 +122,7 @@ function aplicaControl(d) {
   if (d.registros) $("registros").value = d.registros;
   if (est.fase === "desconectado") {
     $("placa").value = d.placa; adapta();
-    if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; est.registros = []; est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
+    if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; borraMedidas(); est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
   }
   recorta();
   // Como al conectar: las reglas del archivo esperan a que alguien las active.

@@ -103,7 +103,7 @@ footer a,.enlace{color:var(--marca);font-weight:600;text-decoration:underline;te
 }
 @media (prefers-reduced-motion:reduce){.plegar svg{transition:none}}
 #tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:16px}
-.tarjeta{--c-fondo:#fff;--c-tinta:#17313a;--c-suave:#50666e;--c-trazo:#0b6b74;display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--linea);border-radius:10px;background:var(--c-fondo);color:var(--c-tinta)}
+.tarjeta,.comparada{--c-fondo:#fff;--c-tinta:#17313a;--c-suave:#50666e;--c-trazo:#0b6b74;display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;border:1px solid var(--linea);border-radius:10px;background:var(--c-fondo);color:var(--c-tinta)}
 .t-cab{display:flex;align-items:flex-start;gap:8px}
 .t-id{flex:1;min-width:0}
 .t-nombre{display:block;width:100%;min-height:32px;padding:2px 6px;margin-left:-6px;border-color:transparent;background:none;color:inherit;font-size:1.05rem;line-height:1.3;text-align:left;overflow-wrap:anywhere}
@@ -233,6 +233,28 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 .casilla{display:flex;align-items:center;gap:10px;font-weight:400}
 .union{width:auto!important;margin:14px 0 0!important}
 @media (prefers-reduced-motion:reduce){.gira,.fluye{animation:none}}
+.t-grafica{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+.t-datos{display:flex;flex-wrap:wrap;gap:0 12px;color:var(--c-suave);font-size:.84rem;font-variant-numeric:tabular-nums}
+.t-datos b{color:var(--c-tinta)}
+.t-imagen{flex:none;min-height:34px;padding:2px 10px;font-size:.84rem}
+.t-vista .senal{stroke:var(--c-tinta);stroke-width:1.5;stroke-dasharray:2 3}
+.t-vista .halo.senala{fill:var(--c-tinta)}
+.comparada{margin-bottom:16px}
+.comparada h3{flex:1;margin:0;font-size:1.05rem}
+.comparada .t-cab{flex-wrap:wrap;align-items:center}
+.comparada .t-vista{height:auto}
+.comparada .t-vista svg{height:auto}
+.t-vista .nombre{fill:var(--c-tinta);font-size:13px}
+.t-vista .serie{fill:none;stroke-width:2;stroke-linejoin:round}
+.elige{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;margin-top:12px}
+.elige .casilla{min-height:38px}
+.eventos{max-height:55vh;margin-top:12px;overflow:auto;border:1px solid var(--linea);border-radius:8px}
+.eventos table{min-width:0;font-size:.92rem}
+.eventos td:first-child{width:1%;white-space:nowrap;vertical-align:top;color:var(--suave);font-variant-numeric:tabular-nums}
+.eventos td{overflow-wrap:anywhere}
+.lista-marcas{display:grid;gap:6px;margin:14px 0 0;padding:0;list-style:none}
+.lista-marcas li{display:flex;align-items:center;justify-content:space-between;gap:10px;overflow-wrap:anywhere}
+.lista-marcas button{flex:none;min-height:36px;padding:2px 12px}
 </style>
 </head>
 <body>
@@ -292,9 +314,11 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todo</button><button type="button" id="pausar" hidden>Pausar las reglas</button><span id="textoParada" role="status"></span></div>
 <div id="barraSim" class="barra3" hidden><b>Simulador</b><label class="casilla"><input type="checkbox" id="muda">La placa no contesta</label><label class="casilla"><input type="checkbox" id="ruido">Lecturas con ruido</label><button type="button" id="automatico">Todo en automático</button></div>
 <div id="barraCsv" class="barra3" hidden><button type="button" id="reproduce" class="principal">Reproducir</button><button type="button" id="unPaso">Avanzar una medida</button><button type="button" id="otraVez">Desde el principio</button><label class="casilla">Velocidad<select id="velocidad"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></label><span id="dondeVa"></span></div>
+<div id="barraGraf" class="barra3"><label class="casilla">Gráficas<select id="intervalo"><option value="">Todas las medidas</option><option value="60">Último minuto</option><option value="300">Últimos 5 minutos</option></select></label><button type="button" id="pausaGrafica" aria-pressed="false">Pausar gráficas</button><button type="button" id="marcaAhora">Marcar ahora</button><button type="button" id="compara">Comparar</button><button type="button" id="verEventos">Eventos</button><span id="textoGraf" role="status"></span></div>
 <p id="lleno" class="nota-aviso" role="status" hidden></p>
 <div id="c3" class="cuerpo">
 <p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
+<article id="comparada" class="comparada" aria-labelledby="tcomp" hidden><div class="t-cab"><h3 id="tcomp">Comparación</h3><div class="t-ctrl"><button type="button" id="cambiaComparar">Cambiar</button><button type="button" id="imagenComparar">Guardar imagen</button><button type="button" id="quitaComparar">Quitar</button></div></div><div class="t-vista"></div></article>
 <div id="tarjetas"></div>
 </div>
 </section>
@@ -324,6 +348,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
 <li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED». El nivel avanzado añade calibración, tiempos y cambios.</li>
 <li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas, en tres formatos.</li>
+<li><strong>Analiza.</strong> Pon una tarjeta en vista de gráfica para ver el mínimo, el máximo y la media. «Comparar» junta hasta cuatro elementos, «Marcar ahora» señala un momento y «Eventos» explica qué ha pasado y por qué.</li>
 </ol>
 <h3>Si algo falla</h3>
 <ul>
@@ -944,7 +969,8 @@ function leeDatos(texto) {
     // Una hoja de cálculo puede quitar los segundos: esas medidas se separan un segundo.
     if (!(t > previa) && previa !== undefined || Number.isNaN(t)) { if (previa === undefined) { malas++; continue; } t = previa + 1000; malas++; }
     const v = Object.fromEntries(codigos.map(c => [c, valor(c, f[originales.get(c) ?? columnas.get(c)])]));
-    filas.push({t, v, corte: f[nota] === CORTE || codigos.every(c => v[c] === "")});
+    const [primera = "", ...mas] = (f[nota] || "").replace(/^'(?=[=+\-@])/, "").split(" · "), marca = (primera === CORTE ? mas : [primera, ...mas]).join(" · ");
+    filas.push({t, v, corte: primera === CORTE || codigos.every(c => v[c] === ""), ...(marca ? {marca} : {})});
   }
   if (!filas.length) throw mal("El archivo no tiene ninguna medida con una fecha que se entienda.");
   // En el técnico están las lecturas de la placa. En los otros dos, los valores ya calibrados.
@@ -1024,6 +1050,9 @@ const est = {
   enVuelo: {},               // cambios que viajan en la petición en curso
   mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
   memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
+  foto: null,                // los registros que se ven con las gráficas en pausa
+  comparar: [],              // códigos que se comparan en una misma tarjeta
+  eventos: [], avisados: {}, // qué ha pasado y por qué; alertas que se cumplían en la lectura anterior
   ultimo: {},                // última vez que una regla cambió cada actuador
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
@@ -1098,6 +1127,7 @@ function anotaCorte(t) {
   const u = est.registros.at(-1);
   if (u && !u.nota) { est.registros.push({t: Math.max(t, u.t + 1), v: {}, nota: CORTE}); recorta(); }
 }
+const borraMedidas = () => Object.assign(est, {registros: [], sinBajar: false, foto: null, eventos: [], avisados: {}});
 const lecturas = () => est.registros.reduce((n, r) => n + !r.nota, 0);
 /* Al reproducir un archivo, el ritmo y la hora son los del archivo. */
 const periodo = () => est.enlace?.periodo?.() ?? +$("muestreo").value * 1000;
@@ -1133,7 +1163,7 @@ async function conectar(enlace, via = "") {
       if (que === "bajar") bajaDatos("normal");
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
-    else Object.assign(est, {registros: [], sinBajar: false});
+    else borraMedidas();
     Object.assign(est, {placa, simulado, deArchivo: archivo, yaCalibrado: archivo && enlace.yaCalibrado, rotulos: enlace.rotulos || {}, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
@@ -1141,6 +1171,7 @@ async function conectar(enlace, via = "") {
     const s = elementos.filter(e => e.tipo === "S").length;
     est.titulo = enlace.titulo || `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
     pintaEstado("conectado", est.titulo);
+    anotaEvento(est.titulo);
     mensaje((enlace.cuenta ? `${enlace.cuenta} ` : "") + `${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
       + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
@@ -1188,6 +1219,7 @@ async function muestrea(sesion) {
       if (texto.startsWith("ERROR=")) throw new Error(`La placa ha respondido ${texto}`);
       if (sesion !== est.sesion) return;
       est.enVuelo = {};
+      if (rechazo) anotaEvento(`La placa ha rechazado el cambio de ${rechazo}`);
       if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
       est.crudos = leeValores(texto); calibraTodo();
       est.leido = Date.now();
@@ -1198,11 +1230,13 @@ async function muestrea(sesion) {
         const v = {...est.crudos};
         for (const c of est.pulsados) v[c] = "1";
         est.pulsados.clear();
-        est.registros.push(est.enlace.fila?.corte ? {t: horaDato(), v: {}, nota: CORTE} : {t: horaDato(), v});
+        const {corte, marca} = est.enlace.fila || {};
+        est.registros.push({t: horaDato(), ...(corte ? {v: {}, nota: CORTE} : {v}), ...(marca ? {marca} : {})});
         est.sinBajar = true; recorta();
       }
-      if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
+      if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); anotaEvento("La placa vuelve a contestar"); }
       est.fallos = 0;
+      anotaAlertas();
       aplicaReglas(cambios, toca);
       pintaValores();
     } catch (e) {
@@ -1218,7 +1252,7 @@ async function muestrea(sesion) {
         return;
       }
       if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
-      if (!est.fallos++) anotaCorte(Date.now() - Math.round(performance.now() - inicio));
+      if (!est.fallos++) { anotaCorte(Date.now() - Math.round(performance.now() - inicio)); anotaEvento("La placa no contesta"); }
       pintaAntiguos();
       if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
     }
@@ -1239,6 +1273,7 @@ const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros"
 
 async function desconectar(texto = "Desconectado de la placa.", clase = "") {
   est.sesion++;
+  if (est.fase === "conectado") anotaEvento("Desconectado", clase === "mal" ? texto.split(". ")[0] : "");
   Object.assign(est, {fase: "desconectado", pendientes: {}, enVuelo: {}, parado: false});
   const enlace = est.enlace; est.enlace = null;
   pintaEstado(clase === "mal" ? "fallo" : "", "Desconectado");
@@ -1320,15 +1355,12 @@ function pintaInventario() {
 
 const PULSABLES = ["PULS", "BOTA", "BOTB", "JARR", "JABA", "JIZQ", "JDER", "JCEN", "JOYB", "LOGO", "TACT", "FCAR"];
 const palabra = (e, v) => (e.tipo === "A" ? ["encendido", "apagado"] : PULSABLES.includes(e.abr) ? ["pulsado", "sin pulsar"] : ["detectado", "no detectado"])[v === "1" ? 0 : 1];
+const esColor = (e, v) => e.clase === "c" && /^[0-9a-f]{6}$/i.test(v);
+const comoTexto = (e, v) => v === undefined || v === "" ? (e.tipo === "A" && v === "" ? "vacío" : "sin dato") : e.clase === "d" ? `${v} · ${palabra(e, v)}` : esColor(e, v) ? "#" + v.toUpperCase()
+  : e.clase === "n" && isFinite(v) ? (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (unidadDe(e) ? " " + unidadDe(e) : "") : v;
 function escribeValor(td, e, v) {
-  td.textContent = "";
-  if (v === undefined || v === "") { td.textContent = e.tipo === "A" && v === "" ? "vacío" : "sin dato"; return; }
-  if (e.clase === "d") td.textContent = `${v} · ${palabra(e, v)}`;
-  else if (e.clase === "c" && /^[0-9a-f]{6}$/i.test(v)) {
-    const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v;
-    td.append(m, "#" + v.toUpperCase());
-  } else if (e.clase === "n" && v !== "" && isFinite(v)) td.textContent = (+v).toLocaleString("es-ES", {maximumFractionDigits: 2}) + (unidadDe(e) ? " " + unidadDe(e) : "");
-  else td.textContent = v;
+  td.textContent = comoTexto(e, v);
+  if (esColor(e, v)) { const m = document.createElement("span"); m.className = "muestra"; m.style.background = "#" + v; td.prepend(m); }
 }
 
 function pintaValores() {
@@ -1424,8 +1456,8 @@ const avanzado = () => $("nivel").value === "avanzado";
 /* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
-  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
-  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
+  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], comparar: est.comparar, plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel", "intervalo"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
 function recupera() {
@@ -1434,12 +1466,13 @@ function recupera() {
   if (!d || typeof d !== "object") return;
   // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
   if (!d.version && d.registros === "100") delete d.registros;
-  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel", "intervalo"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;
   }
   if (Array.isArray(d.plegados)) for (const b of document.querySelectorAll(".plegar")) if (d.plegados.includes(b.getAttribute("aria-controls"))) pliega(b, false);
   if (d.tarjetas && typeof d.tarjetas === "object") for (const [c, t] of Object.entries(d.tarjetas)) if (FORMATO.test(c)) est.tarjetas[c] = limpiaTarjeta(t);
+  est.comparar = limpiaComparar(d.comparar);
   if (Array.isArray(d.ocultos)) est.ocultos = new Set(d.ocultos.filter(c => FORMATO.test(c)));
 }
 
@@ -1572,7 +1605,7 @@ function creaTarjeta(e) {
   raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
 <button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
 <div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button><button type="button" class="t-calibra" hidden>Calibrar</button></div>
-<div class="t-vista"></div><div class="t-alertas" role="status"></div>
+<div class="t-vista"></div><div class="t-grafica" hidden><p class="t-datos"></p><button type="button" class="t-imagen">Guardar imagen</button></div><div class="t-alertas" role="status"></div>
 <div class="t-pie"><span>Valor actual</span><strong>…</strong></div>`;
   const q = s => raiz.querySelector(s);
   const carta = {e, raiz, vista: q(".t-vista"), alertas: q(".t-alertas"), valor: q("strong"), puntos: [], raton: null, avisos: null};
@@ -1583,6 +1616,7 @@ function creaTarjeta(e) {
   q(".t-color").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
   q(".t-calibra").onclick = () => abreCalibra(carta);
+  q(".t-imagen").onclick = () => imagenTarjeta(carta);
   if (e.tipo === "A") creaMando(carta); else creaMandoSimulado(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
@@ -1628,16 +1662,18 @@ function pintaTarjetas() {
   // Con actuadores conectados, la sección se queda: contiene el botón de parada.
   $("s3").hidden = !visibles.length && !actuadores().length;
   $("sinTarjetas").hidden = visibles.length > 0;
-  pintaParada(); pintaBarraSimulador();
+  pintaParada(); pintaBarraSimulador(); pintaBarraGraficas();
 }
 function actualizaTarjetas() {
   if ($("c3").hidden) return;
   for (const carta of est.cartas.values()) dibuja(carta);
+  pintaComparacion();
 }
 
 function dibuja(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
   if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
+  carta.raiz.querySelector(".t-grafica").hidden = true;   // lo enseña la gráfica
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
   pintaPieTarjeta(carta); carta.pintaSim?.();
   if (e.tipo === "A") { pintaMando(carta); return; }
@@ -1703,85 +1739,6 @@ ${n === null ? "" : `<g transform="rotate(${n} 150 75)"><path d="M150 30 159 78h
 ${p !== null && fin - ini > .5 ? `<path d="M${punto(150, 124, 84, ini)}A84 84 0 0 1 ${punto(150, 124, 84, fin)}" fill="none" stroke="currentColor" stroke-width="18"/>` : ""}
 ${p === null ? "" : `<g transform="rotate(${g.toFixed(1)} 150 124)"><path d="M150 56 155 124h-10z" fill="var(--c-tinta)"/></g><circle cx="150" cy="124" r="8" fill="var(--c-tinta)"/>`}
 <text x="66" y="146" text-anchor="middle">${corto(a)}</text><text x="150" y="20" text-anchor="middle">${corto((a + b) / 2)}</text><text x="234" y="146" text-anchor="middle">${corto(b)}</text></svg>`;
-}
-
-const hora = t => new Date(t).toLocaleTimeString("es-ES", $("muestreo").value === "0.5" ? {hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 1} : undefined);
-/* Con muchos registros se dibujan el mínimo y el máximo de cada tramo: no se pierde ningún pico. */
-function resume(pts, max = 220) {
-  if (pts.length <= max) return pts;
-  const paso = Math.ceil(pts.length / (max / 2)), r = [];
-  for (let i = 0; i < pts.length; i += paso) {
-    const tramo = pts.slice(i, i + paso), con = tramo.filter(p => p.y !== null);
-    if (!con.length) { r.push(tramo[0]); continue; }
-    const lo = con.reduce((a, p) => p.y < a.y ? p : a), hi = con.reduce((a, p) => p.y > a.y ? p : a);
-    // Un corte dentro del tramo también se conserva.
-    const hueco = tramo.find(p => p.y === null), elegidos = [...new Set([lo, hi, ...(hueco ? [hueco] : [])])];
-    r.push(...elegidos.sort((a, b) => a.t - b.t));
-  }
-  if (r.at(-1) !== pts.at(-1)) r.push(pts.at(-1));
-  return r;
-}
-function marcas(lo, hi) {
-  const bruto = (hi - lo) / 3, base = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 5, 10].find(m => m * base >= bruto) * base;
-  const a = Math.floor(lo / paso + 1e-9), b = Math.ceil(hi / paso - 1e-9);
-  return Array.from({length: b - a + 1}, (_, i) => +((a + i) * paso).toPrecision(10));
-}
-function vistaGrafica(carta) {
-  const {e} = carta, dig = e.clase === "d";
-  const pts = est.registros.map(r => ({t: r.t, y: numero(calibrado(e, r.v[e.codigo]))})), con = pts.filter(p => p.y !== null);
-  if (con.length < 2) { carta.puntos = []; vacia(carta, "La gráfica empieza con la segunda lectura"); return; }
-  const W = Math.max(220, carta.vista.clientWidth || 290), H = 150, ab = 128, ar = 10;
-  let lo = Infinity, hi = -Infinity;
-  for (const p of con) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
-  // Un margen mínimo evita que el ruido parezca un gran cambio.
-  const minimo = e.min === null ? 1 : (e.max - e.min) * .04 * (calibraDe(e) ? Math.abs(pendiente(calibraDe(e))) : 1), falta = minimo - (hi - lo);
-  if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
-  const ys = dig ? [0, 1] : marcas(lo, hi), y0 = ys[0], y1 = ys.at(-1);
-  const rot = ys.map(y => dig ? (y ? "Sí" : "No") : y.toLocaleString("es-ES", {maximumFractionDigits: 3}));
-  const iz = Math.max(...rot.map(r => r.length)) * 6.5 + 9, de = W - 8;
-  const t0 = pts[0].t, t1 = pts.at(-1).t, X = t => iz + (t - t0) / (t1 - t0 || 1) * (de - iz), Y = y => ab - (y - y0) / (y1 - y0) * (ab - ar);
-  let d = "", corte = true, previo = null;
-  for (const p of resume(pts, dig ? Infinity : 220)) {
-    if (p.y === null) { corte = true; continue; }
-    const x = X(p.t).toFixed(1), y = Y(p.y).toFixed(1);
-    if (dig && !corte && previo === p.y && p.t !== t1) continue;
-    d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
-    corte = false; previo = p.y;
-  }
-  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.flatMap(a => [numero(a.valor), numero(a.valor2)]))].filter(u => u !== null && u >= y0 && u <= y1);
-  const u = con.at(-1);
-  carta.puntos = con.map(p => ({...p, x: X(p.t), alto: Y(p.y)}));
-  const antes = carta.vista.querySelector(".grafica"), foco = antes && antes === document.activeElement;
-  carta.vista.innerHTML = `<svg class="grafica" viewBox="0 0 ${W} ${H}" tabindex="0" role="img">
-${ys.map((y, i) => `<path class="rejilla" d="M${iz} ${Y(y)}H${de}"/><text x="${iz - 6}" y="${Y(y) + 4}" text-anchor="end">${rot[i]}</text>`).join("")}
-${umbrales.map(x => `<path class="umbral" d="M${iz} ${Y(x)}H${de}"/>`).join("")}
-<text x="${iz}" y="147">${hora(t0)}</text><text x="${de}" y="147" text-anchor="end">${hora(t1)}</text>
-<path class="linea" d="${d}"/><circle class="punto" cx="${X(u.t)}" cy="${Y(u.y)}" r="5"/>${umbrales.map(x => `<text x="${de}" y="${Y(x) < 24 ? Y(x) + 13 : Y(x) - 5}" text-anchor="end" class="halo">alerta: ${corto(x)}</text>`).join("")}<g class="lupa"></g></svg><div class="globo" hidden></div>`;
-  const svg = carta.vista.firstElementChild;
-  svg.setAttribute("aria-label", `Gráfica de ${nombreDe(e)}. Usa las flechas izquierda y derecha para recorrer los valores.`);
-  svg.onpointermove = ev => { const r = svg.getBoundingClientRect(); carta.raton = (ev.clientX - r.left) / r.width * W; lupa(carta); };
-  svg.onpointerleave = () => { carta.raton = null; lupa(carta); };
-  svg.onkeydown = ev => {
-    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
-    ev.preventDefault();
-    const i = carta.raton === null ? carta.puntos.length - 1 : cercano(carta) + (ev.key === "ArrowLeft" ? -1 : 1);
-    carta.raton = carta.puntos[Math.min(carta.puntos.length - 1, Math.max(0, i))].x; lupa(carta);
-  };
-  if (foco) svg.focus({preventScroll: true});
-  svg.onblur = () => { if (svg.isConnected) { carta.raton = null; lupa(carta); } };
-  lupa(carta);
-}
-const cercano = c => c.puntos.reduce((m, p, i) => Math.abs(p.x - c.raton) < Math.abs(c.puntos[m].x - c.raton) ? i : m, 0);
-function lupa(carta) {
-  const g = carta.vista.querySelector(".lupa"), globo = carta.vista.querySelector(".globo");
-  if (!g) return;
-  globo.hidden = carta.raton === null;
-  if (carta.raton === null) { g.innerHTML = ""; return; }
-  const p = carta.puntos[cercano(carta)], ancho = carta.vista.clientWidth;
-  g.innerHTML = `<path class="cruz" d="M${p.x} 10V128"/><circle class="punto" cx="${p.x}" cy="${p.alto}" r="5"/>`;
-  const b = document.createElement("b"); escribeValor(b, carta.e, String(p.y));
-  globo.replaceChildren(b, hora(p.t));
-  globo.style.left = Math.min(ancho - globo.offsetWidth, Math.max(0, p.x < ancho / 2 ? p.x + 10 : p.x - globo.offsetWidth - 10)) + "px";
 }
 
 function vistaHistorial(carta) {
@@ -1915,6 +1872,281 @@ function abreCalibra(carta) {
   v.showModal();
 }
 
+/* =====================================================================
+   GRÁFICAS: una por tarjeta, la comparación, la estadística y las imágenes
+   ===================================================================== */
+const hora = t => new Date(t).toLocaleTimeString("es-ES", $("muestreo").value === "0.5" ? {hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 1} : undefined);
+const seguro = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+const recorte = (t, n) => t.length > n ? t.slice(0, Math.max(1, n - 1)) + "…" : t;
+
+/* Lo que se ve: todo o el último tramo. En pausa, los registros de ese momento. */
+function registrosVistos() {
+  const todos = est.foto || est.registros, tramo = +$("intervalo").value * 1000;
+  return tramo && todos.length ? todos.filter(r => r.t >= todos.at(-1).t - tramo) : todos;
+}
+const puntosDe = (e, registros) => registros.map(r => ({t: r.t, y: numero(calibrado(e, r.v[e.codigo])), marca: r.marca}));
+function pintaBarraGraficas() {
+  $("pausaGrafica").textContent = est.foto ? "Seguir con las gráficas" : "Pausar gráficas";
+  $("pausaGrafica").setAttribute?.("aria-pressed", String(!!est.foto));
+  $("pausaGrafica").disabled = !est.foto && !est.registros.length;
+  $("marcaAhora").disabled = est.fase !== "conectado" || !est.registros.length;
+  $("verEventos").textContent = `Eventos${est.eventos.length ? ` (${est.eventos.length})` : ""}`;
+  const texto = est.foto ? "Gráficas en pausa. Las medidas se siguen guardando." : "";
+  if ($("textoGraf").textContent !== texto) $("textoGraf").textContent = texto;
+}
+
+/* puntos: {t, y}, con y = null donde no hay dato. La desviación es la de todas las medidas (σ).
+   activo: parte del tiempo en 1, contada entre medidas seguidas. */
+function estadistica(puntos) {
+  const ys = puntos.filter(p => p.y !== null).map(p => p.y).sort((a, b) => a - b), n = ys.length;
+  if (!n) return null;
+  const media = ys.reduce((s, y) => s + y, 0) / n, m = n >> 1;
+  let activo = 0, total = 0;
+  for (let i = 1; i < puntos.length; i++) {
+    const a = puntos[i - 1], b = puntos[i];
+    if (a.y === null || b.y === null) continue;
+    total += b.t - a.t; if (a.y) activo += b.t - a.t;
+  }
+  return {n, min: ys[0], max: ys[n - 1], media, mediana: n % 2 ? ys[m] : (ys[m - 1] + ys[m]) / 2, desviacion: Math.sqrt(ys.reduce((s, y) => s + (y - media) ** 2, 0) / n), activo: total ? activo / total : null};
+}
+function textosEstadistica(e, puntos) {
+  const s = estadistica(puntos), dos = n => n.toLocaleString("es-ES", {maximumFractionDigits: 2});
+  if (!s) return [];
+  const medidas = [["Medidas", dos(s.n)]];
+  if (e.clase === "d") return avanzado() && s.activo !== null ? [["Activo", `${Math.round(s.activo * 100)} % del tiempo`], ...medidas] : medidas;
+  return [["Mín.", dos(s.min)], ["Máx.", dos(s.max)], ["Media", dos(s.media)], ...(avanzado() ? [["Mediana", dos(s.mediana)], ["Desv. típica", dos(s.desviacion)]] : []), ...medidas];
+}
+
+/* Con muchos registros se dibujan el mínimo y el máximo de cada tramo: no se pierde ningún pico. */
+function resume(pts, max = 220) {
+  if (pts.length <= max) return pts;
+  const paso = Math.ceil(pts.length / (max / 2)), r = [];
+  for (let i = 0; i < pts.length; i += paso) {
+    const tramo = pts.slice(i, i + paso), con = tramo.filter(p => p.y !== null);
+    if (!con.length) { r.push(tramo[0]); continue; }
+    const lo = con.reduce((a, p) => p.y < a.y ? p : a), hi = con.reduce((a, p) => p.y > a.y ? p : a);
+    // Un corte dentro del tramo también se conserva.
+    const hueco = tramo.find(p => p.y === null), elegidos = [...new Set([lo, hi, ...(hueco ? [hueco] : [])])];
+    r.push(...elegidos.sort((a, b) => a.t - b.t));
+  }
+  if (r.at(-1) !== pts.at(-1)) r.push(pts.at(-1));
+  return r;
+}
+function marcas(lo, hi) {
+  const bruto = (hi - lo) / 3, base = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 5, 10].find(m => m * base >= bruto) * base;
+  const a = Math.floor(lo / paso + 1e-9), b = Math.ceil(hi / paso - 1e-9);
+  return Array.from({length: b - a + 1}, (_, i) => +((a + i) * paso).toPrecision(10));
+}
+/* Eje vertical para uno o varios elementos con la misma unidad. */
+function eje(elementos, puntos) {
+  if (elementos[0].clase === "d") return {ys: [0, 1], rot: ["No", "Sí"]};
+  let lo = Infinity, hi = -Infinity;
+  for (const p of puntos) if (p.y !== null) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
+  if (lo > hi) { lo = 0; hi = 1; }
+  // Un margen mínimo evita que el ruido parezca un gran cambio.
+  const minimo = Math.max(...elementos.map(e => e.min === null ? 1 : (e.max - e.min) * .04 * (calibraDe(e) ? Math.abs(pendiente(calibraDe(e))) : 1))), falta = minimo - (hi - lo);
+  if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
+  const ys = marcas(lo, hi);
+  return {ys, rot: ys.map(y => y.toLocaleString("es-ES", {maximumFractionDigits: 3}))};
+}
+const anchoRotulos = rot => Math.max(...rot.map(r => r.length)) * 6.5 + 9;
+function trazo(pts, dig, X, Y) {
+  const fin = pts.at(-1).t;
+  let d = "", corte = true, previo = null;
+  for (const p of resume(pts, dig ? Infinity : 220)) {
+    if (p.y === null) { corte = true; continue; }
+    const x = X(p.t).toFixed(1), y = Y(p.y).toFixed(1);
+    if (dig && !corte && previo === p.y && p.t !== fin) continue;
+    d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
+    corte = false; previo = p.y;
+  }
+  return d;
+}
+const rejilla = ({ys, rot}, iz, de, Y) => ys.map((y, i) => `<path class="rejilla" d="M${iz} ${Y(y)}H${de}"/><text x="${iz - 6}" y="${Y(y) + 4}" text-anchor="end">${rot[i]}</text>`).join("");
+/* Una línea vertical por marca. El texto se omite si no cabe; al señalar el punto se lee entero. */
+function dibujaMarcas(puntos, X, iz, de, arriba, abajo, letras) {
+  let libre = iz, s = "";
+  for (const p of puntos) {
+    if (!p.marca) continue;
+    const x = X(p.t), texto = recorte(p.marca, letras), ancho = texto.length * 6.2 + 6, izquierda = x + ancho > de;
+    s += `<path class="senal" d="M${x.toFixed(1)} ${arriba}V${abajo}"/>`;
+    if ((izquierda ? x - ancho : x) < libre) continue;
+    s += `<text class="halo senala" x="${(izquierda ? x - 4 : x + 4).toFixed(1)}" y="${abajo - 5}"${izquierda ? ' text-anchor="end"' : ""}>${seguro(texto)}</text>`;
+    libre = izquierda ? x + 4 : x + ancho;
+  }
+  return s;
+}
+
+/* ---------- La gráfica de una tarjeta ---------- */
+function creaGrafica(e, pts, W, H, letras = 16) {
+  const dig = e.clase === "d", con = pts.filter(p => p.y !== null), ab = H - 22, ar = 10, esc = eje([e], con), {ys} = esc, y0 = ys[0], y1 = ys.at(-1);
+  const iz = anchoRotulos(esc.rot), de = W - 8, t0 = pts[0].t, t1 = pts.at(-1).t;
+  const X = t => iz + (t - t0) / (t1 - t0 || 1) * (de - iz), Y = y => ab - (y - y0) / (y1 - y0) * (ab - ar);
+  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.flatMap(a => [numero(a.valor), numero(a.valor2)]))].filter(u => u !== null && u >= y0 && u <= y1), u = con.at(-1);
+  return {puntos: con.map(p => ({...p, x: X(p.t), alto: Y(p.y)})), html: `<svg class="grafica" viewBox="0 0 ${W} ${H}" tabindex="0" role="img">
+${rejilla(esc, iz, de, Y)}${umbrales.map(x => `<path class="umbral" d="M${iz} ${Y(x)}H${de}"/>`).join("")}
+<text x="${iz}" y="${H - 3}">${hora(t0)}</text><text x="${de}" y="${H - 3}" text-anchor="end">${hora(t1)}</text>
+<path class="linea" d="${trazo(pts, dig, X, Y)}"/><circle class="punto" cx="${X(u.t)}" cy="${Y(u.y)}" r="5"/>${umbrales.map(x => `<text x="${de}" y="${Y(x) < 24 ? Y(x) + 13 : Y(x) - 5}" text-anchor="end" class="halo">alerta: ${corto(x)}</text>`).join("")}${dibujaMarcas(pts, X, iz, de, ar, ab, letras)}<g class="lupa"></g></svg>`};
+}
+const conDatos = pts => pts.filter(p => p.y !== null).length > 1;
+function vistaGrafica(carta) {
+  const {e} = carta, pts = puntosDe(e, registrosVistos());
+  if (!conDatos(pts)) { carta.puntos = []; vacia(carta, $("intervalo").value && conDatos(puntosDe(e, est.foto || est.registros)) ? "No hay dos medidas en este tiempo" : "La gráfica empieza con la segunda lectura"); return; }
+  const W = Math.max(220, carta.vista.clientWidth || 290), g = creaGrafica(e, pts, W, 150);
+  carta.puntos = g.puntos;
+  ponGrafica(carta, g.html + '<div class="globo" hidden></div>', W, `Gráfica de ${nombreDe(e)}.`, lupa);
+  const pie = carta.raiz.querySelector(".t-grafica"), datos = textosEstadistica(e, pts).map(([n, x]) => `<span>${n} <b>${x}</b></span>`).join("");
+  pie.hidden = false;
+  if (carta.datos !== datos) pie.firstElementChild.innerHTML = carta.datos = datos;
+}
+/* Pone el dibujo y permite recorrerlo con el ratón, el dedo o las flechas. carta: {vista, puntos, raton} */
+function ponGrafica(carta, html, W, rotulo, mira) {
+  const antes = carta.vista.querySelector(".grafica"), foco = antes && antes === document.activeElement;
+  if (antes) antes.onblur = null;
+  carta.vista.innerHTML = html;
+  const svg = carta.vista.firstElementChild;
+  svg.setAttribute("aria-label", `${rotulo} Usa las flechas izquierda y derecha para recorrer los valores.`);
+  svg.onpointermove = ev => { const r = svg.getBoundingClientRect(); carta.raton = (ev.clientX - r.left) / r.width * W; mira(carta); };
+  svg.onpointerleave = () => { carta.raton = null; mira(carta); };
+  svg.onkeydown = ev => {
+    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+    ev.preventDefault();
+    const i = carta.raton === null ? carta.puntos.length - 1 : cercano(carta) + (ev.key === "ArrowLeft" ? -1 : 1);
+    carta.raton = carta.puntos[Math.min(carta.puntos.length - 1, Math.max(0, i))].x; mira(carta);
+  };
+  if (foco) svg.focus({preventScroll: true});
+  svg.onblur = () => { if (svg.isConnected) { carta.raton = null; mira(carta); } };
+  mira(carta);
+}
+const cercano = c => c.puntos.reduce((m, p, i) => Math.abs(p.x - c.raton) < Math.abs(c.puntos[m].x - c.raton) ? i : m, 0);
+function lupa(carta) {
+  const g = carta.vista.querySelector(".lupa"), globo = carta.vista.querySelector(".globo");
+  if (!g) return;
+  globo.hidden = carta.raton === null;
+  if (carta.raton === null) { g.innerHTML = ""; return; }
+  const p = carta.puntos[cercano(carta)], ancho = carta.vista.clientWidth;
+  g.innerHTML = `<path class="cruz" d="M${p.x} 10V128"/><circle class="punto" cx="${p.x}" cy="${p.alto}" r="5"/>`;
+  const b = document.createElement("b"); escribeValor(b, carta.e, String(p.y));
+  globo.replaceChildren(b, hora(p.t), ...(p.marca ? [document.createElement("br"), p.marca] : []));
+  globo.style.left = Math.min(ancho - globo.offsetWidth, Math.max(0, p.x < ancho / 2 ? p.x + 10 : p.x - globo.offsetWidth - 10)) + "px";
+}
+
+/* ---------- Comparación ---------- */
+/* Cada elemento conserva su color y su tipo de línea: se distinguen también en una copia en blanco y negro. */
+const MAX_COMPARAR = 4, COLOR_SERIE = ["#257de0", "#c2410c", "#0f8a6a", "#8a3fb5"], LINEA_SERIE = ["", "8 4", "2 4", "12 4 2 4"];
+const comparable = e => e.clase === "n" || e.clase === "d";
+/* Como mucho cuatro por placa. */
+function limpiaComparar(lista) {
+  const cuenta = {}, buenos = [...new Set(Array.isArray(lista) ? lista : [])].filter(c => typeof c === "string" && FORMATO.test(c) && comparable(describe(c)));
+  return buenos.filter(c => (cuenta[c[0]] = (cuenta[c[0]] || 0) + 1) <= MAX_COMPARAR);
+}
+const comparados = () => est.comparar.filter(c => c[0] === est.placa).map((c, i) => ({i, e: est.elementos.find(x => x.codigo === c)})).filter(x => x.e);
+/* Con la misma unidad comparten eje. Con otra, van en otra gráfica con el mismo tiempo: dos ejes en una harían ver relaciones que no existen. */
+function agrupa(series) {
+  const grupos = new Map();
+  for (const s of series) {
+    const k = s.e.clase === "d" ? s.e.codigo : unidadDe(s.e) ? "u" + unidadDe(s.e) : "a" + s.e.abr;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(s);
+  }
+  return [...grupos.values()];
+}
+function creaComparacion(W) {
+  const vistos = registrosVistos(), series = comparados().map(s => ({...s, pts: puntosDe(s.e, vistos)}));
+  const grupos = agrupa(series).map(g => ({g, esc: eje(g.map(s => s.e), g.flatMap(s => s.pts)), dig: g[0].e.clase === "d"}));
+  const iz = Math.max(...grupos.map(x => anchoRotulos(x.esc.rot))), de = W - 8, t0 = vistos[0].t, t1 = vistos.at(-1).t, X = t => iz + (t - t0) / (t1 - t0 || 1) * (de - iz);
+  let y = 0, s = "";
+  for (const {g, esc, dig} of grupos) {
+    for (const {i, e} of g) {
+      y += 19;
+      const unidad = unidadDe(e) ? ` (${unidadDe(e)})` : "";
+      s += `<path class="serie" stroke="${COLOR_SERIE[i]}" stroke-dasharray="${LINEA_SERIE[i]}" d="M${iz} ${y - 4}h30"/><text class="nombre halo" x="${iz + 38}" y="${y}">${seguro(recorte(nombreDe(e), Math.floor((W - iz - 130) / 7)) + unidad)}<tspan class="v" font-weight="700" data-i="${i}"></tspan></text>`;
+    }
+    const ar = y + 13, ab = ar + (dig ? 30 : 100), y0 = esc.ys[0], y1 = esc.ys.at(-1), Y = v => ab - (v - y0) / (y1 - y0) * (ab - ar);
+    s += rejilla(esc, iz, de, Y);
+    for (const {i, pts} of g) s += `<path class="serie" stroke="${COLOR_SERIE[i]}" stroke-dasharray="${LINEA_SERIE[i]}" d="${trazo(pts, dig, X, Y)}"/>`;
+    y = ab + 12;
+  }
+  const H = y + 14;
+  return {series, H, fondo: y - 12, puntos: vistos.map((r, k) => ({x: X(r.t), t: r.t, k})),
+    html: `<svg class="grafica" viewBox="0 0 ${W} ${H}" tabindex="0" role="img">${dibujaMarcas(vistos, X, iz, de, 24, y - 12, 30)}${s}<text x="${iz}" y="${H - 3}">${hora(t0)}</text><text class="v momento" x="${(iz + de) / 2}" y="${H - 3}" text-anchor="middle"></text><text x="${de}" y="${H - 3}" text-anchor="end">${hora(t1)}</text><g class="lupa"></g></svg>`};
+}
+const comparacion = {vista: null, puntos: [], raton: null};
+function pintaComparacion() {
+  const hay = comparados().length > 0, c = comparacion;
+  $("comparada").hidden = !hay;
+  if (!hay) return;
+  c.vista = $("comparada").querySelector(".t-vista");
+  const poco = registrosVistos().length < 2;
+  $("imagenComparar").disabled = poco;
+  if (poco) { vacia(c, "La gráfica empieza con la segunda lectura"); return; }
+  const W = Math.max(260, c.vista.clientWidth || 600);
+  Object.assign(c, creaComparacion(W));
+  ponGrafica(c, c.html, W, `Comparación de ${c.series.map(s => nombreDe(s.e)).join(", ")}.`, miraComparacion);
+}
+/* Junto a cada nombre, el valor del momento que se señala o el último. */
+function miraComparacion(c) {
+  const p = c.raton === null ? c.puntos.at(-1) : c.puntos[cercano(c)], svg = c.vista.firstElementChild;
+  svg.querySelector(".lupa").innerHTML = c.raton === null ? "" : `<path class="cruz" d="M${p.x} 20V${c.fondo}"/>`;
+  svg.querySelector(".momento").textContent = c.raton === null ? "" : hora(p.t);
+  for (const {i, e, pts} of c.series) { const y = pts[p.k].y; svg.querySelector(`[data-i="${i}"]`).textContent = `  ${y === null ? "sin dato" : e.clase === "d" ? palabra(e, String(y)) : corto(y)}`; }
+}
+function abreComparar() {
+  const v = $("ventana"), ya = comparados().map(s => s.e.codigo), lista = est.elementos.filter(comparable);
+  v.innerHTML = `<form><h2 id="tv">Comparar</h2><p class="ayuda">Elige hasta ${MAX_COMPARAR}. Los que tienen la misma unidad comparten gráfica; los demás van debajo, con el mismo tiempo.</p><div class="elige"></div><div class="botones"><button class="principal">Comparar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
+  const caja = v.querySelector(".elige"), marcados = () => [...caja.querySelectorAll(":checked")];
+  for (const e of lista) {
+    const l = document.createElement("label"), i = Object.assign(document.createElement("input"), {type: "checkbox", value: e.codigo, checked: ya.includes(e.codigo)});
+    l.className = "casilla"; l.append(i, `${nombreDe(e)} (${e.codigo})`); caja.append(l);
+  }
+  const limita = () => { const n = marcados().length; for (const i of caja.querySelectorAll("input")) i.disabled = !i.checked && n >= MAX_COMPARAR; v.querySelector(".principal").disabled = !n; };
+  caja.onchange = limita; limita();
+  v.querySelector("form").onsubmit = ev => {
+    ev.preventDefault();
+    // Los que ya estaban conservan su sitio y su color.
+    const son = marcados().map(i => i.value), orden = [...ya.filter(c => son.includes(c)), ...son.filter(c => !ya.includes(c))];
+    est.comparar = [...est.comparar.filter(c => c[0] !== est.placa), ...orden];
+    comparacion.raton = null; guarda(); pintaComparacion(); v.close();
+  };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* ---------- Guardar como imagen ---------- */
+const ESTILOS_IMAGEN = ["fill", "fill-opacity", "stroke", "stroke-opacity", "stroke-width", "stroke-dasharray", "stroke-linejoin", "stroke-linecap", "paint-order", "font-size", "font-weight", "font-family"];
+/* Dibuja la gráfica otra vez, a un tamaño fijo, con título, fechas y notas debajo. raiz: la tarjeta, de donde salen los colores. */
+async function guardaImagen(raiz, html, W, H, titulo, vistos, notas, archivo) {
+  const caja = document.createElement("div");
+  caja.className = "t-vista"; caja.style.cssText = `position:fixed;left:-9999px;top:0;width:${W}px;height:${H}px`; caja.innerHTML = html;
+  raiz.append(caja);
+  const svg = caja.firstElementChild;
+  svg.querySelectorAll(".v,.lupa").forEach(x => x.remove());
+  for (const n of svg.querySelectorAll("*")) { const s = getComputedStyle(n); n.style.cssText = ESTILOS_IMAGEN.map(k => `${k}:${s.getPropertyValue(k)}`).join(";"); }
+  const s = getComputedStyle(raiz), fondo = s.backgroundColor, tinta = s.color, letra = s.fontFamily.replaceAll('"', "'"), dentro = svg.innerHTML;
+  caja.remove();
+  const fecha = t => new Date(t).toLocaleDateString("es-ES"), a = vistos[0].t, b = vistos.at(-1).t;
+  const cuando = `${fecha(a)}, ${hora(a)} a ${fecha(a) === fecha(b) ? "" : fecha(b) + ", "}${hora(b)}`;
+  const marcadas = vistos.filter(r => r.marca), pie = [...notas, ...marcadas.slice(-8).map(r => `${hora(r.t)} · ${recorte(r.marca, 85)}`)], ancho = W + 40, alto = H + 78 + pie.length * 20 + 8;
+  const texto = (t, y, tam, peso = 400) => `<text x="20" y="${y}" fill="${tinta}" font-family="${letra}" font-size="${tam}" font-weight="${peso}">${seguro(t)}</text>`;
+  const entero = `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}" viewBox="0 0 ${ancho} ${alto}"><rect width="100%" height="100%" fill="${fondo}"/>${texto(titulo, 32, 19, 700)}${texto(cuando, 53, 13)}<g transform="translate(20 66)">${dentro}</g>${pie.map((t, i) => texto(t, H + 88 + i * 20, 13)).join("")}</svg>`;
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(entero);
+  await img.decode();
+  const lienzo = Object.assign(document.createElement("canvas"), {width: ancho * 2, height: alto * 2});
+  lienzo.getContext("2d").drawImage(img, 0, 0, lienzo.width, lienzo.height);
+  descarga(nombreArchivo(archivo, "png"), await new Promise(r => lienzo.toBlob(r, "image/png")), "image/png");
+}
+const ANCHO_IMAGEN = 720;
+function imagenTarjeta({e, raiz}) {
+  const vistos = registrosVistos(), pts = puntosDe(e, vistos);
+  if (!conDatos(pts)) return;
+  const unidad = unidadDe(e) ? ` (${unidadDe(e)})` : "";
+  return guardaImagen(raiz, creaGrafica(e, pts, ANCHO_IMAGEN, 300, 40).html, ANCHO_IMAGEN, 300, nombreDe(e) + unidad, vistos, [textosEstadistica(e, pts).map(([n, x]) => `${n} ${x}`).join(" · ")], `grafica-${e.codigo}`);
+}
+function imagenComparacion() {
+  const g = creaComparacion(ANCHO_IMAGEN);
+  return guardaImagen($("comparada"), g.html, ANCHO_IMAGEN, g.H, "Comparación", registrosVistos(), [], "comparacion");
+}
 /* =====================================================================
    6. REGLAS: se calculan con los valores que reciben, sin tocar la pantalla ni la placa
    ===================================================================== */
@@ -2069,15 +2301,18 @@ function aplicaReglas(cambios, toca = true) {
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, horaDato(), toca), envio = m.envia && t[m.envia];
+    const previa = est.memoria[c], m = est.memoria[c] = decide(t, previa, est.valores, horaDato(), toca), envio = m.envia && t[m.envia];
     // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
-    if (sensorPerdido(m, horaDato()) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
+    if (sensorPerdido(m, horaDato()) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); anotaEvento(`«${nombreDe(e)}» se para`, "El sensor de su regla no da dato"); } continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if ((m.cumple === false && !t.no || m.evento) && SONIDOS.includes(e.abr)) delete est.mando[c];
-    if (!envio) continue;
+    const pasa = m.cumple !== null && m.cumple !== (previa?.ultimo ?? false);
+    if (!envio) { if (pasa) anotaRegla(e, t, m); continue; }
     const cambia = envio.tipo === "cambia", nada = cambia && valorParada(e);
     const valor = !cambia ? calculaEnvio(e, envio, est.valores) : v && v.toUpperCase() !== nada ? nada : normaliza(e, envio.valor);
-    if (valor === null || !cambia && valor === est.mando[c]) continue;
+    if (valor === null || !cambia && valor === est.mando[c]) { if (pasa) anotaRegla(e, t, m); continue; }
+    // Lo que copia un sensor cambia en cada lectura: solo se anota cuando empieza.
+    if (pasa || valor !== v && envio.tipo !== "sensor") anotaRegla(e, t, m, valor === v ? undefined : valor);
     manda(c, valor); anotaCambio(c, valor);
     // No espera a la siguiente lectura, salvo si copia un sensor: cambiaría en todas.
     if (envio.tipo !== "sensor") est.prisa = true;
@@ -2102,7 +2337,7 @@ function paraOculto(codigo) {
   if (!e || e.tipo !== "A" || est.ocultos.has(codigo)) return;
   delete est.pendientes[codigo]; delete est.memoria[codigo];
   const valor = valorParada(e);
-  if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
+  if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); anotaEvento(`«${nombreDe(e)}» se para`, "Se ha quitado su tarjeta"); despierta(); }
 }
 /* Dos botones: uno pausa las reglas y deja los actuadores como están; el otro los para y también pausa las reglas. */
 function pintaParada() {
@@ -2208,7 +2443,7 @@ function creaMando(carta) {
     if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
     t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta); pintaParada();
   };
-  const envia = v => { manda(c, normaliza(e, v)); despierta(); dibuja(carta); }, k = carta.control;
+  const envia = v => { const x = normaliza(e, v); manda(c, x); if (x !== null) anotaEvento(`«${nombreDe(e)}» pasa a ${textoValor(e, x)}`, "A mano", "mano " + c); despierta(); dibuja(carta); }, k = carta.control;
   if (e.clase === "d") {
     k.innerHTML = '<label class="interruptor"><input type="checkbox" role="switch"><span></span></label>';
     const i = k.querySelector("input"), s = k.querySelector("span");
@@ -2237,7 +2472,7 @@ function creaMando(carta) {
   }
 }
 
-const textoValor = (e, v) => { if (v === "") return "vacío"; const s = document.createElement("span"); escribeValor(s, e, v); return e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : s.textContent; };
+const textoValor = (e, v) => v === "" ? "vacío" : e.clase === "d" ? palabra(e, v) : e.clase === "t" || e.clase === "o" ? `«${v}»` : comoTexto(e, v);
 const conValor = (s, v) => s.clase === "o" || s.clase === "t" ? v : textoValor(s, v);
 function textoRegla(r) {
   const s = describe(r.sensor), n = `«${nombreDe(s)}»`, v = x => conValor(s, x);
@@ -2443,6 +2678,92 @@ function abreReglas(carta) {
 }
 
 /* =====================================================================
+   EVENTOS: qué ha pasado, cuándo y por qué
+   ===================================================================== */
+const MAX_EVENTOS = 500;
+/* clave: al mover un deslizador, todos los cambios seguidos forman un solo evento. */
+function anotaEvento(que, porque = "", clave = "") {
+  const t = est.enlace?.hora ?? Date.now(), u = est.eventos.at(-1);
+  if (clave && u?.clave === clave && t - u.t < 2000) Object.assign(u, {t, que});
+  else est.eventos.push({t, que, porque, clave});
+  if (est.eventos.length > MAX_EVENTOS) est.eventos.shift();
+  pintaBarraGraficas();
+}
+const ahoraVale = r => `ahora ${conValor(describe(r.sensor), est.valores[r.sensor] ?? "")}`;
+/* valor: lo que se envía, si cambia algo. */
+function anotaRegla(e, t, m, valor) {
+  // Un cambio dura una sola lectura: su final no dice nada.
+  if (valor === undefined && !m.cumple && hayCambios(t.reglas)) return;
+  const porque = t.reglas.map((r, i) => `${i ? r.union + " " : ""}${textoRegla(r)} (${ahoraVale(r)})`).join(" ");
+  const como = m.envia === "no" && m.cumple ? "Termina la duración" : m.cumple ? "Se cumple" : "No se cumple";
+  anotaEvento(valor === undefined ? `Regla de «${nombreDe(e)}»: ${m.cumple ? "se cumple" : "deja de cumplirse"}` : `«${nombreDe(e)}» pasa a ${textoValor(e, valor)}`, porque ? `${como}: ${porque}` : "Se envía siempre");
+}
+function anotaAlertas() {
+  for (const e of est.elementos) {
+    const c = e.codigo, v = est.valores[c], alertas = e.tipo === "S" && !est.ocultos.has(c) ? ajustes(c).alertas : [];
+    // Sin dato no se sabe si sigue.
+    if (v === undefined || v === "" || !alertas.length && !est.avisados[c]) continue;
+    const antes = est.avisados[c] || [], son = alertas.filter(a => compara(v, a.op, a.valor, a.valor2)).map(a => a.texto || DE_ALERTA[a.icono][0]);
+    for (const x of son) if (!antes.includes(x)) anotaEvento(`Alerta en «${nombreDe(e)}»: ${x}`, `Valor: ${textoValor(e, v)}`);
+    for (const x of antes) if (!son.includes(x)) anotaEvento(`Termina la alerta en «${nombreDe(e)}»: ${x}`, `Valor: ${textoValor(e, v)}`);
+    est.avisados[c] = son;
+  }
+}
+
+function creaCsvEventos() {
+  const fecha = t => { const f = new Date(t); return `${dos(f.getDate())}/${dos(f.getMonth() + 1)}/${f.getFullYear()} ${[f.getHours(), f.getMinutes(), f.getSeconds()].map(dos).join(":")}`; };
+  return MARCA_ORDEN + [["Fecha y hora", "Evento", "Motivo"], ...est.eventos.map(x => [fecha(x.t), x.que, x.porque])].map(f => f.map(x => entreComillas(sinFormula(x), ";")).join(";")).join("\r\n") + "\r\n";
+}
+function abreEventos() {
+  const v = $("ventana");
+  v.innerHTML = `<h2 id="tv">Eventos</h2><p class="ayuda">Lo más reciente, arriba. Se guardan los últimos ${MAX_EVENTOS}.</p><div class="eventos" tabindex="0" role="region" aria-label="Lista de eventos"><table><tbody></tbody></table></div><div class="botones"><button type="button" class="principal" id="bajaEventos">Descargar eventos</button><button type="button" data-cierra>Cerrar</button></div>`;
+  let firma;
+  const pinta = () => {
+    const u = est.eventos.at(-1), nueva = u && [est.eventos.length, u.t, u.que].join();
+    if (nueva === firma && firma) return;
+    firma = nueva; $("bajaEventos").disabled = !u;
+    const filas = est.eventos.map(x => {
+      const tr = document.createElement("tr"), a = tr.insertCell(), b = tr.insertCell();
+      a.textContent = new Date(x.t).toLocaleTimeString("es-ES"); b.append(Object.assign(document.createElement("b"), {textContent: x.que}));
+      if (x.porque) b.append(Object.assign(document.createElement("div"), {className: "ayuda", textContent: x.porque}));
+      return tr;
+    }).reverse();
+    if (!filas.length) { const tr = document.createElement("tr"); tr.insertCell().textContent = "Todavía no ha pasado nada."; filas.push(tr); }
+    v.querySelector("tbody").replaceChildren(...filas);
+  };
+  pinta();
+  const reloj = setInterval(pinta, 500); v.addEventListener("close", () => clearInterval(reloj), {once: true});
+  $("bajaEventos").onclick = () => descarga(nombreArchivo("eventos", "csv"), creaCsvEventos(), "text/csv;charset=utf-8");
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* ---------- Marcas del alumnado ---------- */
+/* Una marca se une a la última medida del momento de pulsar: así sale en la gráfica y en su fila del CSV. */
+function abreMarca() {
+  const v = $("ventana"), r = est.registros.at(-1);
+  if (!r) return;
+  v.innerHTML = `<form novalidate><h2 id="tv">Marcar ahora</h2><p class="ayuda">Medida de las ${hora(r.t)}. La marca aparece en las gráficas y en la columna de notas del CSV.</p><label style="margin-top:12px">¿Qué ha pasado?<input id="textoMarca" maxlength="40" autocomplete="off" placeholder="Por ejemplo: Abrimos la ventana"></label><p class="error" role="alert" hidden></p><div class="botones"><button class="principal">Guardar marca</button><button type="button" data-cierra>Cancelar</button></div><ul class="lista-marcas"></ul></form>`;
+  const lista = v.querySelector("ul"), pinta = () => lista.replaceChildren(...est.registros.filter(x => x.marca).reverse().map(x => {
+    const li = document.createElement("li"), b = Object.assign(document.createElement("button"), {type: "button", textContent: "Quitar"});
+    li.append(Object.assign(document.createElement("span"), {textContent: `${hora(x.t)} · ${x.marca}`}), b);
+    b.setAttribute("aria-label", `Quitar la marca ${x.marca}`);
+    b.onclick = () => { delete x.marca; pinta(); actualizaTarjetas(); $("textoMarca").focus(); };
+    return li;
+  }));
+  pinta();
+  v.querySelector("form").onsubmit = ev => {
+    ev.preventDefault();
+    const texto = $("textoMarca").value.trim();
+    if (!texto) { const p = v.querySelector(".error"); p.textContent = "Escribe un texto corto."; p.hidden = false; $("textoMarca").focus(); return; }
+    r.marca = r.marca ? `${r.marca} / ${texto}` : texto;
+    est.sinBajar = true; anotaEvento(`Marca: ${texto}`, `Medida de las ${hora(r.t)}`);
+    actualizaTarjetas(); v.close();
+  };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal(); $("textoMarca").focus();
+}
+/* =====================================================================
    8. ARCHIVOS: DATOS EN CSV Y CONTROL
    ===================================================================== */
 const FORMATO_CONTROL = "panel-iot-escolar", MARCA_ORDEN = "\uFEFF";   // la marca hace que Excel lea bien las tildes
@@ -2476,8 +2797,8 @@ function celda(e, v) {
    «nombres» lleva el código al final de cada título y «tecnico» usa coma, punto decimal y fecha ISO: así se podrán volver a abrir. */
 const FORMATOS_CSV = {
   normal: ["Hoja de cálculo, con códigos", "El de siempre. Punto y coma, coma decimal y el código de cada elemento."],
-  nombres: ["Hoja de cálculo, con nombres", "Igual, con el nombre de cada tarjeta, su unidad y una columna de notas."],
-  tecnico: ["Técnico, para programas", "Coma, punto decimal, fecha ISO 8601, segundos desde el inicio y notas."]
+  nombres: ["Hoja de cálculo, con nombres", "Igual, con el nombre de cada tarjeta, su unidad y una columna de notas con los cortes y las marcas."],
+  tecnico: ["Técnico, para programas", "Coma, punto decimal, fecha ISO 8601, segundos desde el inicio, notas y marcas."]
 };
 function creaCsv(formato = "normal") {
   const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos, reg = est.registros;
@@ -2496,7 +2817,7 @@ function creaCsv(formato = "normal") {
   // El técnico añade lo que midió la placa en los sensores calibrados.
   const crudas = tecnico ? columnas.filter(e => calibraDe(e) && !est.yaCalibrado) : [];
   const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...crudas.map(e => `${e.codigo}_original`), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
-  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
+  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [entreComillas(sinFormula([r.nota, r.marca].filter(Boolean).join(" · ")), tecnico ? "," : ";")] : [])]);
   return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
 }
 function bajaDatos(formato) {
@@ -2522,9 +2843,9 @@ async function empiezaDeCero() {
   if (que === "datos") { bajaDatos("normal"); return empiezaDeCero(); }
   if (que === "control") { bajaControl(); return empiezaDeCero(); }
   if (que === "medidas") {
-    Object.assign(est, {registros: [], sinBajar: false});
+    borraMedidas();
     if (est.fase !== "conectado") est.valores = est.crudos = {};
-    pintaValores(); mensaje("Medidas borradas.");
+    pintaValores(); mensaje("Medidas y eventos borrados.");
   }
   if (que === "todo") {
     await despide();
@@ -2539,7 +2860,7 @@ function creaControl() {
   const codigos = est.elementos.length ? est.elementos.map(e => e.codigo) : [];
   const elementos = Object.fromEntries([...new Set([...codigos, ...[...est.ocultos].filter(mia)])].map(c => [c, !est.ocultos.has(c)]));
   return {formato: FORMATO_CONTROL, version: VERSION_CONTROL, placa, creado: new Date().toISOString(), muestreo: +$("muestreo").value, registros: numRegistros(), elementos,
-    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c)))};
+    tarjetas: Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => mia(c))), comparar: est.comparar.filter(mia)};
 }
 
 /* Todo se comprueba antes de cambiar nada: un archivo erróneo no estropea lo que hay. */
@@ -2551,13 +2872,14 @@ function leeControl(texto) {
   const mios = o => Object.entries(o && typeof o === "object" ? o : {}).filter(([c]) => FORMATO.test(c) && c[0] === d.placa);
   return {placa: d.placa, muestreo: [...$("muestreo").options].some(o => +o.value === d.muestreo) ? String(d.muestreo) : null,
     registros: Number.isFinite(d.registros) ? Math.min(5000, Math.max(10, Math.round(d.registros))) : null,
-    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)])};
+    elementos: mios(d.elementos).map(([c, v]) => [c, v !== false]), tarjetas: mios(d.tarjetas).map(([c, t]) => [c, limpiaTarjeta(t)]), comparar: limpiaComparar(d.comparar).filter(c => c[0] === d.placa)};
 }
 function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
   if (est.fase === "desconectado" && est.placa && est.placa !== d.placa && hayMedidas()) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y hay medidas de ${NOMBRES[est.placa]} sin descargar. Descarga antes los datos.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
+  est.comparar = [...est.comparar.filter(otra), ...d.comparar];
   olvida(); est.pendientes = {}; calibraTodo();
   for (const [c, ver] of d.elementos) if (!ver) paraOculto(c);
   est.ocultos = new Set([...[...est.ocultos].filter(otra), ...d.elementos.filter(([, ver]) => !ver).map(([c]) => c)]);
@@ -2565,7 +2887,7 @@ function aplicaControl(d) {
   if (d.registros) $("registros").value = d.registros;
   if (est.fase === "desconectado") {
     $("placa").value = d.placa; adapta();
-    if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; est.registros = []; est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
+    if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; borraMedidas(); est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
   }
   recorta();
   // Como al conectar: las reglas del archivo esperan a que alguien las active.
@@ -2658,15 +2980,23 @@ $("velocidad").onchange = () => { if (est.enlace?.filas) est.enlace.velocidad = 
 $("otraVez").onclick = repiteArchivo;
 $("muda").onchange = $("ruido").onchange = ev => { est.enlace.averias[ev.target.id] = ev.target.checked; };
 $("automatico").onclick = () => { est.enlace.mano = {}; est.enlace.averias = {sinDato: new Set(), muda: false, ruido: false}; pintaBarraSimulador(); despierta(); actualizaTarjetas(); };
-$("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); pintaParada(); actualizaTarjetas(); };
+$("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); anotaEvento("Parar todo", "A mano"); pintaParada(); actualizaTarjetas(); };
 $("pausar").onclick = () => {
   est.parado = !est.parado;
+  anotaEvento(est.parado ? "Reglas en pausa" : "Reglas activadas", "A mano");
   if (!est.parado) { olvida(); despierta(); }
   pintaParada(); actualizaTarjetas();
 };
 $("placa").onchange = $("modo").onchange = $("kit").onchange = $("escenario").onchange = () => { adapta(); guarda(); };
 $("ip").onchange = $("prefijo").onchange = guarda;
-$("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); };
+$("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); actualizaTarjetas(); };
+$("intervalo").onchange = () => { guarda(); actualizaTarjetas(); };
+$("pausaGrafica").onclick = () => { est.foto = est.foto ? null : [...est.registros]; pintaBarraGraficas(); actualizaTarjetas(); };
+$("marcaAhora").onclick = abreMarca;
+$("compara").onclick = $("cambiaComparar").onclick = abreComparar;
+$("quitaComparar").onclick = () => { est.comparar = est.comparar.filter(c => c[0] !== est.placa); guarda(); pintaComparacion(); $("compara").focus(); };
+$("imagenComparar").onclick = imagenComparacion;
+$("verEventos").onclick = abreEventos;
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
 $("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };

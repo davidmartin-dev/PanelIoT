@@ -15,6 +15,12 @@
 - Simulador: los sensores se mueven a mano, se pueden dejar sin dato, y hay lecturas con ruido y una placa que no contesta.
 - Simulador: cuatro escenarios (huerto, aula, invernadero y robot) en los que el actuador cambia lo que mide el sensor.
 - «Reproducir un archivo de datos» repite un CSV, con pausa, paso a paso y hasta 10 veces más rápido, para comparar reglas con las mismas medidas. Lee los tres formatos.
+- Las gráficas pueden mostrar el último minuto, los últimos 5 minutos o todas las medidas, y ponerse en pausa sin dejar de medir.
+- Bajo cada gráfica aparecen el mínimo, el máximo, la media y el número de medidas de lo que se ve. (A) También la mediana, la desviación típica y el tiempo activo de los sensores digitales.
+- «Comparar» junta hasta cuatro sensores o actuadores con el mismo tiempo. Los que tienen la misma unidad comparten gráfica.
+- «Marcar ahora» señala un momento con un texto corto. Se ve en las gráficas y en la columna de notas de dos de los tres CSV. El formato «Hoja de cálculo, con códigos» no cambia.
+- «Guardar imagen» descarga una gráfica en PNG, con el nombre, la unidad, la fecha, la estadística y las marcas.
+- «Eventos» guarda los últimos 500: cambios de las reglas y por qué, alertas, cambios a mano, paradas y cortes. Se descargan aparte.
 - Los archivos de control pasan a la versión 2. Se abren los de la 1.0 y la 1.1, pero la 1.1 no abre los de la 1.2 y lo avisa.
 
 ## 1.1.1 (enero de 2027)

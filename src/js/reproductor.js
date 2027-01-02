@@ -46,7 +46,8 @@ function leeDatos(texto) {
     // Una hoja de cálculo puede quitar los segundos: esas medidas se separan un segundo.
     if (!(t > previa) && previa !== undefined || Number.isNaN(t)) { if (previa === undefined) { malas++; continue; } t = previa + 1000; malas++; }
     const v = Object.fromEntries(codigos.map(c => [c, valor(c, f[originales.get(c) ?? columnas.get(c)])]));
-    filas.push({t, v, corte: f[nota] === CORTE || codigos.every(c => v[c] === "")});
+    const [primera = "", ...mas] = (f[nota] || "").replace(/^'(?=[=+\-@])/, "").split(" · "), marca = (primera === CORTE ? mas : [primera, ...mas]).join(" · ");
+    filas.push({t, v, corte: primera === CORTE || codigos.every(c => v[c] === ""), ...(marca ? {marca} : {})});
   }
   if (!filas.length) throw mal("El archivo no tiene ninguna medida con una fecha que se entienda.");
   // En el técnico están las lecturas de la placa. En los otros dos, los valores ya calibrados.

@@ -127,7 +127,7 @@ function creaTarjeta(e) {
   raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
 <button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
 <div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button><button type="button" class="t-calibra" hidden>Calibrar</button></div>
-<div class="t-vista"></div><div class="t-alertas" role="status"></div>
+<div class="t-vista"></div><div class="t-grafica" hidden><p class="t-datos"></p><button type="button" class="t-imagen">Guardar imagen</button></div><div class="t-alertas" role="status"></div>
 <div class="t-pie"><span>Valor actual</span><strong>…</strong></div>`;
   const q = s => raiz.querySelector(s);
   const carta = {e, raiz, vista: q(".t-vista"), alertas: q(".t-alertas"), valor: q("strong"), puntos: [], raton: null, avisos: null};
@@ -138,6 +138,7 @@ function creaTarjeta(e) {
   q(".t-color").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
   q(".t-calibra").onclick = () => abreCalibra(carta);
+  q(".t-imagen").onclick = () => imagenTarjeta(carta);
   if (e.tipo === "A") creaMando(carta); else creaMandoSimulado(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
@@ -183,16 +184,18 @@ function pintaTarjetas() {
   // Con actuadores conectados, la sección se queda: contiene el botón de parada.
   $("s3").hidden = !visibles.length && !actuadores().length;
   $("sinTarjetas").hidden = visibles.length > 0;
-  pintaParada(); pintaBarraSimulador();
+  pintaParada(); pintaBarraSimulador(); pintaBarraGraficas();
 }
 function actualizaTarjetas() {
   if ($("c3").hidden) return;
   for (const carta of est.cartas.values()) dibuja(carta);
+  pintaComparacion();
 }
 
 function dibuja(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
   if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
+  carta.raiz.querySelector(".t-grafica").hidden = true;   // lo enseña la gráfica
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
   pintaPieTarjeta(carta); carta.pintaSim?.();
   if (e.tipo === "A") { pintaMando(carta); return; }
@@ -258,85 +261,6 @@ ${n === null ? "" : `<g transform="rotate(${n} 150 75)"><path d="M150 30 159 78h
 ${p !== null && fin - ini > .5 ? `<path d="M${punto(150, 124, 84, ini)}A84 84 0 0 1 ${punto(150, 124, 84, fin)}" fill="none" stroke="currentColor" stroke-width="18"/>` : ""}
 ${p === null ? "" : `<g transform="rotate(${g.toFixed(1)} 150 124)"><path d="M150 56 155 124h-10z" fill="var(--c-tinta)"/></g><circle cx="150" cy="124" r="8" fill="var(--c-tinta)"/>`}
 <text x="66" y="146" text-anchor="middle">${corto(a)}</text><text x="150" y="20" text-anchor="middle">${corto((a + b) / 2)}</text><text x="234" y="146" text-anchor="middle">${corto(b)}</text></svg>`;
-}
-
-const hora = t => new Date(t).toLocaleTimeString("es-ES", $("muestreo").value === "0.5" ? {hour: "numeric", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 1} : undefined);
-/* Con muchos registros se dibujan el mínimo y el máximo de cada tramo: no se pierde ningún pico. */
-function resume(pts, max = 220) {
-  if (pts.length <= max) return pts;
-  const paso = Math.ceil(pts.length / (max / 2)), r = [];
-  for (let i = 0; i < pts.length; i += paso) {
-    const tramo = pts.slice(i, i + paso), con = tramo.filter(p => p.y !== null);
-    if (!con.length) { r.push(tramo[0]); continue; }
-    const lo = con.reduce((a, p) => p.y < a.y ? p : a), hi = con.reduce((a, p) => p.y > a.y ? p : a);
-    // Un corte dentro del tramo también se conserva.
-    const hueco = tramo.find(p => p.y === null), elegidos = [...new Set([lo, hi, ...(hueco ? [hueco] : [])])];
-    r.push(...elegidos.sort((a, b) => a.t - b.t));
-  }
-  if (r.at(-1) !== pts.at(-1)) r.push(pts.at(-1));
-  return r;
-}
-function marcas(lo, hi) {
-  const bruto = (hi - lo) / 3, base = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 5, 10].find(m => m * base >= bruto) * base;
-  const a = Math.floor(lo / paso + 1e-9), b = Math.ceil(hi / paso - 1e-9);
-  return Array.from({length: b - a + 1}, (_, i) => +((a + i) * paso).toPrecision(10));
-}
-function vistaGrafica(carta) {
-  const {e} = carta, dig = e.clase === "d";
-  const pts = est.registros.map(r => ({t: r.t, y: numero(calibrado(e, r.v[e.codigo]))})), con = pts.filter(p => p.y !== null);
-  if (con.length < 2) { carta.puntos = []; vacia(carta, "La gráfica empieza con la segunda lectura"); return; }
-  const W = Math.max(220, carta.vista.clientWidth || 290), H = 150, ab = 128, ar = 10;
-  let lo = Infinity, hi = -Infinity;
-  for (const p of con) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y); }
-  // Un margen mínimo evita que el ruido parezca un gran cambio.
-  const minimo = e.min === null ? 1 : (e.max - e.min) * .04 * (calibraDe(e) ? Math.abs(pendiente(calibraDe(e))) : 1), falta = minimo - (hi - lo);
-  if (falta > 0) { lo -= falta / 2; hi += falta / 2; }
-  const ys = dig ? [0, 1] : marcas(lo, hi), y0 = ys[0], y1 = ys.at(-1);
-  const rot = ys.map(y => dig ? (y ? "Sí" : "No") : y.toLocaleString("es-ES", {maximumFractionDigits: 3}));
-  const iz = Math.max(...rot.map(r => r.length)) * 6.5 + 9, de = W - 8;
-  const t0 = pts[0].t, t1 = pts.at(-1).t, X = t => iz + (t - t0) / (t1 - t0 || 1) * (de - iz), Y = y => ab - (y - y0) / (y1 - y0) * (ab - ar);
-  let d = "", corte = true, previo = null;
-  for (const p of resume(pts, dig ? Infinity : 220)) {
-    if (p.y === null) { corte = true; continue; }
-    const x = X(p.t).toFixed(1), y = Y(p.y).toFixed(1);
-    if (dig && !corte && previo === p.y && p.t !== t1) continue;
-    d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
-    corte = false; previo = p.y;
-  }
-  const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.flatMap(a => [numero(a.valor), numero(a.valor2)]))].filter(u => u !== null && u >= y0 && u <= y1);
-  const u = con.at(-1);
-  carta.puntos = con.map(p => ({...p, x: X(p.t), alto: Y(p.y)}));
-  const antes = carta.vista.querySelector(".grafica"), foco = antes && antes === document.activeElement;
-  carta.vista.innerHTML = `<svg class="grafica" viewBox="0 0 ${W} ${H}" tabindex="0" role="img">
-${ys.map((y, i) => `<path class="rejilla" d="M${iz} ${Y(y)}H${de}"/><text x="${iz - 6}" y="${Y(y) + 4}" text-anchor="end">${rot[i]}</text>`).join("")}
-${umbrales.map(x => `<path class="umbral" d="M${iz} ${Y(x)}H${de}"/>`).join("")}
-<text x="${iz}" y="147">${hora(t0)}</text><text x="${de}" y="147" text-anchor="end">${hora(t1)}</text>
-<path class="linea" d="${d}"/><circle class="punto" cx="${X(u.t)}" cy="${Y(u.y)}" r="5"/>${umbrales.map(x => `<text x="${de}" y="${Y(x) < 24 ? Y(x) + 13 : Y(x) - 5}" text-anchor="end" class="halo">alerta: ${corto(x)}</text>`).join("")}<g class="lupa"></g></svg><div class="globo" hidden></div>`;
-  const svg = carta.vista.firstElementChild;
-  svg.setAttribute("aria-label", `Gráfica de ${nombreDe(e)}. Usa las flechas izquierda y derecha para recorrer los valores.`);
-  svg.onpointermove = ev => { const r = svg.getBoundingClientRect(); carta.raton = (ev.clientX - r.left) / r.width * W; lupa(carta); };
-  svg.onpointerleave = () => { carta.raton = null; lupa(carta); };
-  svg.onkeydown = ev => {
-    if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
-    ev.preventDefault();
-    const i = carta.raton === null ? carta.puntos.length - 1 : cercano(carta) + (ev.key === "ArrowLeft" ? -1 : 1);
-    carta.raton = carta.puntos[Math.min(carta.puntos.length - 1, Math.max(0, i))].x; lupa(carta);
-  };
-  if (foco) svg.focus({preventScroll: true});
-  svg.onblur = () => { if (svg.isConnected) { carta.raton = null; lupa(carta); } };
-  lupa(carta);
-}
-const cercano = c => c.puntos.reduce((m, p, i) => Math.abs(p.x - c.raton) < Math.abs(c.puntos[m].x - c.raton) ? i : m, 0);
-function lupa(carta) {
-  const g = carta.vista.querySelector(".lupa"), globo = carta.vista.querySelector(".globo");
-  if (!g) return;
-  globo.hidden = carta.raton === null;
-  if (carta.raton === null) { g.innerHTML = ""; return; }
-  const p = carta.puntos[cercano(carta)], ancho = carta.vista.clientWidth;
-  g.innerHTML = `<path class="cruz" d="M${p.x} 10V128"/><circle class="punto" cx="${p.x}" cy="${p.alto}" r="5"/>`;
-  const b = document.createElement("b"); escribeValor(b, carta.e, String(p.y));
-  globo.replaceChildren(b, hora(p.t));
-  globo.style.left = Math.min(ancho - globo.offsetWidth, Math.max(0, p.x < ancho / 2 ? p.x + 10 : p.x - globo.offsetWidth - 10)) + "px";
 }
 
 function vistaHistorial(carta) {

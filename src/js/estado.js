@@ -23,6 +23,9 @@ const est = {
   enVuelo: {},               // cambios que viajan en la petición en curso
   mando: {}, eco: {},        // último valor enviado y lo que contestó la placa
   memoria: {},               // cómo están las reglas de cada actuador y desde cuándo
+  foto: null,                // los registros que se ven con las gráficas en pausa
+  comparar: [],              // códigos que se comparan en una misma tarjeta
+  eventos: [], avisados: {}, // qué ha pasado y por qué; alertas que se cumplían en la lectura anterior
   ultimo: {},                // última vez que una regla cambió cada actuador
   parado: false, prisa: false, suelta: null,
   fallos: 0, filtro: "",
@@ -97,6 +100,7 @@ function anotaCorte(t) {
   const u = est.registros.at(-1);
   if (u && !u.nota) { est.registros.push({t: Math.max(t, u.t + 1), v: {}, nota: CORTE}); recorta(); }
 }
+const borraMedidas = () => Object.assign(est, {registros: [], sinBajar: false, foto: null, eventos: [], avisados: {}});
 const lecturas = () => est.registros.reduce((n, r) => n + !r.nota, 0);
 /* Al reproducir un archivo, el ritmo y la hora son los del archivo. */
 const periodo = () => est.enlace?.periodo?.() ?? +$("muestreo").value * 1000;
@@ -132,7 +136,7 @@ async function conectar(enlace, via = "") {
       if (que === "bajar") bajaDatos("normal");
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
-    else Object.assign(est, {registros: [], sinBajar: false});
+    else borraMedidas();
     Object.assign(est, {placa, simulado, deArchivo: archivo, yaCalibrado: archivo && enlace.yaCalibrado, rotulos: enlace.rotulos || {}, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
@@ -140,6 +144,7 @@ async function conectar(enlace, via = "") {
     const s = elementos.filter(e => e.tipo === "S").length;
     est.titulo = enlace.titulo || `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
     pintaEstado("conectado", est.titulo);
+    anotaEvento(est.titulo);
     mensaje((enlace.cuenta ? `${enlace.cuenta} ` : "") + `${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
       + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
@@ -187,6 +192,7 @@ async function muestrea(sesion) {
       if (texto.startsWith("ERROR=")) throw new Error(`La placa ha respondido ${texto}`);
       if (sesion !== est.sesion) return;
       est.enVuelo = {};
+      if (rechazo) anotaEvento(`La placa ha rechazado el cambio de ${rechazo}`);
       if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
       est.crudos = leeValores(texto); calibraTodo();
       est.leido = Date.now();
@@ -197,11 +203,13 @@ async function muestrea(sesion) {
         const v = {...est.crudos};
         for (const c of est.pulsados) v[c] = "1";
         est.pulsados.clear();
-        est.registros.push(est.enlace.fila?.corte ? {t: horaDato(), v: {}, nota: CORTE} : {t: horaDato(), v});
+        const {corte, marca} = est.enlace.fila || {};
+        est.registros.push({t: horaDato(), ...(corte ? {v: {}, nota: CORTE} : {v}), ...(marca ? {marca} : {})});
         est.sinBajar = true; recorta();
       }
-      if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
+      if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); anotaEvento("La placa vuelve a contestar"); }
       est.fallos = 0;
+      anotaAlertas();
       aplicaReglas(cambios, toca);
       pintaValores();
     } catch (e) {
@@ -217,7 +225,7 @@ async function muestrea(sesion) {
         return;
       }
       if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
-      if (!est.fallos++) anotaCorte(Date.now() - Math.round(performance.now() - inicio));
+      if (!est.fallos++) { anotaCorte(Date.now() - Math.round(performance.now() - inicio)); anotaEvento("La placa no contesta"); }
       pintaAntiguos();
       if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
     }
@@ -238,6 +246,7 @@ const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros"
 
 async function desconectar(texto = "Desconectado de la placa.", clase = "") {
   est.sesion++;
+  if (est.fase === "conectado") anotaEvento("Desconectado", clase === "mal" ? texto.split(". ")[0] : "");
   Object.assign(est, {fase: "desconectado", pendientes: {}, enVuelo: {}, parado: false});
   const enlace = est.enlace; est.enlace = null;
   pintaEstado(clase === "mal" ? "fallo" : "", "Desconectado");
