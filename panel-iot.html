@@ -221,6 +221,15 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 .quieto{animation:none}
 @keyframes gira{to{transform:rotate(360deg)}}
 @keyframes fluye{to{stroke-dashoffset:-32}}
+.t-sim{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
+.t-sim[hidden]{display:none}
+.t-sim input[type=range]{width:100%;margin:0;padding:0;border:0;background:none;accent-color:var(--c-trazo)}
+.t-sim select{margin:0;color:var(--tinta)}
+.t-sim .modos button{min-height:36px;padding:2px 4px;font-size:.86rem;border-radius:0}
+.t-sim .modos button+button{border-left:0}
+.t-sim .modos button:first-child{border-radius:6px 0 0 6px}
+.t-sim .modos button:last-child{border-radius:0 6px 6px 0}
+.barra3 .casilla select{width:auto;margin:0}
 .casilla{display:flex;align-items:center;gap:10px;font-weight:400}
 .union{width:auto!important;margin:14px 0 0!important}
 @media (prefers-reduced-motion:reduce){.gira,.fluye{animation:none}}
@@ -234,12 +243,13 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <div class="cab"><h2 id="t1">1. Conexión</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c1"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 <div id="c1" class="cuerpo">
 <div class="campos" id="campos">
-<label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
-<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="ble">Bluetooth</option><option value="sim">Simulador, sin placa</option></select></label>
+<label data-solo="placa">Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
+<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="ble">Bluetooth</option><option value="sim">Simulador, sin placa</option><option value="csv">Reproducir un archivo de datos</option></select></label>
 <label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
 <label data-solo="clave">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
-<label>Tiempo de muestreo<select id="muestreo"></select></label>
+<label data-solo="sim">Escenario<select id="escenario"><option value="">Ninguno, todos los elementos</option><option value="huerto">Huerto</option><option value="aula">Aula</option><option value="invernadero">Invernadero</option><option value="robot">Robot</option></select></label>
+<label data-solo="muestreo">Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
 <label>Nivel<select id="nivel"><option value="basico">Básico</option><option value="avanzado">Avanzado</option></select><span class="ayuda" style="display:block;margin-top:4px">El avanzado añade calibración, tiempos y cambios</span></label>
 </div>
@@ -252,7 +262,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <div class="botones">
 <button id="conectar" class="principal" type="button">Conectar</button>
 <button id="desconectar" type="button" disabled>Desconectar</button>
-<button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden>
+<button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden><input id="archivoDatos" type="file" accept=".csv,text/csv" hidden>
 <button id="bajarControl" type="button" disabled>Descargar control</button>
 <button id="bajarDatos" type="button" disabled>Descargar datos</button>
 <button id="deCero" type="button">Empezar de cero</button>
@@ -280,6 +290,8 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <section id="s3" aria-labelledby="t3" hidden>
 <div class="cab"><h2 id="t3">3. Tarjetas</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c3"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 <div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todo</button><button type="button" id="pausar" hidden>Pausar las reglas</button><span id="textoParada" role="status"></span></div>
+<div id="barraSim" class="barra3" hidden><b>Simulador</b><label class="casilla"><input type="checkbox" id="muda">La placa no contesta</label><label class="casilla"><input type="checkbox" id="ruido">Lecturas con ruido</label><button type="button" id="automatico">Todo en automático</button></div>
+<div id="barraCsv" class="barra3" hidden><button type="button" id="reproduce" class="principal">Reproducir</button><button type="button" id="unPaso">Avanzar una medida</button><button type="button" id="otraVez">Desde el principio</button><label class="casilla">Velocidad<select id="velocidad"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></label><span id="dondeVa"></span></div>
 <p id="lleno" class="nota-aviso" role="status" hidden></p>
 <div id="c3" class="cuerpo">
 <p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
@@ -315,7 +327,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 </ol>
 <h3>Si algo falla</h3>
 <ul>
-<li>Sin placa, elige «Simulador» para probar la página.</li>
+<li>Sin placa, elige «Simulador». Puedes mover los sensores a mano, provocar averías o usar un escenario, como el huerto. «Reproducir un archivo de datos» repite un CSV para probar reglas con las mismas medidas.</li>
 <li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
 <li>Por Bluetooth, cada placa admite una sola página, y su programa tiene que llevarlo. En Ubuntu, Chrome pide activar <code>chrome://flags/#enable-experimental-web-platform-features</code>; es más cómodo el USB.</li>
 <li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
@@ -745,24 +757,75 @@ const porBluetooth = Enlace => class extends Enlace {
 };
 const EnlaceBluetooth = porBluetooth(EnlaceUsb), EnlaceBluetoothCyberPi = porBluetooth(EnlaceCyberPi);
 const creaBluetooth = (aparato, placa, clave) => new (placa === "C" ? EnlaceBluetoothCyberPi : EnlaceBluetooth)(aparato, placa, clave);
-/* Simulador: una placa inventada con todos los elementos de un kit. */
+/* Escenarios: pocos elementos y un modelo sencillo, para ver el efecto de una regla.
+   Cada placa usa los suyos; el primer código es el sensor que cambia y los rótulos dicen qué representa cada uno. */
+const ESCENARIOS = {
+  huerto: {nombre: "Huerto", cuenta: "La tierra se seca poco a poco y la bomba la riega.",
+    A: {ASANA1: "Humedad del suelo", ATEMP1: "", APULS1: "", AADIG1: "Bomba de agua"}, C: {CHSUE1: "", CTEMP1: "", CBOTA1: "", CBOMB1: ""}, M: {MHSUE1: "", MTNTC1: "", MBOTA1: "", MBOMB1: ""}},
+  aula: {nombre: "Aula", cuenta: "La luz cambia durante un día de dos minutos y sube con la lámpara.",
+    A: {ALUZA1: "", ASONE1: "", APULS1: "", ALEDV1: "Lámpara"}, C: {CLUZI1: "", CSONI1: "", CBOTA1: "", CLEDT1: "Lámpara"}, M: {MLUZA1: "", MSONI1: "", MBOTA1: "", MLEDA1: "Lámpara"}},
+  invernadero: {nombre: "Invernadero", cuenta: "El sol lo calienta hasta 38 °C y el ventilador lo enfría.",
+    A: {ATEMP1: "", AHUME1: "", APULS1: "", AAANA1: "Ventilador"}, C: {CTEMP1: "", CHUME1: "", CBOTA1: "", CMOTO1: "Ventilador"}, M: {MTNTC1: "", MLUZA1: "", MBOTA1: "", MMOTO1: "Ventilador"}},
+  robot: {nombre: "Robot", cuenta: "Al avanzar se acerca a un obstáculo. Si se queda cerca 10 segundos parado, el camino se despeja.",
+    A: {ASANA1: "Distancia al obstáculo, en cm", APULS1: "", AAANA1: "Motor"}, C: {CDIST1: "", CBOTA1: "", CMENC1: "Motor izquierdo", CMENC2: "Motor derecho"}, M: {MDIST1: "", MBOTA1: "", MMOTO1: "Motor izquierdo", MMOTO2: "Motor derecho"}}
+};
+const entreLimites = (v, a, b) => Math.min(b, Math.max(a, v));
+
+/* Simulador: una placa inventada con todos los elementos de un kit, o con los de un escenario. */
 class EnlaceSimulado {
-  constructor(placa, kit) {
+  constructor(placa, kit, escenario = "") {
     this.codigos = [];
-    for (const [clave, c] of CATALOGO) {
+    const e = this.escenario = ESCENARIOS[escenario];
+    if (e) { this.codigos = Object.keys(e[placa]); this.rotulos = e[placa]; this.cuenta = `${e.nombre}. ${e.cuenta}`; this.cual = escenario; }
+    else for (const [clave, c] of CATALOGO) {
       if (clave[0] !== placa) continue;
       if (placa === "C" && c.kit !== "i" && !c.kit.includes(kit)) continue;
       const veces = c.abr === "SERV" && kit === "d" && placa === "C" ? 1 : c.unidades;
       for (let i = 1; i <= veces; i++) this.codigos.push(clave + i);
     }
-    this.act = {}; this.t0 = performance.now();
-    this.averias = {sinDato: new Set(), muda: false};   // averías provocadas; de momento, solo para las pruebas
+    this.act = {}; this.t0 = this.previo = performance.now();
+    this.manejable = true;                  // ¿se pueden mover sus sensores a mano?
+    this.mano = {};                         // sensores movidos a mano
+    this.averias = {sinDato: new Set(), muda: false, ruido: false};
+    this.modelo = {humedad: 60, temperatura: 24, distancia: 100, dia: 15, quieto: 0};
   }
   async abrir() { await pausa(400); }
+  /* De −1 a 1: cuánto está trabajando un actuador. */
+  fuerza(codigo) {
+    const e = describe(codigo), v = this.act[codigo] ?? "0";
+    return e.clase === "c" ? Math.max(...[0, 2, 4].map(i => parseInt(v.slice(i, i + 2), 16) || 0)) / 255 : e.clase === "d" ? +v : (+v || 0) / e.max;
+  }
+  avanzaModelo(segundos) {
+    const m = this.modelo, act = this.codigos.filter(c => describe(c).tipo === "A").map(c => this.fuerza(c)), f = act.reduce((a, b) => a + b, 0) / act.length;
+    for (let queda = segundos; queda > 0; queda -= .25) {
+      const s = Math.min(.25, queda);
+      m.humedad = entreLimites(m.humedad + (4 * f - .6) * s, 0, 100);
+      m.temperatura += (38 - 22 * Math.abs(f) - m.temperatura) * s / 40;
+      m.dia = (m.dia + s) % 120;
+      m.distancia = entreLimites(m.distancia - 12 * f * s, 0, 100);
+      m.quieto = Math.abs(f) < .02 && m.distancia < 60 ? m.quieto + s : 0;
+      if (m.quieto >= 10) { m.distancia = 100; m.quieto = 0; }
+    }
+    m.lampara = f;
+  }
+  /* El sensor principal del escenario, en la escala de su placa. */
+  principal(c) {
+    const m = this.modelo;
+    if (this.cual === "huerto") return Math.round(c.max > 100 ? 200 + m.humedad * 6 : m.humedad);
+    if (this.cual === "invernadero") return m.temperatura.toFixed(1);
+    if (this.cual === "robot") return entreLimites(m.distancia, c.unidad ? c.min : 0, c.max).toFixed(c.unidad ? 1 : 0);
+    return Math.round(c.max * (.06 + .64 * Math.max(0, Math.sin(m.dia / 120 * 2 * Math.PI)) + .25 * (m.lampara || 0)));
+  }
   valor(codigo, k) {
-    if (this.averias.sinDato.has(codigo)) return "";
     const c = describe(codigo), t = (performance.now() - this.t0) / 1000;
     if (c.tipo === "A") return this.act[codigo] ?? (c.clase === "c" ? "000000" : c.clase === "n" ? String(Math.max(0, c.min)) : c.clase === "d" ? "0" : "");
+    if (this.averias.sinDato.has(codigo)) return "";
+    const v = this.mano[codigo] ?? (this.escenario && k === 0 ? String(this.principal(c)) : this.escenario && c.clase === "d" ? "0" : this.onda(c, k, t));
+    if (!this.averias.ruido || c.clase !== "n") return v;
+    const [a, b] = ESCALA[c.abr] || [c.min, c.max], n = entreLimites(+v + (Math.random() - .5) * .06 * (b - a), c.min, c.max);
+    return v.includes(".") || b - a <= 60 ? n.toFixed(1) : String(Math.round(n));
+  }
+  onda(c, k, t) {
     const onda = (Math.sin(t / (6 + k % 7) + k * 1.7) + Math.sin(t / (2.3 + k % 3) + k)) / 4 + .5;
     if (c.clase === "d") return onda > .62 ? "1" : "0";
     if (c.clase === "o") return ["blanco", "rojo", "verde", "azul", "negro"][Math.floor(onda * 4.99)];
@@ -772,8 +835,13 @@ class EnlaceSimulado {
     const v = a + (b - a) * onda;
     return b - a <= 60 && c.abr !== "LINE" && c.abr !== "INUV" ? v.toFixed(1) : String(Math.round(v));
   }
+  tarda() { return 40 + Math.random() * 80; }
   async pide(orden) {
-    await pausa(40 + Math.random() * 80);
+    await pausa(this.tarda());
+    const ahora = performance.now();
+    // Si la página ha estado parada, el modelo no da un salto.
+    if (this.escenario) this.avanzaModelo(Math.min(15, (ahora - this.previo) / 1000));
+    this.previo = ahora;
     if (this.averias.muda) throw new Error("La placa no contesta");
     const [que, resto] = orden.split("?");
     if (que === "info") return "NOMBRE=,VERSION=" + VERSION.split(" ")[0];
@@ -787,6 +855,150 @@ class EnlaceSimulado {
   async cerrar() {}
 }
 
+/* ---------- Mandos del simulador ---------- */
+/* En la tarjeta de un sensor: moverlo a mano, dejarlo en automático o quitarle el dato. */
+function creaMandoSimulado(carta) {
+  const {e, raiz} = carta, caja = document.createElement("fieldset"), c = e.codigo;
+  caja.className = "t-sim"; caja.hidden = true;
+  const campo = e.clase === "n" ? '<input type="range" aria-label="Valor simulado">' : e.clase === "d" ? `<label class="interruptor"><input type="checkbox" role="switch" aria-label="Valor simulado"><span></span></label>`
+    : e.clase === "o" ? `<select aria-label="Valor simulado">${listaDe(e).map(x => `<option>${x}</option>`).join("")}</select>` : "";
+  caja.innerHTML = `<legend class="oculto">Simulador</legend>${campo}<div class="modos"><button type="button">Automático</button><button type="button">A mano</button><button type="button">Sin dato</button></div>`;
+  const i = caja.querySelector("input,select"), [auto, mano, nada] = caja.querySelectorAll("button"), s = () => est.enlace;
+  if (e.clase === "n") { const [a, b] = ESCALA[e.abr] || [e.min, e.max]; i.min = a; i.max = b; i.step = b - a <= 60 ? .1 : 1; }
+  const lee = () => e.clase === "d" ? (i.checked ? "1" : "0") : i.value;
+  const pon = (valor, perdido) => {
+    if (!s()?.manejable) return;
+    if (valor === null) delete s().mano[c]; else s().mano[c] = valor;
+    perdido ? s().averias.sinDato.add(c) : s().averias.sinDato.delete(c);
+    carta.pintaSim(); despierta();
+  };
+  if (i) i.oninput = () => pon(lee(), false); else mano.hidden = true;
+  auto.onclick = () => pon(null, false); mano.onclick = () => pon(lee(), false); nada.onclick = () => pon(s()?.mano[c] ?? null, !s()?.averias.sinDato.has(c));
+  carta.pintaSim = () => {
+    const x = s(), activo = est.fase === "conectado" && !!x?.manejable;
+    caja.hidden = !activo;
+    if (!activo) return;
+    const perdido = x.averias.sinDato.has(c), suyo = x.mano[c], v = suyo ?? est.crudos[c];
+    for (const [b, si] of [[auto, !perdido && suyo === undefined], [mano, !perdido && suyo !== undefined], [nada, perdido]]) b.setAttribute("aria-pressed", String(si));
+    if (i && v && (suyo === undefined || document.activeElement !== i)) { if (e.clase === "d") i.checked = v === "1"; else i.value = v; }
+    if (e.clase === "d") i.nextElementSibling.textContent = palabra(e, lee()).replace(/^./, l => l.toUpperCase());
+  };
+  raiz.querySelector(".t-pie").before(caja);
+}
+/* La barra de la sección de tarjetas: averías de toda la placa o mandos de la reproducción. */
+function pintaBarraSimulador() {
+  const x = est.fase === "conectado" ? est.enlace : null, archivo = x?.filas;
+  $("barraSim").hidden = !x?.manejable; $("barraCsv").hidden = !archivo;
+  if (x?.manejable) { $("muda").checked = x.averias.muda; $("ruido").checked = x.averias.ruido; }
+  if (!archivo) return;
+  $("reproduce").textContent = x.pausado ? "Reproducir" : "Pausar";
+  $("reproduce").disabled = $("unPaso").disabled = x.acabado;
+  const r = x.filas[Math.max(0, x.i)], f = new Date(r.t);
+  $("dondeVa").textContent = `Medida ${Math.max(0, x.i) + 1} de ${x.filas.length} · ${f.toLocaleDateString("es-ES")}, ${f.toLocaleTimeString("es-ES")}${x.acabado ? " · fin del archivo" : ""}`;
+}
+/* =====================================================================
+   REPRODUCIR UN ARCHIVO DE DATOS: los sensores salen de un CSV y los actuadores los manejan las reglas
+   ===================================================================== */
+function separaCsv(texto, sep) {
+  const filas = []; let fila = [], campo = "", dentro = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (dentro) { if (c !== '"') campo += c; else if (texto[i + 1] === '"') { campo += c; i++; } else dentro = false; }
+    else if (c === '"' && !campo) dentro = true;
+    else if (c === sep) { fila.push(campo); campo = ""; }
+    else if (c === "\n") { fila.push(campo); filas.push(fila); fila = []; campo = ""; }
+    else if (c !== "\r") campo += c;
+  }
+  if (campo || fila.length) filas.push([...fila, campo]);
+  return filas.filter(f => f.some(x => x.trim()));
+}
+/* Admite «31/12/2026 10:35:12,5», también sin segundos, y la fecha ISO del formato técnico. */
+function leeFecha(texto) {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4}),? +(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d))?\d*)?$/.exec(texto.trim());
+  return m ? new Date(+m[3], m[2] - 1, +m[1], +m[4], +m[5], +(m[6] || 0), (m[7] || 0) * 100).getTime() : /^\d{4}-\d\d-\d\d[T ]\d/.test(texto.trim()) ? Date.parse(texto.trim()) : NaN;
+}
+/* Lee los tres formatos de «Descargar datos», aunque una hoja de cálculo los haya vuelto a guardar. */
+function leeDatos(texto) {
+  const mal = que => new ErrorPanel(`${que} Elige un CSV guardado con «Descargar datos».`);
+  texto = texto.replace(/^\uFEFF/, "");
+  const primera = texto.split(/\r?\n/, 1)[0], sep = [";", ",", "\t"].reduce((a, b) => primera.split(b).length > primera.split(a).length ? b : a);
+  const [titulos = [], ...resto] = separaCsv(texto, sep).map(f => f.map(x => x.trim()));
+  if (!/^fecha/i.test(titulos[0] || "")) throw mal("Este archivo no tiene datos del panel.");
+  const columnas = new Map(), originales = new Map(); let nota = -1;
+  titulos.forEach((x, i) => {
+    const m = /(?:^|· )([ACM][A-Z]{4}[1-9])(_original)?$/.exec(x);
+    if (m) { const donde = m[2] ? originales : columnas; if (!donde.has(m[1])) donde.set(m[1], i); }
+    else if (/^notas?$/i.test(x)) nota = i;
+  });
+  const placa = [...columnas.keys()][0]?.[0], codigos = [...columnas.keys()].filter(c => c[0] === placa);
+  if (!codigos.some(c => describe(c).tipo === "S")) throw mal("El archivo no tiene ninguna columna de un sensor.");
+  const valor = (c, x = "") => {
+    const k = describe(c).clase;
+    if (k === "n" || k === "d") return numero(x) === null ? "" : String(numero(x));
+    return k === "c" ? x.replace("#", "") : x.replace(/^'(?=[=+\-@])/, "");
+  };
+  const filas = []; let malas = 0;
+  for (const f of resto) {
+    let t = leeFecha(f[0]);
+    const previa = filas.at(-1)?.t;
+    // Una hoja de cálculo puede quitar los segundos: esas medidas se separan un segundo.
+    if (!(t > previa) && previa !== undefined || Number.isNaN(t)) { if (previa === undefined) { malas++; continue; } t = previa + 1000; malas++; }
+    const v = Object.fromEntries(codigos.map(c => [c, valor(c, f[originales.get(c) ?? columnas.get(c)])]));
+    filas.push({t, v, corte: f[nota] === CORTE || codigos.every(c => v[c] === "")});
+  }
+  if (!filas.length) throw mal("El archivo no tiene ninguna medida con una fecha que se entienda.");
+  // En el técnico están las lecturas de la placa. En los otros dos, los valores ya calibrados.
+  return {placa, codigos, filas, malas, crudo: /^segundos$/i.test(titulos[1] || "")};
+}
+
+class EnlaceArchivo extends EnlaceSimulado {
+  /* mas: actuadores que no están en el archivo, pero tienen reglas. */
+  constructor(datos, nombre, mas = []) {
+    super(datos.placa, "");
+    this.datos = datos; this.filas = datos.filas; this.yaCalibrado = !datos.crudo;
+    this.codigos = [...new Set([...datos.codigos, ...mas])];
+    // Sin ningún actuador no habría dónde probar una regla.
+    if (!this.codigos.some(c => describe(c).tipo === "A")) this.codigos.push({A: "ALEDI1", C: "CLEDT1", M: "MLEDM1"}[datos.placa]);
+    this.manejable = false; this.titulo = `Reproduciendo: ${nombre}`; this.nombre = nombre;
+    this.cuenta = "Revisa las reglas y pulsa «Reproducir». Los actuadores no repiten lo que hicieron: los manejas tú o las reglas."
+      + (datos.malas ? ` ${datos.malas === 1 ? "Una fecha no se entiende o se repite" : `${datos.malas} fechas no se entienden o se repiten`}: la hora de esas medidas es aproximada.` : "");
+    this.i = -1; this.velocidad = 1; this.pausado = true; this.paso = true;
+  }
+  async abrir() {}
+  tarda() { return 0; }
+  get acabado() { return this.i >= this.filas.length - 1; }
+  get fila() { return this.filas[Math.max(0, this.i)]; }
+  get hora() { return this.fila.t; }
+  /* Entre dos medidas, el tiempo del archivo, con 10 segundos como mucho. */
+  periodo() { return this.acabado ? 500 : Math.min(10000, this.filas[this.i + 1].t - this.hora) / this.velocidad; }
+  /* ¿Toca pasar a otra medida? Cada una se usa una sola vez y ninguna se salta. */
+  avanza(pasado) {
+    if (this.acabado || !this.paso && (this.pausado || pasado < this.periodo() - 10)) return false;
+    this.paso = false; this.i++;
+    if (this.acabado) this.pausado = true;
+    return true;
+  }
+  valor(codigo) { return describe(codigo).tipo === "A" ? super.valor(codigo) : this.fila.v[codigo] ?? ""; }
+}
+
+async function abreArchivoDatos(archivo) {
+  if (archivo.size > 2e7) throw new ErrorPanel("El archivo es demasiado grande para reproducirlo.");
+  const datos = leeDatos(await archivo.text());
+  if (est.fase !== "desconectado") return;
+  $("placa").value = datos.placa; adapta(); guarda();
+  reproduceDatos(datos, archivo.name.slice(0, 60));
+}
+function reproduceDatos(datos, nombre) {
+  const conReglas = Object.keys(est.tarjetas).filter(c => c[0] === datos.placa && describe(c).tipo === "A" && est.tarjetas[c].si && !est.ocultos.has(c));
+  const enlace = new EnlaceArchivo(datos, nombre, conReglas), caben = numRegistros();
+  if (datos.filas.length > caben) enlace.cuenta += ` El archivo tiene ${datos.filas.length} medidas y se guardan las últimas ${caben}: puedes cambiar «Registros que se guardan».`;
+  conectar(enlace);
+}
+/* Otra vez desde la primera medida, para comparar dos reglas con los mismos datos. */
+async function repiteArchivo() {
+  const {datos, nombre} = est.enlace;
+  await desconectar(); reproduceDatos(datos, nombre);
+}
 /* =====================================================================
    3. ESTADO Y MUESTREO
    ===================================================================== */
@@ -801,7 +1013,9 @@ const est = {
   pulsados: new Set(),       // sensores digitales activos desde el último registro
   conDato: {},               // hora del último dato de cada elemento
   ritmo: -Infinity,          // comienzo de la última lectura del muestreo; las que adelanta un cambio a mano no se registran
-  simulado: false, sinBajar: false,       // ¿son medidas inventadas? ¿queda alguna sin descargar?
+  simulado: false, sinBajar: false,       // ¿son medidas inventadas o de un archivo? ¿queda alguna sin descargar?
+  deArchivo: false, yaCalibrado: false,   // ¿salen de un archivo? ¿lleva ya aplicada la calibración?
+  rotulos: {},               // qué representa cada elemento en un escenario del simulador
   cable: null,               // placa cuyo cable USB se ha soltado, para volver a conectarla sola
   tarjetas: {},              // configuración de cada tarjeta, por código
   cartas: new Map(), claveTarjetas: "",   // tarjetas que están en pantalla
@@ -885,14 +1099,16 @@ function anotaCorte(t) {
   if (u && !u.nota) { est.registros.push({t: Math.max(t, u.t + 1), v: {}, nota: CORTE}); recorta(); }
 }
 const lecturas = () => est.registros.reduce((n, r) => n + !r.nota, 0);
-const periodo = () => +$("muestreo").value * 1000;
+/* Al reproducir un archivo, el ritmo y la hora son los del archivo. */
+const periodo = () => est.enlace?.periodo?.() ?? +$("muestreo").value * 1000;
+const horaDato = () => est.enlace?.hora ?? est.leido;
 /* Medidas de una placa real que se perderían. */
 const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
 const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
 
 /* via: «usb», «ble» o nada, para la WiFi y el simulador. */
 async function conectar(enlace, via = "") {
-  const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
+  const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado, archivo = enlace instanceof EnlaceArchivo;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
   Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, ultimo: {}, parado: false, prisa: false, ritmo: -Infinity});
@@ -908,24 +1124,24 @@ async function conectar(enlace, via = "") {
     const info = analizaInfo(await enlace.pide("info", 2000).catch(() => ""));
     if (sesion !== est.sesion) return;
     const codigos = l => l.map(e => e.codigo).join();
-    const sigue = est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
+    const sigue = !archivo && !est.deArchivo && est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
     if (!sigue && hayMedidas()) {
-      const que = await pregunta("Hay medidas sin descargar", ["Esta placa no tiene los mismos elementos que la anterior. Al conectarla se borran las medidas que hay."],
-        [["bajar", "Descargar las medidas y conectar"], ["borrar", "Borrar las medidas y conectar"], ["", "Cancelar"]]);
+      const que = await pregunta("Hay medidas sin descargar", [archivo ? "Al reproducir el archivo se borran las medidas que hay." : "Esta placa no tiene los mismos elementos que la anterior. Al conectarla se borran las medidas que hay."],
+        [["bajar", "Descargar las medidas y seguir"], ["borrar", "Borrar las medidas y seguir"], ["", "Cancelar"]]);
       if (sesion !== est.sesion) return;
       if (!que) { await desconectar("Conexión cancelada. Las medidas siguen aquí."); return; }
       if (que === "bajar") bajaDatos("normal");
     }
     if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
     else Object.assign(est, {registros: [], sinBajar: false});
-    Object.assign(est, {placa, simulado, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
+    Object.assign(est, {placa, simulado, deArchivo: archivo, yaCalibrado: archivo && enlace.yaCalibrado, rotulos: enlace.rotulos || {}, elementos, valores: {}, crudos: {}, conDato: {}, pulsados: new Set(), leido: Date.now(), fase: "conectado"});
     // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
     const conReglas = actuadoresConReglas().length;
     est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
-    est.titulo = `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
+    est.titulo = enlace.titulo || `Conectado: ${NOMBRES[placa]}${info.nombre ? ` · ${info.nombre}` : ""}`;
     pintaEstado("conectado", est.titulo);
-    mensaje(`${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+    mensaje((enlace.cuenta ? `${enlace.cuenta} ` : "") + `${info.nombre ? `Placa «${info.nombre}». ` : ""}Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
       + (info.version ? "" : " El programa de la placa es anterior a la versión 1.1: funciona, pero puede perder pulsaciones cortas.")
       + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
       + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
@@ -956,7 +1172,7 @@ const textoReglas = n => `Hay reglas guardadas en ${n} ${n === 1 ? "actuador" : 
 
 async function muestrea(sesion) {
   while (sesion === est.sesion && est.fase === "conectado") {
-    const inicio = performance.now(), toca = inicio - est.ritmo >= periodo() - 60;
+    const inicio = performance.now(), toca = est.enlace.avanza ? est.enlace.avanza(inicio - est.ritmo) : inicio - est.ritmo >= periodo() - 60;
     if (toca) est.ritmo = inicio;
     const cambios = est.pendientes;
     est.pendientes = {}; est.enVuelo = cambios;
@@ -982,7 +1198,7 @@ async function muestrea(sesion) {
         const v = {...est.crudos};
         for (const c of est.pulsados) v[c] = "1";
         est.pulsados.clear();
-        est.registros.push({t: est.leido, v});
+        est.registros.push(est.enlace.fila?.corte ? {t: horaDato(), v: {}, nota: CORTE} : {t: horaDato(), v});
         est.sinBajar = true; recorta();
       }
       if (est.fallos) { pintaEstado("conectado", est.titulo); mensaje("La placa vuelve a contestar."); }
@@ -1006,7 +1222,7 @@ async function muestrea(sesion) {
       pintaAntiguos();
       if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
     }
-    const resto = periodo() - (performance.now() - est.ritmo);
+    const resto = est.enlace?.pausado ? 500 : periodo() - (performance.now() - est.ritmo);
     if (!est.prisa) await Promise.race([pausa(Math.max(50, resto)), new Promise(r => { est.suelta = r; })]);
     // Al mover un deslizador hay muchos cambios seguidos: entre dos peticiones pasan al menos 150 ms.
     const falta = 150 - (performance.now() - inicio);
@@ -1055,14 +1271,14 @@ function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje
 
 function bloquea() {
   const libre = est.fase === "desconectado", foco = document.activeElement;
-  for (const id of ["placa", "modo", "ip", "clave", "kit", "buscar", "prefijo"]) $(id).disabled = !libre;
+  for (const id of ["placa", "modo", "ip", "clave", "kit", "escenario", "buscar", "prefijo"]) $(id).disabled = !libre;
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
   // El botón que se acaba de pulsar se desactiva: con el teclado, el foco pasa al otro.
   if (foco === $("conectar") && foco.disabled) $("desconectar").focus();
   if (foco === $("desconectar") && foco.disabled) $("conectar").focus();
   $("todosPuertos").hidden = true;
   if (libre) adapta();
-  pintaParada(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
+  pintaParada(); pintaBarraSimulador(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
 }
 
 function adapta() {
@@ -1076,7 +1292,7 @@ function adapta() {
   if ($("modo").selectedOptions[0].disabled) $("modo").value = placa !== "M" ? "red" : !usb.disabled ? "usb" : !ble.disabled ? "ble" : "sim";
   const modo = $("modo").value;
   document.querySelectorAll("[data-solo]").forEach(e => {
-    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", kit: modo === "sim" && placa === "C"}[e.dataset.solo];
+    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", sim: modo === "sim", placa: modo !== "csv", muestreo: modo !== "csv", kit: modo === "sim" && placa === "C" && !$("escenario").value}[e.dataset.solo];
   });
 }
 
@@ -1089,9 +1305,9 @@ function pintaInventario() {
     tr.dataset.c = e.codigo; tr.dataset.t = e.tipo;
     tr.innerHTML = `<td class="cod"><code></code></td><td class="t"><span class="tipo ${e.tipo}">${e.tipo === "S" ? "Sensor" : "Actuador"}</span></td><td class="nombre"></td><td class="valor">…</td><td class="ver"><label><span class="oculto"></span><input type="checkbox"></label></td>`;
     tr.querySelector("code").textContent = e.codigo;
-    tr.querySelector(".nombre").textContent = e.nombre;
+    tr.querySelector(".nombre").textContent = nombreBase(e);
     if (e.raro) { const d = document.createElement("div"); d.className = "raro"; d.textContent = e.raro; tr.querySelector(".nombre").append(d); }
-    tr.querySelector(".oculto").textContent = `Mostrar ${e.nombre}`;
+    tr.querySelector(".oculto").textContent = `Mostrar ${nombreBase(e)}`;
     tr.querySelector("input").checked = !est.ocultos.has(e.codigo);
     cuerpo.append(tr);
     est.filas.set(e.codigo, tr);
@@ -1129,7 +1345,7 @@ const duracion = s => s < 120 ? `${Math.round(s)} ${Math.round(s) === 1 ? "segun
 /* Cuánto tiempo cabe en el registro, y un aviso antes de que se borren las primeras medidas. */
 function pintaCapacidad() {
   const max = numRegistros(), n = est.registros.length;
-  $("duracion").textContent = `Con este muestreo, unos ${duracion(max * periodo() / 1000)}`;
+  $("duracion").textContent = `Con este muestreo, unos ${duracion(max * $("muestreo").value)}`;
   const p = $("lleno"), ahora = est.fase === "conectado" && n >= max * .9;
   const texto = !ahora ? "" : n >= max ? "El registro está lleno: cada medida nueva borra la más antigua. Descarga los datos o aumenta los registros que se guardan." : "El registro está casi lleno. Descarga los datos o aumenta los registros que se guardan.";
   if (p.textContent !== texto) p.textContent = texto;
@@ -1147,7 +1363,7 @@ function ordena() {
   const {campo, sentido} = est.orden;
   const lista = [...est.elementos];
   if (campo) {
-    const dato = {codigo: e => e.codigo, tipo: e => e.tipo === "S" ? "Sensor" : "Actuador", nombre: e => e.nombre,
+    const dato = {codigo: e => e.codigo, tipo: e => e.tipo === "S" ? "Sensor" : "Actuador", nombre: nombreBase,
       ver: e => est.ocultos.has(e.codigo) ? 1 : 0,
       valor: e => { const v = est.valores[e.codigo]; return v === undefined || v === "" ? null : e.clase !== "c" && isFinite(v) ? +v : v; }}[campo];
     lista.sort((a, b) => {
@@ -1209,7 +1425,7 @@ const avanzado = () => $("nivel").value === "avanzado";
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
   const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
-  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
 function recupera() {
@@ -1218,7 +1434,7 @@ function recupera() {
   if (!d || typeof d !== "object") return;
   // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
   if (!d.version && d.registros === "100") delete d.registros;
-  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;
   }
@@ -1317,13 +1533,14 @@ function limpiaTarjeta(d) {
   return Object.assign(t, limpiaReglas(d));
 }
 const ajustes = c => est.tarjetas[c] ||= limpiaTarjeta();
-const nombreDe = e => ajustes(e.codigo).nombre || e.nombre;
+const nombreBase = e => est.rotulos[e.codigo] || e.nombre;
+const nombreDe = e => ajustes(e.codigo).nombre || nombreBase(e);
 /* Calibración: dos lecturas conocidas definen una recta. Solo para sensores con números. */
 const calibraDe = e => e.tipo === "S" && e.clase === "n" ? est.tarjetas[e.codigo]?.calibra : undefined;
 const unidadDe = e => calibraDe(e) ? calibraDe(e).unidad : e.unidad;
 const pendiente = ({puntos: [[x1, y1], [x2, y2]]}) => (y2 - y1) / (x2 - x1);
 function calibrado(e, v) {
-  const k = calibraDe(e), n = k ? numero(v) : null;
+  const k = calibraDe(e), n = k && !est.yaCalibrado ? numero(v) : null;
   return n === null ? v : String(+(k.puntos[0][1] + (n - k.puntos[0][0]) * pendiente(k)).toFixed(3));
 }
 function calibraTodo() {
@@ -1366,14 +1583,14 @@ function creaTarjeta(e) {
   q(".t-color").onclick = () => abreColor(carta);
   q(".t-alerta").onclick = () => e.tipo === "A" ? abreReglas(carta) : abreAlertas(carta);
   q(".t-calibra").onclick = () => abreCalibra(carta);
-  if (e.tipo === "A") creaMando(carta);
+  if (e.tipo === "A") creaMando(carta); else creaMandoSimulado(carta);
   rotula(carta); aplicaColor(raiz, t.color);
   return carta;
 }
 function rotula({e, raiz}) {
   const t = ajustes(e.codigo), act = e.tipo === "A", n = act ? t.reglas.length : t.alertas.length;
   raiz.querySelector(".t-nombre").textContent = nombreDe(e);
-  raiz.querySelector(".t-cod").textContent = t.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
+  raiz.querySelector(".t-cod").textContent = nombreDe(e) !== e.nombre ? `${e.codigo} · ${e.nombre}` : e.codigo;
   raiz.querySelector(".t-alerta").textContent = `${act ? "Editar reglas" : "Alertas"}${n ? ` (${n})` : ""}`;
   raiz.querySelector(".t-calibra").hidden = act || e.clase !== "n" || !avanzado() && !t.calibra;
   if (!act) raiz.querySelector(".t-alertas").hidden = !n;
@@ -1387,7 +1604,7 @@ function editaNombre(carta) {
   const fin = (vale, foco) => {
     if (hecho) return;
     hecho = true;
-    if (vale) { const n = caja.value.trim(); t.nombre = n === carta.e.nombre ? "" : n; guarda(); }
+    if (vale) { const n = caja.value.trim(); t.nombre = n === nombreBase(carta.e) ? "" : n; guarda(); }
     caja.remove(); boton.hidden = false; rotula(carta);
     if (foco) boton.focus();
   };
@@ -1411,7 +1628,7 @@ function pintaTarjetas() {
   // Con actuadores conectados, la sección se queda: contiene el botón de parada.
   $("s3").hidden = !visibles.length && !actuadores().length;
   $("sinTarjetas").hidden = visibles.length > 0;
-  pintaParada();
+  pintaParada(); pintaBarraSimulador();
 }
 function actualizaTarjetas() {
   if ($("c3").hidden) return;
@@ -1422,7 +1639,7 @@ function dibuja(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
   if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
-  pintaPieTarjeta(carta);
+  pintaPieTarjeta(carta); carta.pintaSim?.();
   if (e.tipo === "A") { pintaMando(carta); return; }
   const activas = t.alertas.filter(a => compara(v, a.op, a.valor, a.valor2)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia
@@ -1852,9 +2069,9 @@ function aplicaReglas(cambios, toca = true) {
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, est.leido, toca), envio = m.envia && t[m.envia];
+    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, horaDato(), toca), envio = m.envia && t[m.envia];
     // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
-    if (sensorPerdido(m, est.leido) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
+    if (sensorPerdido(m, horaDato()) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if ((m.cumple === false && !t.no || m.evento) && SONIDOS.includes(e.abr)) delete est.mando[c];
     if (!envio) continue;
@@ -1866,7 +2083,7 @@ function aplicaReglas(cambios, toca = true) {
     if (envio.tipo !== "sensor") est.prisa = true;
   }
 }
-function anotaCambio(codigo, valor) { if (valor !== est.valores[codigo]) est.ultimo[codigo] = {t: est.leido, valor}; }
+function anotaCambio(codigo, valor) { if (valor !== est.valores[codigo]) est.ultimo[codigo] = {t: horaDato(), valor}; }
 
 /* Se paran solos si falla el sensor de su regla. Los LED, los servos y las pantallas se quedan como están. */
 const PARAN = ["MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"];
@@ -2040,7 +2257,7 @@ function pintaMando(carta) {
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
   const vivo = est.fase === "conectado" && !est.parado, m = vivo ? est.memoria[e.codigo] : null, r = m?.r || evalua(t.reglas, est.valores);
-  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, est.leido);
+  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, horaDato());
   const ultimo = est.ultimo[e.codigo], espera2 = !!(m && t.espera && m.total.cumple && !m.cumple);
   const firma = JSON.stringify([t, r, vivo, m?.envia, espera2, ultimo, perdido, est.parado, t.reglas.map(x => { const s = describe(x.sensor); return [nombreDe(s), unidadDe(s), est.valores[x.sensor]]; })]);
   if (firma === carta.firmaFrase) return;
@@ -2277,7 +2494,7 @@ function creaCsv(formato = "normal") {
   };
   const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${unidadDe(e) ? ` (${unidadDe(e)})` : ""} · ${e.codigo}`), ";") : e.codigo;
   // El técnico añade lo que midió la placa en los sensores calibrados.
-  const crudas = tecnico ? columnas.filter(calibraDe) : [];
+  const crudas = tecnico ? columnas.filter(e => calibraDe(e) && !est.yaCalibrado) : [];
   const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...crudas.map(e => `${e.codigo}_original`), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
   for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, calibrado(e, r.v[e.codigo]))), ...crudas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
   return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
@@ -2401,7 +2618,8 @@ async function conectarBluetooth(todos) {
 $("conectar").onclick = () => {
   guarda();
   const modo = $("modo").value;
-  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value));
+  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value, $("escenario").value));
+  else if (modo === "csv") $("archivoDatos").click();
   else if (modo === "usb") conectarUsb(false);
   else if (modo === "ble") conectarBluetooth(false);
   else {
@@ -2428,13 +2646,25 @@ $("archivo").onchange = async () => {
     mensaje(e.message, "mal");
   }
 };
+$("archivoDatos").onchange = async () => {
+  const f = $("archivoDatos").files[0];
+  $("archivoDatos").value = "";
+  if (!f) return;
+  try { await abreArchivoDatos(f); } catch (e) { if (!(e instanceof ErrorPanel)) throw e; mensaje(e.message, "mal"); }
+};
+$("reproduce").onclick = () => { const x = est.enlace; x.pausado = !x.pausado; if (!x.pausado) x.paso = true; pintaBarraSimulador(); despierta(); };
+$("unPaso").onclick = () => { est.enlace.pausado = true; est.enlace.paso = true; pintaBarraSimulador(); despierta(); };
+$("velocidad").onchange = () => { if (est.enlace?.filas) est.enlace.velocidad = +$("velocidad").value; despierta(); };
+$("otraVez").onclick = repiteArchivo;
+$("muda").onchange = $("ruido").onchange = ev => { est.enlace.averias[ev.target.id] = ev.target.checked; };
+$("automatico").onclick = () => { est.enlace.mano = {}; est.enlace.averias = {sinDato: new Set(), muda: false, ruido: false}; pintaBarraSimulador(); despierta(); actualizaTarjetas(); };
 $("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); pintaParada(); actualizaTarjetas(); };
 $("pausar").onclick = () => {
   est.parado = !est.parado;
   if (!est.parado) { olvida(); despierta(); }
   pintaParada(); actualizaTarjetas();
 };
-$("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
+$("placa").onchange = $("modo").onchange = $("kit").onchange = $("escenario").onchange = () => { adapta(); guarda(); };
 $("ip").onchange = $("prefijo").onchange = guarda;
 $("nivel").onchange = () => { guarda(); for (const c of est.cartas.values()) rotula(c); };
 $("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
@@ -2524,6 +2754,7 @@ for (let i = 1; i <= 10; i++) $("muestreo").add(new Option(i === 1 ? "1 segundo"
 $("muestreo").value = 2;
 recupera(); bloquea();
 mensaje("Elige tu placa y pulsa Conectar. Si no tienes ninguna a mano, usa el simulador.");
+$("escenario").title = "Con un escenario, la placa simulada tiene pocos elementos y los actuadores cambian las medidas";
 </script>
 </body>
 </html>

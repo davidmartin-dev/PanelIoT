@@ -110,9 +110,9 @@ prueba("Intro y Escape cierran el recuadro del nombre", async p => {
   await conecta(p);
   const t = carta(p, "ATEMP1");
   await t.locator(".t-nombre").click(); await p.keyboard.type("Aula"); await p.keyboard.press("Enter");
-  ok.equal(await t.locator("input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
+  ok.equal(await t.locator(".t-id input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
   await p.keyboard.press("Enter"); await p.keyboard.type("Otro"); await p.keyboard.press("Escape");
-  ok.equal(await t.locator("input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
+  ok.equal(await t.locator(".t-id input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
 });
 
 prueba("con el teclado, el foco no se pierde al conectar ni al desconectar", async p => {
@@ -360,4 +360,41 @@ prueba("calibrar cambia la tarjeta, avisa y deja las reglas en pausa", async p =
   await p.fill("#ventana .val", "40"); await p.fill("#ventana .val2", "60"); await p.fill("#ventana .txt", "Riego correcto"); await p.click("#ventana .principal"); await suelo.getByText("Riego correcto").waitFor();
   await suelo.locator(".t-ctrl select").selectOption("grafica"); await suelo.locator(".umbral").nth(1).waitFor({state: "attached"});
   await p.reload(); await mueve(p, {MHSUE1: "500"}); await conecta(p, "M"); await suelo.locator("strong").getByText("50 %").waitFor();
+});
+
+prueba("simulador: un sensor se mueve a mano, se queda sin dato y la placa se calla", async p => {
+  await conecta(p); const t = carta(p, "ATEMP1"), b = n => t.locator(".t-sim button").getByText(n);
+  ok.equal(await b("Automático").getAttribute("aria-pressed"), "true");
+  await t.locator(".t-sim input").fill("40"); await espera(p, "ATEMP1", "40"); ok.equal(await b("A mano").getAttribute("aria-pressed"), "true");
+  await b("Sin dato").click(); await espera(p, "ATEMP1", ""); await b("Sin dato").click(); await espera(p, "ATEMP1", "40");
+  await carta(p, "APULS1").locator(".t-sim input").check(); await espera(p, "APULS1", "1");
+  await p.check("#muda"); await p.waitForFunction(() => est.fallos >= 2); await p.click("#automatico"); await p.waitForFunction(() => !est.fallos && est.valores.ATEMP1 !== "40");
+  ok.equal(await p.locator("#muda").isChecked(), false);
+  await p.click("#desconectar"); ok.equal(await p.locator(".t-sim:visible").count(), 0); ok.equal(await p.locator("#barraSim").isVisible(), false);
+});
+
+prueba("escenario: con una regla, la bomba riega el huerto", async p => {
+  await p.selectOption("#placa", "C"); await p.selectOption("#modo", "sim"); ok.ok(await p.locator("#kit").isVisible());
+  await p.selectOption("#escenario", "huerto"); ok.equal(await p.locator("#kit").isVisible(), false);
+  await conecta(p, "C"); ok.equal(await p.locator(".tarjeta").count(), 4); ok.match(await p.textContent("#mensaje"), /la bomba la riega/);
+  await p.evaluate(() => { est.enlace.modelo.humedad = 30.2; est.tarjetas.CBOMB1 = limpiaTarjeta({modo: "reglas", reglas: [{union: "Y", sensor: "CHSUE1", op: "<", valor: "30", suelta: "33"}], si: {tipo: "fijo", valor: "100"}, no: {tipo: "fijo", valor: "0"}}); olvida(); });
+  await espera(p, "CBOMB1", "100"); await espera(p, "CBOMB1", "0"); ok.ok(await p.evaluate(() => +est.valores.CHSUE1 >= 33));
+  await p.click("#desconectar"); await p.selectOption("#placa", "A"); await p.selectOption("#escenario", "robot"); await conecta(p);
+  ok.equal(await carta(p, "AAANA1").locator(".t-nombre").textContent(), "Motor"); ok.match(await carta(p, "AAANA1").locator(".t-cod").textContent(), /genérico/);
+});
+
+prueba("un CSV se reproduce a su ritmo y las reglas usan su hora", async p => {
+  const t0 = new Date(2026, 11, 31, 10, 0, 0).getTime(), csv = "fecha,segundos,ATEMP1,ALEDM1,nota\n" + Array.from({length: 12}, (_, i) => `${new Date(t0 + i * 2000).toISOString()},${i * 2},${i < 4 ? 20 : 30},0,`).join("\n");
+  await p.evaluate(() => { est.tarjetas.ALEDM1 = limpiaTarjeta({modo: "reglas", reglas: [{union: "Y", sensor: "ATEMP1", op: ">", valor: "25"}], si: {tipo: "fijo", valor: "1"}, no: {tipo: "fijo", valor: "0"}, espera: 4}); });
+  await p.selectOption("#modo", "csv"); ok.equal(await p.locator("#placa").isVisible(), false);
+  const abre = async (name, texto) => { const [f] = await Promise.all([p.waitForEvent("filechooser"), p.click("#conectar")]); await f.setFiles({name, mimeType: "text/csv", buffer: Buffer.from(texto)}); };
+  await abre("malo.csv", "a;b\n1;2"); await p.getByText(/no tiene datos del panel/).waitFor();
+  await abre("aula.csv", csv); await p.getByText("Reproduciendo: aula.csv").waitFor(); await p.getByText("Medida 1 de 12").waitFor();
+  ok.equal(await p.locator(".t-sim:visible").count(), 0);
+  await p.click("#pausar"); await p.click("#unPaso"); await p.getByText("Medida 2 de 12").waitFor(); await p.waitForTimeout(700); ok.equal(await p.evaluate(() => est.registros.length), 2);
+  await p.selectOption("#velocidad", "10"); await p.click("#reproduce"); await p.getByText("fin del archivo").waitFor();
+  // Se cumple desde la medida 5 (8 s) y espera 4 segundos del archivo.
+  ok.deepEqual(await p.evaluate(t0 => [est.registros.length, (est.ultimo.ALEDM1.t - t0) / 1000, est.registros.at(-1).t - t0], t0), [12, 12, 22000]);
+  await espera(p, "ALEDM1", "1"); ok.ok(await p.locator("#reproduce").isDisabled());
+  await p.click("#otraVez"); await p.getByText("Medida 1 de 12").waitFor(); ok.equal(await p.evaluate(() => est.registros.length), 1);
 });

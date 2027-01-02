@@ -9,14 +9,14 @@ function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje
 
 function bloquea() {
   const libre = est.fase === "desconectado", foco = document.activeElement;
-  for (const id of ["placa", "modo", "ip", "clave", "kit", "buscar", "prefijo"]) $(id).disabled = !libre;
+  for (const id of ["placa", "modo", "ip", "clave", "kit", "escenario", "buscar", "prefijo"]) $(id).disabled = !libre;
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
   // El botón que se acaba de pulsar se desactiva: con el teclado, el foco pasa al otro.
   if (foco === $("conectar") && foco.disabled) $("desconectar").focus();
   if (foco === $("desconectar") && foco.disabled) $("conectar").focus();
   $("todosPuertos").hidden = true;
   if (libre) adapta();
-  pintaParada(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
+  pintaParada(); pintaBarraSimulador(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
 }
 
 function adapta() {
@@ -30,7 +30,7 @@ function adapta() {
   if ($("modo").selectedOptions[0].disabled) $("modo").value = placa !== "M" ? "red" : !usb.disabled ? "usb" : !ble.disabled ? "ble" : "sim";
   const modo = $("modo").value;
   document.querySelectorAll("[data-solo]").forEach(e => {
-    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", kit: modo === "sim" && placa === "C"}[e.dataset.solo];
+    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", sim: modo === "sim", placa: modo !== "csv", muestreo: modo !== "csv", kit: modo === "sim" && placa === "C" && !$("escenario").value}[e.dataset.solo];
   });
 }
 
@@ -43,9 +43,9 @@ function pintaInventario() {
     tr.dataset.c = e.codigo; tr.dataset.t = e.tipo;
     tr.innerHTML = `<td class="cod"><code></code></td><td class="t"><span class="tipo ${e.tipo}">${e.tipo === "S" ? "Sensor" : "Actuador"}</span></td><td class="nombre"></td><td class="valor">…</td><td class="ver"><label><span class="oculto"></span><input type="checkbox"></label></td>`;
     tr.querySelector("code").textContent = e.codigo;
-    tr.querySelector(".nombre").textContent = e.nombre;
+    tr.querySelector(".nombre").textContent = nombreBase(e);
     if (e.raro) { const d = document.createElement("div"); d.className = "raro"; d.textContent = e.raro; tr.querySelector(".nombre").append(d); }
-    tr.querySelector(".oculto").textContent = `Mostrar ${e.nombre}`;
+    tr.querySelector(".oculto").textContent = `Mostrar ${nombreBase(e)}`;
     tr.querySelector("input").checked = !est.ocultos.has(e.codigo);
     cuerpo.append(tr);
     est.filas.set(e.codigo, tr);
@@ -83,7 +83,7 @@ const duracion = s => s < 120 ? `${Math.round(s)} ${Math.round(s) === 1 ? "segun
 /* Cuánto tiempo cabe en el registro, y un aviso antes de que se borren las primeras medidas. */
 function pintaCapacidad() {
   const max = numRegistros(), n = est.registros.length;
-  $("duracion").textContent = `Con este muestreo, unos ${duracion(max * periodo() / 1000)}`;
+  $("duracion").textContent = `Con este muestreo, unos ${duracion(max * $("muestreo").value)}`;
   const p = $("lleno"), ahora = est.fase === "conectado" && n >= max * .9;
   const texto = !ahora ? "" : n >= max ? "El registro está lleno: cada medida nueva borra la más antigua. Descarga los datos o aumenta los registros que se guardan." : "El registro está casi lleno. Descarga los datos o aumenta los registros que se guardan.";
   if (p.textContent !== texto) p.textContent = texto;
@@ -101,7 +101,7 @@ function ordena() {
   const {campo, sentido} = est.orden;
   const lista = [...est.elementos];
   if (campo) {
-    const dato = {codigo: e => e.codigo, tipo: e => e.tipo === "S" ? "Sensor" : "Actuador", nombre: e => e.nombre,
+    const dato = {codigo: e => e.codigo, tipo: e => e.tipo === "S" ? "Sensor" : "Actuador", nombre: nombreBase,
       ver: e => est.ocultos.has(e.codigo) ? 1 : 0,
       valor: e => { const v = est.valores[e.codigo]; return v === undefined || v === "" ? null : e.clase !== "c" && isFinite(v) ? +v : v; }}[campo];
     lista.sort((a, b) => {
@@ -163,7 +163,7 @@ const avanzado = () => $("nivel").value === "avanzado";
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
   const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
-  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
 function recupera() {
@@ -172,7 +172,7 @@ function recupera() {
   if (!d || typeof d !== "object") return;
   // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
   if (!d.version && d.registros === "100") delete d.registros;
-  for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
+  for (const id of ["placa", "modo", "ip", "kit", "escenario", "muestreo", "registros", "prefijo", "nivel"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;
   }

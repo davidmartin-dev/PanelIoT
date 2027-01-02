@@ -17,12 +17,13 @@
 <div class="cab"><h2 id="t1">1. Conexión</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c1"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 <div id="c1" class="cuerpo">
 <div class="campos" id="campos">
-<label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
-<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="ble">Bluetooth</option><option value="sim">Simulador, sin placa</option></select></label>
+<label data-solo="placa">Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
+<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="ble">Bluetooth</option><option value="sim">Simulador, sin placa</option><option value="csv">Reproducir un archivo de datos</option></select></label>
 <label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
 <label data-solo="clave">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
-<label>Tiempo de muestreo<select id="muestreo"></select></label>
+<label data-solo="sim">Escenario<select id="escenario"><option value="">Ninguno, todos los elementos</option><option value="huerto">Huerto</option><option value="aula">Aula</option><option value="invernadero">Invernadero</option><option value="robot">Robot</option></select></label>
+<label data-solo="muestreo">Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
 <label>Nivel<select id="nivel"><option value="basico">Básico</option><option value="avanzado">Avanzado</option></select><span class="ayuda" style="display:block;margin-top:4px">El avanzado añade calibración, tiempos y cambios</span></label>
 </div>
@@ -35,7 +36,7 @@
 <div class="botones">
 <button id="conectar" class="principal" type="button">Conectar</button>
 <button id="desconectar" type="button" disabled>Desconectar</button>
-<button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden>
+<button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden><input id="archivoDatos" type="file" accept=".csv,text/csv" hidden>
 <button id="bajarControl" type="button" disabled>Descargar control</button>
 <button id="bajarDatos" type="button" disabled>Descargar datos</button>
 <button id="deCero" type="button">Empezar de cero</button>
@@ -63,6 +64,8 @@
 <section id="s3" aria-labelledby="t3" hidden>
 <div class="cab"><h2 id="t3">3. Tarjetas</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c3"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 <div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todo</button><button type="button" id="pausar" hidden>Pausar las reglas</button><span id="textoParada" role="status"></span></div>
+<div id="barraSim" class="barra3" hidden><b>Simulador</b><label class="casilla"><input type="checkbox" id="muda">La placa no contesta</label><label class="casilla"><input type="checkbox" id="ruido">Lecturas con ruido</label><button type="button" id="automatico">Todo en automático</button></div>
+<div id="barraCsv" class="barra3" hidden><button type="button" id="reproduce" class="principal">Reproducir</button><button type="button" id="unPaso">Avanzar una medida</button><button type="button" id="otraVez">Desde el principio</button><label class="casilla">Velocidad<select id="velocidad"><option value="1">1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option></select></label><span id="dondeVa"></span></div>
 <p id="lleno" class="nota-aviso" role="status" hidden></p>
 <div id="c3" class="cuerpo">
 <p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
@@ -98,7 +101,7 @@
 </ol>
 <h3>Si algo falla</h3>
 <ul>
-<li>Sin placa, elige «Simulador» para probar la página.</li>
+<li>Sin placa, elige «Simulador». Puedes mover los sensores a mano, provocar averías o usar un escenario, como el huerto. «Reproducir un archivo de datos» repite un CSV para probar reglas con las mismas medidas.</li>
 <li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
 <li>Por Bluetooth, cada placa admite una sola página, y su programa tiene que llevarlo. En Ubuntu, Chrome pide activar <code>chrome://flags/#enable-experimental-web-platform-features</code>; es más cómodo el USB.</li>
 <li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
@@ -137,6 +140,7 @@
 @@js/catalogo.js@@
 @@js/enlaces.js@@
 @@js/simulador.js@@
+@@js/reproductor.js@@
 @@js/estado.js@@
 @@js/pantalla.js@@
 @@js/tarjetas.js@@

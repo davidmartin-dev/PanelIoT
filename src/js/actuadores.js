@@ -26,9 +26,9 @@ function aplicaReglas(cambios, toca = true) {
     // Si la placa se ha reiniciado, su valor ya no es el que dejó el último envío: se repite.
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
-    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, est.leido, toca), envio = m.envia && t[m.envia];
+    const m = est.memoria[c] = decide(t, est.memoria[c], est.valores, horaDato(), toca), envio = m.envia && t[m.envia];
     // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
-    if (sensorPerdido(m, est.leido) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
+    if (sensorPerdido(m, horaDato()) && PARAN.includes(e.abr)) { if (est.mando[c] !== "0") { manda(c, "0"); anotaCambio(c, "0"); } continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if ((m.cumple === false && !t.no || m.evento) && SONIDOS.includes(e.abr)) delete est.mando[c];
     if (!envio) continue;
@@ -40,7 +40,7 @@ function aplicaReglas(cambios, toca = true) {
     if (envio.tipo !== "sensor") est.prisa = true;
   }
 }
-function anotaCambio(codigo, valor) { if (valor !== est.valores[codigo]) est.ultimo[codigo] = {t: est.leido, valor}; }
+function anotaCambio(codigo, valor) { if (valor !== est.valores[codigo]) est.ultimo[codigo] = {t: horaDato(), valor}; }
 
 /* Se paran solos si falla el sensor de su regla. Los LED, los servos y las pantallas se quedan como están. */
 const PARAN = ["MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"];
@@ -214,7 +214,7 @@ function pintaMando(carta) {
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
   const vivo = est.fase === "conectado" && !est.parado, m = vivo ? est.memoria[e.codigo] : null, r = m?.r || evalua(t.reglas, est.valores);
-  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, est.leido);
+  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(m, horaDato());
   const ultimo = est.ultimo[e.codigo], espera2 = !!(m && t.espera && m.total.cumple && !m.cumple);
   const firma = JSON.stringify([t, r, vivo, m?.envia, espera2, ultimo, perdido, est.parado, t.reglas.map(x => { const s = describe(x.sensor); return [nombreDe(s), unidadDe(s), est.valores[x.sensor]]; })]);
   if (firma === carta.firmaFrase) return;

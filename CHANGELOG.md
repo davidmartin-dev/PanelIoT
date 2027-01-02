@@ -12,7 +12,17 @@
 - (A) Tiempos: esperar antes de actuar y enviar un valor solo durante unos segundos.
 - (A) Reglas que reaccionan a un cambio (pulsar, soltar, subir o bajar más de un valor) y la acción de pasar de encendido a apagado: un botón hace de interruptor.
 - (A) Calibración de un sensor con dos lecturas conocidas y su unidad. Afecta a la tarjeta, las alertas, las reglas y los datos descargados; la página guarda también lo que midió la placa.
+- Simulador: los sensores se mueven a mano, se pueden dejar sin dato, y hay lecturas con ruido y una placa que no contesta.
+- Simulador: cuatro escenarios (huerto, aula, invernadero y robot) en los que el actuador cambia lo que mide el sensor.
+- «Reproducir un archivo de datos» repite un CSV, con pausa, paso a paso y hasta 10 veces más rápido, para comparar reglas con las mismas medidas. Lee los tres formatos.
 - Los archivos de control pasan a la versión 2. Se abren los de la 1.0 y la 1.1, pero la 1.1 no abre los de la 1.2 y lo avisa.
+
+## 1.1.1 (enero de 2027)
+
+Solo cambian los programas de micro:bit. Para actualizar, vuelve a cargar el `.hex` en la placa, o sustituye `panel-iot.ts` en tu proyecto de MakeCode. La página, Arduino y CyberPi siguen en la 1.1.0.
+
+- El altavoz ya no reinicia la placa (error 070) cuando el programa usa Bluetooth.
+- La tira de 30 LED debe usarse con un programa sin Bluetooth, porque puede causar el mismo reinicio.
 
 ## 1.1.0 (enero de 2027)
 
