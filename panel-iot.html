@@ -234,9 +234,9 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <div id="c1" class="cuerpo">
 <div class="campos" id="campos">
 <label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
-<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="sim">Simulador, sin placa</option></select></label>
+<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="ble">Bluetooth</option><option value="sim">Simulador, sin placa</option></select></label>
 <label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
-<label data-solo="red">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
+<label data-solo="clave">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
@@ -305,7 +305,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <h3>Ayuda rápida</h3>
 <ol>
 <li><strong>Prepara la placa.</strong> Carga en ella un programa de PanelIoT. Los programas y las guías están en GitHub.</li>
-<li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa.</li>
+<li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa. Por Bluetooth, pulsa Conectar y elige tu placa en la lista.</li>
 <li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
 <li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
@@ -315,6 +315,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <ul>
 <li>Sin placa, elige «Simulador» para probar la página.</li>
 <li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
+<li>Por Bluetooth, cada placa admite una sola página, y su programa tiene que llevarlo. En Ubuntu, Chrome pide activar <code>chrome://flags/#enable-experimental-web-platform-features</code>; es más cómodo el USB.</li>
 <li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
 <li>Si un sensor aparece sin dato, revisa el cable, el conector y su código en el programa.</li>
 <li>«Parar todo» detiene los actuadores y pone las reglas en pausa. «Pausar las reglas» los deja como están.</li>
@@ -328,7 +329,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 <p><strong>Finalidad.</strong> PanelIoT es una herramienta educativa y gratuita. No está pensada para controlar instalaciones reales, máquinas peligrosas ni sistemas de seguridad, de alarma o de salud.</p>
 <p><strong>Uso en el aula.</strong> El alumnado debe usarla con la supervisión de una persona adulta. Conecta los módulos con la placa apagada, respeta los límites eléctricos de cada kit y no conectes nada a la red eléctrica. Ten cuidado con los motores, las bombas de agua y los sensores de llama y gas.</p>
 <p><strong>Datos.</strong> La página no envía datos a internet ni usa cookies o estadísticas. Se comunica solo con la placa que elijas. Las tarjetas, las reglas y los ajustes se guardan en este navegador; la clave de la placa, no. Los archivos que descargas quedan en tu equipo. No escribas datos personales en los nombres ni en los mensajes.</p>
-<p><strong>Seguridad de la red.</strong> La conexión por WiFi no va cifrada y la clave es una protección sencilla. Usa una red de clase y no emplees contraseñas que uses en otros sitios.</p>
+<p><strong>Seguridad de la red.</strong> La conexión por WiFi no va cifrada y la clave es una protección sencilla. Por Bluetooth, solo el Arduino pide la clave: cualquiera que esté cerca puede conectarse a las otras dos placas mientras estén libres. Usa una red de clase y no emplees contraseñas que uses en otros sitios.</p>
 <p><strong>Medidas.</strong> Los valores son orientativos. Dependen del sensor, del montaje y de su calibración.</p>
 <p><strong>Sin garantía.</strong> El programa se ofrece tal cual, según la licencia MIT. El autor no responde de los daños que cause su uso, en la medida en que lo permita la ley.</p>
 <p><strong>Marcas.</strong> Arduino, micro:bit, MakeCode, Makeblock, mBlock, CyberPi, mBot2 y mBuild pertenecen a sus propietarios. PanelIoT es un proyecto independiente, sin relación con ellos.</p>
@@ -348,7 +349,7 @@ button.peligro:hover:not(:disabled){background:#fbe9e7}
 
 <script>
 "use strict";
-const VERSION = "1.1.0";
+const VERSION = "1.2.0 en pruebas";
 
 /* =====================================================================
    1. CATÁLOGO DE IDENTIFICADORES
@@ -549,7 +550,7 @@ const pausa = (() => {
   return ms => obrero ? new Promise(r => { esperan.set(++n, r); obrero.postMessage([n, ms]); }) : normal(ms);
 })();
 class ErrorPanel extends Error {}
-class ErrorCable extends ErrorPanel { constructor() { super("Se ha perdido la conexión USB."); } }
+class ErrorCable extends ErrorPanel { constructor(via = "USB") { super(`Se ha perdido la conexión ${via}.`); } }
 const esLinux = () => /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
 /* Nombre y versión del programa de la placa. Los programas anteriores al 1.1 contestan ERROR=ORDEN. */
@@ -577,7 +578,7 @@ class EnlaceRed {
 }
 
 class EnlaceUsb {
-  constructor(puerto) { this.puerto = puerto; this.bytes = []; this.recibido = []; this.espera = 3000; }
+  constructor(puerto) { this.puerto = puerto; this.bytes = []; this.recibido = []; this.espera = 3000; this.via = "USB"; }
   async abrir() {
     try { await this.puerto.open({baudRate: 115200, bufferSize: 8192}); }
     catch (e) { throw new ErrorPanel("No se puede abrir el puerto USB. Cierra el IDE de Arduino, mBlock o MakeCode y vuelve a intentarlo." + (esLinux() ? " En Ubuntu puede faltar el permiso: escribe en un terminal «sudo usermod -aG dialout $USER», cierra la sesión del equipo y vuelve a entrar." : "")); }
@@ -590,22 +591,26 @@ class EnlaceUsb {
       for (;;) {
         const {value, done} = await this.lector.read();
         if (done) break;
-        for (const b of value) { this.bytes.push(b); this.recibido.push(b); }
-        if (this.recibido.length > 4000) this.recibido.splice(0, 2000);
-        if (this.bytes.length > 20000) this.bytes.splice(0, 10000);
+        this.llega(value);
       }
     } catch (e) { /* el cable se ha desconectado */ }
     this.roto = true;
   }
+  llega(datos) {
+    for (const b of datos) { this.bytes.push(b); this.recibido.push(b); }
+    if (this.recibido.length > 4000) this.recibido.splice(0, 2000);
+    if (this.bytes.length > 20000) this.bytes.splice(0, 10000);
+  }
+  escribe(datos) { return this.escritor.write(datos); }
   async espeta(datos, busca, espera) {
-    if (this.roto) throw new ErrorCable();
+    if (this.roto) throw new ErrorCable(this.via);
     this.bytes = [];
-    await this.escritor.write(datos);
+    await this.escribe(datos);
     const limite = performance.now() + espera;
     while (performance.now() < limite) {
       const r = busca(this.bytes);
       if (r !== null) return r;
-      if (this.roto) throw new ErrorCable();
+      if (this.roto) throw new ErrorCable(this.via);
       await pausa(8);
     }
     throw new Error("La placa no contesta");
@@ -621,10 +626,10 @@ class EnlaceUsb {
       return null;
     }, espera);
   }
-  /* Resumen de lo que ha llegado por el cable, para encontrar la causa de un fallo. */
+  /* Resumen de lo que ha llegado, para encontrar la causa de un fallo. */
   detalle() {
     const t = new TextDecoder().decode(new Uint8Array(this.recibido)).replace(/[^\x20-\x7e]+/g, " ").trim();
-    return t ? ` Detalle técnico: ${t.slice(-300)}` : " Detalle técnico: no ha llegado ningún dato por el cable.";
+    return t ? ` Detalle técnico: ${t.slice(-300)}` : ` Detalle técnico: no ha llegado ningún dato por ${this.via === "USB" ? "el cable" : this.via}.`;
   }
   async cerrar() {
     try { await this.lector.cancel(); this.lector.releaseLock(); } catch (e) {}
@@ -677,6 +682,67 @@ class EnlaceCyberPi extends EnlaceUsb {
   cambia() { if (!this.vale) this.funcion = this.funcion === "panel" ? "panel_prueba" : "panel"; }
 }
 
+/* Bluetooth: las mismas órdenes que por USB, en trozos. Todas las placas admiten 20 letras.
+   El CyberPi real contesta en la mitad de tiempo con 64 (720 y 360 ms) y falla con 128; si no los admite, se vuelve a 20.
+   Arduino y micro:bit ofrecen el servicio UART de Nordic; CyberPi, el de Makeblock. */
+const SERVICIO_UART = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", SERVICIO_MAKEBLOCK = 0xffe1;
+const BUSCA_BLUETOOTH = {
+  A: [{services: [SERVICIO_UART]}, {namePrefix: "PanelIoT"}],
+  M: [{namePrefix: "BBC micro:bit"}, {services: [SERVICIO_UART]}],
+  C: [{namePrefix: "Makeblock"}, {namePrefix: "CyberPi"}]
+};
+const TROZO_BLUETOOTH = 20, TROZO_CYBERPI = 64;
+const conLimite = (promesa, ms) => Promise.race([promesa, pausa(ms).then(() => { throw new Error("La placa tarda demasiado"); })]);
+
+const porBluetooth = Enlace => class extends Enlace {
+  constructor(aparato, placa, clave = "") {
+    super(null);
+    Object.assign(this, {aparato, placa, clave, via: "Bluetooth", espera: 5000, trozo: placa === "C" ? TROZO_CYBERPI : TROZO_BLUETOOTH});
+    this.corta = () => { this.roto = true; };
+    this.avisa = ev => { const v = ev.target.value; this.llega(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)); };
+  }
+  async abrir() {
+    this.aparato.addEventListener("gattserverdisconnected", this.corta);
+    let lista;
+    try {
+      const gatt = await conLimite(this.aparato.gatt.connect(), 20000);
+      const servicio = await conLimite(gatt.getPrimaryService(this.placa === "C" ? SERVICIO_MAKEBLOCK : SERVICIO_UART), 10000);
+      lista = await conLimite(servicio.getCharacteristics(), 10000);
+    } catch (e) {
+      throw new ErrorPanel(e.name === "NotFoundError" ? "Ese aparato no tiene el panel por Bluetooth. Comprueba que es tu placa y que lleva un programa de PanelIoT con Bluetooth."
+        : "No se puede conectar por Bluetooth. Acerca la placa, comprueba que está encendida y que no la usa otra página, y vuelve a intentarlo.");
+    }
+    // Arduino y micro:bit usan los mismos códigos al revés: se eligen por lo que sabe hacer cada uno.
+    const avisan = lista.filter(c => c.properties.notify || c.properties.indicate), reciben = lista.filter(c => c.properties.write || c.properties.writeWithoutResponse);
+    const con = (l, corto) => l.find(c => c.uuid.startsWith("0000" + corto)) || l[0];
+    this.entra = this.placa === "C" ? con(avisan, "ffe2") : avisan[0];
+    this.sale = this.placa === "C" ? con(reciben, "ffe3") : reciben.find(c => c !== this.entra);
+    if (!this.entra || !this.sale) throw new ErrorPanel("La placa no ofrece la conexión que usa el panel. Actualiza su programa.");
+    this.entra.addEventListener("characteristicvaluechanged", this.avisa);
+    try { await conLimite(this.entra.startNotifications(), 10000); } catch (e) { throw new ErrorPanel("La placa no deja recibir datos por Bluetooth. Apágala y enciéndela, y vuelve a intentarlo."); }
+  }
+  async escribe(datos) {
+    try {
+      for (let i = 0; i < datos.length; i += this.trozo) {
+        const trozo = datos.slice(i, i + this.trozo);
+        await conLimite(this.sale.properties.write ? this.sale.writeValueWithResponse(trozo) : this.sale.writeValueWithoutResponse(trozo), 5000);
+      }
+    } catch (e) { if (this.roto || !this.aparato.gatt.connected) { this.roto = true; throw new ErrorCable(this.via); } this.trozo = TROZO_BLUETOOTH; throw e; }
+  }
+  // Por el aire puede llamar cualquiera que esté cerca: el Arduino pide la clave, como por WiFi.
+  async pide(orden, espera) {
+    if (this.placa === "A" && this.clave && orden !== "info") { const [ruta, resto] = orden.split("?"); orden = `${ruta}?clave=${encodeURIComponent(this.clave)}${resto ? "&" + resto : ""}`; }
+    try { return await super.pide(orden, espera); }
+    catch (e) { if (this.placa === "C" && !this.vale) this.trozo = TROZO_BLUETOOTH; throw e; }
+  }
+  async cerrar() {
+    this.aparato.removeEventListener("gattserverdisconnected", this.corta);
+    this.entra?.removeEventListener("characteristicvaluechanged", this.avisa);
+    try { this.aparato.gatt.disconnect(); } catch (e) {}
+  }
+};
+const EnlaceBluetooth = porBluetooth(EnlaceUsb), EnlaceBluetoothCyberPi = porBluetooth(EnlaceCyberPi);
+const creaBluetooth = (aparato, placa, clave) => new (placa === "C" ? EnlaceBluetoothCyberPi : EnlaceBluetooth)(aparato, placa, clave);
 /* Simulador: una placa inventada con todos los elementos de un kit. */
 class EnlaceSimulado {
   constructor(placa, kit) {
@@ -776,13 +842,13 @@ function peticiones(cambios) {
   return lista;
 }
 
-async function pideInventario(enlace, sesion, usb) {
-  // Al abrir el USB la placa puede reiniciarse: se insiste hasta que arranque.
-  const limite = performance.now() + (usb ? 40000 : 0);
+async function pideInventario(enlace, sesion, via) {
+  // Al abrir el USB la placa puede reiniciarse: se insiste hasta que arranque. Por Bluetooth puede perderse la primera petición.
+  const limite = performance.now() + ({usb: 40000, ble: 12000}[via] || 0);
   for (;;) {
     let error;
     try {
-      const r = await enlace.pide("inventario", usb ? 1500 : undefined);
+      const r = await enlace.pide("inventario", {usb: 1500, ble: 4000}[via]);
       if (r === "ERROR=CLAVE") throw new ErrorPanel("La clave no es correcta. Escribe la que aparece en el programa de la placa.");
       if (r.startsWith("ERROR=")) throw new ErrorPanel(`La placa ha respondido ${r}.`);
       return r;
@@ -820,17 +886,18 @@ const periodo = () => +$("muestreo").value * 1000;
 const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
 const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
 
-async function conectar(enlace, usb) {
+/* via: «usb», «ble» o nada, para la WiFi y el simulador. */
+async function conectar(enlace, via = "") {
   const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
   Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
-  mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
+  mensaje(via === "usb" ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : via === "ble" ? "Conectando por Bluetooth. Puede tardar unos segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
   try {
     await enlace.abrir();
-    const texto = await pideInventario(enlace, sesion, usb);
+    const texto = await pideInventario(enlace, sesion, via);
     if (sesion !== est.sesion) return;
     const {elementos, avisos} = analizaInventario(texto, placa);
     if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
@@ -862,10 +929,23 @@ async function conectar(enlace, usb) {
     muestrea(sesion);
   } catch (e) {
     if (sesion !== est.sesion) return;
-    await desconectar(e instanceof ErrorPanel ? e.message : usb
+    await desconectar(e instanceof ErrorPanel ? e.message : via
       ? (enlace.sinPrograma ? "La placa contesta, pero el programa del panel no está en marcha. Súbelo de nuevo en modo Subir y mira si la pantalla muestra «Panel IoT»."
         : "La placa no contesta. Comprueba que tiene cargado el programa del panel y que has elegido el microcontrolador correcto.") + enlace.detalle()
       : "No se llega a la placa. Comprueba la dirección IP y que este equipo está en la misma WiFi. En un móvil o tablet, desactiva los datos móviles.", "mal");
+  }
+}
+/* Tras un corte de Bluetooth, la placa ya elegida se puede llamar otra vez sin volver a pedir permiso. */
+async function vuelveBluetooth(aparato, placa, clave) {
+  const sesion = est.sesion, sigue = () => sesion === est.sesion && $("placa").value === placa && $("modo").value === "ble";
+  for (const espera of [1500, 3000, 5000, 10000, 15000, 20000]) {
+    await pausa(espera);
+    if (!sigue()) return;
+    try { await conLimite(aparato.gatt.connect(), 15000); } catch (e) { if (sesion === est.sesion) aparato.gatt.disconnect(); continue; }
+    if (sigue()) return conectar(creaBluetooth(aparato, placa, clave), "ble");
+    // Si mientras tanto se ha conectado otra vez a mano, ese enlace usa el mismo aparato y no se toca.
+    if (sesion === est.sesion) aparato.gatt.disconnect();
+    return;
   }
 }
 const textoReglas = n => `Hay reglas guardadas en ${n} ${n === 1 ? "actuador" : "actuadores"}. Revísalas y pulsa «Activar las reglas».`;
@@ -911,8 +991,11 @@ async function muestrea(sesion) {
       est.pendientes = {...cambios, ...est.pendientes}; est.enVuelo = {};
       if (e instanceof ErrorCable) {
         const placa = est.placa;
-        await desconectar("Se ha perdido la conexión USB. Las medidas siguen aquí. Vuelve a enchufar la placa y, si no se conecta sola, pulsa Conectar.", "mal");
-        est.cable = placa; return;
+        const aparato = est.enlace.aparato, clave = est.enlace.clave;
+        await desconectar(aparato ? "Se ha perdido la conexión Bluetooth. Las medidas siguen aquí. La página intenta recuperarla; si no lo consigue, acerca la placa y pulsa Conectar."
+          : "Se ha perdido la conexión USB. Las medidas siguen aquí. Vuelve a enchufar la placa y, si no se conecta sola, pulsa Conectar.", "mal");
+        if (aparato) vuelveBluetooth(aparato, placa, clave); else est.cable = placa;
+        return;
       }
       if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
       if (!est.fallos++) anotaCorte(Date.now() - Math.round(performance.now() - inicio));
@@ -980,14 +1063,16 @@ function bloquea() {
 
 function adapta() {
   const placa = $("placa").value;
-  const red = $("modo").querySelector("[value=red]"), usb = $("modo").querySelector("[value=usb]");
+  const red = $("modo").querySelector("[value=red]"), usb = $("modo").querySelector("[value=usb]"), ble = $("modo").querySelector("[value=ble]");
   red.disabled = placa === "M";
   usb.disabled = !("serial" in navigator);
   usb.textContent = usb.disabled ? "USB (no disponible en este navegador)" : "USB";
-  if ($("modo").selectedOptions[0].disabled) $("modo").value = placa === "M" && !usb.disabled ? "usb" : placa === "M" ? "sim" : "red";
+  ble.disabled = !navigator.bluetooth;
+  ble.textContent = ble.disabled ? "Bluetooth (no disponible en este navegador)" : "Bluetooth";
+  if ($("modo").selectedOptions[0].disabled) $("modo").value = placa !== "M" ? "red" : !usb.disabled ? "usb" : !ble.disabled ? "ble" : "sim";
   const modo = $("modo").value;
   document.querySelectorAll("[data-solo]").forEach(e => {
-    e.hidden = e.dataset.solo === "red" ? modo !== "red" : !(modo === "sim" && placa === "C");
+    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", kit: modo === "sim" && placa === "C"}[e.dataset.solo];
   });
 }
 
@@ -2083,23 +2168,40 @@ async function conectarUsb(todos) {
   } catch (e) {
     mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos."
       + (/Android/.test(navigator.userAgent) ? " En una tableta o un móvil, el USB necesita Android 17 o posterior y que el aparato lo permita. Si no, usa la WiFi." : ""), "aviso");
-    $("todosPuertos").hidden = false;
+    $("todosPuertos").textContent = "Ver todos los puertos USB"; $("todosPuertos").hidden = false;
     return;
   }
-  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), "usb");
+}
+async function conectarBluetooth(todos) {
+  const placa = $("placa").value;
+  let aparato;
+  try { aparato = await navigator.bluetooth.requestDevice({...(todos ? {acceptAllDevices: true} : {filters: BUSCA_BLUETOOTH[placa]}), optionalServices: [SERVICIO_UART, SERVICIO_MAKEBLOCK]}); }
+  catch (e) {
+    const hay = await navigator.bluetooth.getAvailability?.().catch(() => true);
+    mensaje(hay === false ? "El Bluetooth de este equipo está apagado o no existe. Actívalo y vuelve a pulsar Conectar."
+      : "No se ha elegido ninguna placa. Si no aparece en la lista, comprueba que su programa lleva Bluetooth y que no está conectada a otra página, o mira todos los aparatos.", "aviso");
+    $("todosPuertos").textContent = "Ver todos los aparatos Bluetooth"; $("todosPuertos").hidden = hay === false;
+    return;
+  }
+  if (est.fase !== "desconectado") return;
+  // El CyberPi puede tardar más de medio segundo en contestar por Bluetooth.
+  if (placa === "C" && +$("muestreo").value < 1) { $("muestreo").value = 1; pintaCapacidad(); guarda(); }
+  conectar(creaBluetooth(aparato, placa, $("clave").value), "ble");
 }
 $("conectar").onclick = () => {
   guarda();
   const modo = $("modo").value;
-  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value), false);
+  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value));
   else if (modo === "usb") conectarUsb(false);
+  else if (modo === "ble") conectarBluetooth(false);
   else {
     const ip = $("ip").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     if (!/^[\w.-]+(:\d+)?$/.test(ip)) { mensaje("Escribe la dirección IP de la placa.", "mal"); $("ip").focus(); return; }
-    conectar(new EnlaceRed(ip, $("clave").value), false);
+    conectar(new EnlaceRed(ip, $("clave").value));
   }
 };
-$("todosPuertos").onclick = () => conectarUsb(true);
+$("todosPuertos").onclick = () => $("modo").value === "ble" ? conectarBluetooth(true) : conectarUsb(true);
 $("desconectar").onclick = despide;
 $("bajarDatos").onclick = abreDatos;
 $("bajarControl").onclick = bajaControl;
@@ -2189,7 +2291,7 @@ addEventListener("beforeunload", ev => { if (hayMedidas()) ev.preventDefault(); 
 navigator.serial?.addEventListener("connect", ev => {
   const placa = est.cable, puerto = ev.target;
   if (!placa || est.fase !== "desconectado" || $("placa").value !== placa || $("modo").value !== "usb" || !puerto.getInfo || !FABRICANTE[placa].includes(puerto.getInfo().usbVendorId)) return;
-  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), "usb");
 });
 
 /* Inicio */

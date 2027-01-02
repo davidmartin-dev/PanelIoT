@@ -134,7 +134,7 @@ prueba("las reglas guardadas esperan en pausa al conectar y al cargar un control
   await p.click("#pausar"); await p.waitForFunction(() => est.valores.ALEDM1 === "1");
   const control = await descarga(p, "#bajarControl");
   await p.setInputFiles("#archivo", {name: "c.json", mimeType: "application/json", buffer: Buffer.from(control)});
-  ok.equal(await p.textContent("#pausar"), "Activar las reglas");
+  await p.waitForFunction(() => $("pausar").textContent === "Activar las reglas");   // el archivo se lee sin esperar
 });
 
 prueba("si falla el sensor, el motor se para, el LED sigue y todo vuelve con el dato", async p => {
@@ -247,4 +247,46 @@ prueba("si se suelta el cable USB, la placa se conecta sola al volver y siguen l
   await p.evaluate(() => suelta()); await p.getByText("Se ha perdido la conexión USB").waitFor();
   const n = await p.evaluate(() => est.registros.length);
   await p.evaluate(() => enchufa()); await p.waitForFunction(n => est.fase === "conectado" && est.registros.length > n + 1 && est.registros.some(r => r.nota), n);
+});
+
+/* Un Arduino de mentira por Bluetooth. window.ble permite cortar la conexión y dejar la placa fuera de alcance. */
+const falsoBluetooth = () => {
+  const valores = {ATEMP1: "21.5", ALEDM1: "0"}, d = new EventTarget(); let junto = "", llega;
+  window.ble = {ordenes: [], lejos: false, veces: 0, filtros: [], corta() { d.gatt.connected = false; d.dispatchEvent(new Event("gattserverdisconnected")); }};
+  const avisa = t => { for (let i = 0; i < t.length; i += 20) { const b = new TextEncoder().encode(t.slice(i, i + 20)); llega?.({target: {value: new DataView(b.buffer)}}); } };
+  const sale = {uuid: "6e400002", properties: {write: true}, writeValueWithResponse: async x => {
+    if (!d.gatt.connected) throw new Error("GATT Server is disconnected");
+    junto += new TextDecoder().decode(x); if (!junto.endsWith("\n")) return;
+    const orden = junto.trim(); junto = ""; ble.ordenes.push(orden);
+    const u = new URLSearchParams(orden.split("?")[1]);
+    if (orden === "info") return avisa("NOMBRE=Grupo%203,VERSION=1.1.0\n");
+    if (u.get("clave") !== "1234") return avisa("ERROR=CLAVE\n");
+    for (const [k, v] of u) if (k in valores) valores[k] = v;
+    avisa((orden.startsWith("inventario") ? Object.keys(valores).join() : Object.entries(valores).map(x => x.join("=")).join()) + "\n");
+  }};
+  const entra = {uuid: "6e400003", properties: {notify: true}, addEventListener: (_, f) => { llega = f; }, removeEventListener() { llega = null; }, startNotifications: async () => {}};
+  d.gatt = {connected: false, connect: async () => { ble.veces++; if (ble.lejos) throw new Error("fuera de alcance"); d.gatt.connected = true; return {getPrimaryService: async () => ({getCharacteristics: async () => [entra, sale]})}; }, disconnect() { d.gatt.connected = false; }};
+  Object.defineProperty(navigator, "bluetooth", {configurable: true, value: {getAvailability: async () => true, requestDevice: async o => { ble.filtros.push(o); if (o.filters && ble.nadie) throw Object.assign(new Error("cancelado"), {name: "NotFoundError"}); return d; }}});
+};
+prueba("Bluetooth: conecta, maneja un LED, y vuelve solo después de un corte", async p => {
+  await p.addInitScript(falsoBluetooth); await p.reload();
+  await p.selectOption("#modo", "ble");
+  ok.equal(await p.isVisible("#clave"), true); ok.equal(await p.isVisible("#ip"), false);
+  await p.evaluate(() => { ble.nadie = true; }); await p.click("#conectar");
+  await p.getByText("Ver todos los aparatos Bluetooth").click();
+  await p.getByText("La clave no es correcta").waitFor();
+  await p.fill("#clave", "1234"); await p.evaluate(() => { ble.nadie = false; });
+  await p.selectOption("#muestreo", "0.5"); await p.click("#conectar");
+  await p.waitForFunction(() => est.registros.length > 1);
+  ok.match(await p.textContent("#estado"), /Arduino UNO R4 WiFi · Grupo 3/);
+  await carta(p, "ALEDM1").locator("[role=switch]").check(); await p.waitForFunction(() => est.valores.ALEDM1 === "1");
+  const antes = await p.evaluate(() => { ble.corta(); return est.registros.length; });
+  await p.getByText("Se ha perdido la conexión Bluetooth").waitFor();
+  await p.waitForFunction(n => est.fase === "conectado" && est.registros.length > n + 1, antes);
+  ok.ok(await p.evaluate(() => est.registros.some(r => r.nota)), "el corte queda anotado");
+  // Si se desconecta a mano, no vuelve sola.
+  await p.click("#desconectar"); const v = await p.evaluate(() => ble.veces); await p.waitForTimeout(1800);
+  ok.equal(await p.evaluate(() => ble.veces), v); ok.equal(await p.textContent("#estado"), "Desconectado");
+  // micro:bit y CyberPi no piden clave por Bluetooth.
+  await p.selectOption("#placa", "M"); ok.equal(await p.inputValue("#modo"), "ble"); ok.equal(await p.isVisible("#clave"), false);
 });

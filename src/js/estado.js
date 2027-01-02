@@ -55,13 +55,13 @@ function peticiones(cambios) {
   return lista;
 }
 
-async function pideInventario(enlace, sesion, usb) {
-  // Al abrir el USB la placa puede reiniciarse: se insiste hasta que arranque.
-  const limite = performance.now() + (usb ? 40000 : 0);
+async function pideInventario(enlace, sesion, via) {
+  // Al abrir el USB la placa puede reiniciarse: se insiste hasta que arranque. Por Bluetooth puede perderse la primera petición.
+  const limite = performance.now() + ({usb: 40000, ble: 12000}[via] || 0);
   for (;;) {
     let error;
     try {
-      const r = await enlace.pide("inventario", usb ? 1500 : undefined);
+      const r = await enlace.pide("inventario", {usb: 1500, ble: 4000}[via]);
       if (r === "ERROR=CLAVE") throw new ErrorPanel("La clave no es correcta. Escribe la que aparece en el programa de la placa.");
       if (r.startsWith("ERROR=")) throw new ErrorPanel(`La placa ha respondido ${r}.`);
       return r;
@@ -99,17 +99,18 @@ const periodo = () => +$("muestreo").value * 1000;
 const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
 const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
 
-async function conectar(enlace, usb) {
+/* via: «usb», «ble» o nada, para la WiFi y el simulador. */
+async function conectar(enlace, via = "") {
   const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
   if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
   Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
-  mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
+  mensaje(via === "usb" ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : via === "ble" ? "Conectando por Bluetooth. Puede tardar unos segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
   try {
     await enlace.abrir();
-    const texto = await pideInventario(enlace, sesion, usb);
+    const texto = await pideInventario(enlace, sesion, via);
     if (sesion !== est.sesion) return;
     const {elementos, avisos} = analizaInventario(texto, placa);
     if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
@@ -141,10 +142,23 @@ async function conectar(enlace, usb) {
     muestrea(sesion);
   } catch (e) {
     if (sesion !== est.sesion) return;
-    await desconectar(e instanceof ErrorPanel ? e.message : usb
+    await desconectar(e instanceof ErrorPanel ? e.message : via
       ? (enlace.sinPrograma ? "La placa contesta, pero el programa del panel no está en marcha. Súbelo de nuevo en modo Subir y mira si la pantalla muestra «Panel IoT»."
         : "La placa no contesta. Comprueba que tiene cargado el programa del panel y que has elegido el microcontrolador correcto.") + enlace.detalle()
       : "No se llega a la placa. Comprueba la dirección IP y que este equipo está en la misma WiFi. En un móvil o tablet, desactiva los datos móviles.", "mal");
+  }
+}
+/* Tras un corte de Bluetooth, la placa ya elegida se puede llamar otra vez sin volver a pedir permiso. */
+async function vuelveBluetooth(aparato, placa, clave) {
+  const sesion = est.sesion, sigue = () => sesion === est.sesion && $("placa").value === placa && $("modo").value === "ble";
+  for (const espera of [1500, 3000, 5000, 10000, 15000, 20000]) {
+    await pausa(espera);
+    if (!sigue()) return;
+    try { await conLimite(aparato.gatt.connect(), 15000); } catch (e) { if (sesion === est.sesion) aparato.gatt.disconnect(); continue; }
+    if (sigue()) return conectar(creaBluetooth(aparato, placa, clave), "ble");
+    // Si mientras tanto se ha conectado otra vez a mano, ese enlace usa el mismo aparato y no se toca.
+    if (sesion === est.sesion) aparato.gatt.disconnect();
+    return;
   }
 }
 const textoReglas = n => `Hay reglas guardadas en ${n} ${n === 1 ? "actuador" : "actuadores"}. Revísalas y pulsa «Activar las reglas».`;
@@ -190,8 +204,11 @@ async function muestrea(sesion) {
       est.pendientes = {...cambios, ...est.pendientes}; est.enVuelo = {};
       if (e instanceof ErrorCable) {
         const placa = est.placa;
-        await desconectar("Se ha perdido la conexión USB. Las medidas siguen aquí. Vuelve a enchufar la placa y, si no se conecta sola, pulsa Conectar.", "mal");
-        est.cable = placa; return;
+        const aparato = est.enlace.aparato, clave = est.enlace.clave;
+        await desconectar(aparato ? "Se ha perdido la conexión Bluetooth. Las medidas siguen aquí. La página intenta recuperarla; si no lo consigue, acerca la placa y pulsa Conectar."
+          : "Se ha perdido la conexión USB. Las medidas siguen aquí. Vuelve a enchufar la placa y, si no se conecta sola, pulsa Conectar.", "mal");
+        if (aparato) vuelveBluetooth(aparato, placa, clave); else est.cable = placa;
+        return;
       }
       if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
       if (!est.fallos++) anotaCorte(Date.now() - Math.round(performance.now() - inicio));

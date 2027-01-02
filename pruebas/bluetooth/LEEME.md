@@ -1,6 +1,6 @@
 # Prueba de Bluetooth
 
-Sirve para saber si las tres placas funcionan bien por Bluetooth. La página de PanelIoT lo tendrá en la versión 1.2. Usa Chrome o Edge en Windows 11 o en una tableta Android, con el Bluetooth encendido. No hace falta emparejar la placa en los ajustes del equipo.
+Sirve para saber si las tres placas funcionan bien por Bluetooth. La página de PanelIoT lo tiene desde la versión 1.2. Usa Chrome o Edge en Windows 11 o en una tableta Android, con el Bluetooth encendido. No hace falta emparejar la placa en los ajustes del equipo.
 
 ## Preparar cada placa
 
@@ -26,5 +26,7 @@ Usa el programa de PanelIoT que ya tienes, en modo Subir, con la WiFi en marcha.
 4. Pulsa **Medir 200 lecturas** y espera a que termine.
 5. Apaga la placa o quítale el cable. Debe aparecer «Corte detectado».
 6. Repite con las otras placas y pulsa **Copiar resultados**.
+
+Con el CyberPi, pulsa también **Comparar formas de enviar**: busca la más rápida y tarda de dos a cinco minutos.
 
 Con el CyberPi, comprueba además si la página normal de PanelIoT sigue leyendo la placa por WiFi mientras está conectada por Bluetooth.
