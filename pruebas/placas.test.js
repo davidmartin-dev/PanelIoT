@@ -15,11 +15,26 @@ test("Arduino: nombre, pulsaciones cortas, clave larga y parada a los 15 segundo
     "NOMBRE=Grupo%203,VERSION=1.1.0", "ERROR=CLAVE", d(0, 0, 0, 0, 0, 0, 1), "ERROR=ORDEN"]);
 });
 
-for (const n of ["cyberpi_mbot2", "cyberpi_mbuild"]) test(`CyberPi: lo mismo con ${n}.py`, {skip: falta("python3", ["--version"])}, () => {
+/* El programa que escribiría mBlock con los bloques de la extensión, sin «empezar», que no termina nunca. */
+function conBloques() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "panel-"));
+  execFileSync("python3", ["-c", "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])", aqui("../cyberpi/extension-mblock/panel_iot_escolar.mext"), dir]);
+  const m = {}, v = {MbApi: {getExtResPath: x => x}, __web_worker_rpc: {create: async () => ({})}};
+  new Function("exports", "module", "define", "window", fs.readFileSync(path.join(dir, "index.js"), "utf8")).call({}, m, {}, undefined, v);
+  const bloques = Object.fromEntries(new m.default().getInfo().categories[0].blocks.map(b => [b.opcode, b.codes.python]));
+  const pon = (op, datos = {}) => bloques[op].code.replace(/\{(\w+)\}/g, (_, a) => datos[a]);
+  const pasos = [pon("placa", {ELEMENTO: "IOT.BOTON_A"}), pon("placa", {ELEMENTO: '"IOT.LEDS"'}), pon("placa", {ELEMENTO: "IOT.TONO"}), ...[1, 2].map(n => pon("mbot2", {ELEMENTO: "IOT.MOTOR", NUMERO: n})),
+    pon("clave", {CLAVE: '"1234"'}), pon("nombre", {NOMBRE: '"Año 3"'}), pon("no_parar", {ELEMENTO: "IOT.MOTOR", NUMERO: '"2"'})];
+  const archivo = path.join(dir, "programa.py");
+  fs.writeFileSync(archivo, bloques.empezar.sections.lib + pasos.join("\n") + "\n");
+  return archivo;
+}
+const CYBERPI = {"cyberpi_mbot2.py": () => aqui("../cyberpi/cyberpi_mbot2.py"), "cyberpi_mbuild.py": () => aqui("../cyberpi/cyberpi_mbuild.py"), "la extensión de mBlock": conBloques};
+for (const [n, programa] of Object.entries(CYBERPI)) test(`CyberPi: lo mismo con ${n}`, {skip: falta("python3", ["--version"])}, () => {
   const orden = ["pide info", "boton 1", "boton 0", "pide inventario", "pide datos", "boton 1", "boton 0", "pide datos", "pide datos", "pide datos?CLEDT1=FF0000&CTONO1=440&CMOTO1=50&CMOTO2=60", "hecho .", "espera 14900", "hecho .",
     "espera 400", "hecho .", "pide datos", "clave info", "clave datos", "clave datos?clave=1234"];
   const d = (b, l, t, m, k) => `CBOTA1=${b},CLEDT1=${l},CTONO1=${t},CMOTO1=${m},CMOTO2=${k}`, fin = d(0, "FF0000", 0, 0, 60);
-  ok.deepEqual(lineas(execFileSync("python3", [aqui("placas/cyberpi.py"), aqui(`../cyberpi/${n}.py`)], {input: orden.join("\n") + "\n", encoding: "utf8"})), ["NOMBRE=A%C3%B1o%203,VERSION=1.1.0", "CBOTA1,CLEDT1,CTONO1,CMOTO1,CMOTO2",
+  ok.deepEqual(lineas(execFileSync("python3", [aqui("placas/cyberpi.py"), programa()], {input: orden.join("\n") + "\n", encoding: "utf8"})), ["NOMBRE=A%C3%B1o%203,VERSION=1.1.0", "CBOTA1,CLEDT1,CTONO1,CMOTO1,CMOTO2",
     d(0, "000000", 0, 0, 0), d(1, "000000", 0, 0, 0), d(0, "000000", 0, 0, 0), d(0, "FF0000", 440, 50, 60), "led:255,0,0,all tono:440 motor:50,M1 motor:60,M2", "", "calla: motor:0,M1", fin, "NOMBRE=A%C3%B1o%203,VERSION=1.1.0", "ERROR=CLAVE", fin]);
 });
 

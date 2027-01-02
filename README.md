@@ -22,13 +22,14 @@ Es un único archivo HTML. No necesita instalación, registro ni conexión a int
 4. Carga en tu placa uno de los programas de ejemplo. La [guía de las placas](docs/guia-placas.md) explica cada paso.
 5. Elige tu placa y la conexión, y pulsa **Conectar**.
 
-La conexión por USB necesita un ordenador. Las tabletas y los móviles se conectan por WiFi, en la misma red que la placa. Abre la página desde el archivo descargado: publicada en una web con HTTPS, el navegador puede bloquear la conexión WiFi con la placa.
+La conexión por USB está pensada para un ordenador. Las tabletas y los móviles se conectan por WiFi, en la misma red que la placa. Abre la página desde el archivo descargado: publicada en una web con HTTPS, el navegador puede bloquear la conexión WiFi con la placa.
 
 ## Qué se puede hacer
 
 - Ver cada sensor como icono, medidor, gráfica o lista de últimos valores, con nombre, color y alertas propias.
 - Manejar cada actuador a mano o con reglas, como «si la luz es menor que 200, enciende el LED».
-- Guardar las medidas en un archivo CSV para la hoja de cálculo.
+- Guardar las medidas en un archivo CSV, para la hoja de cálculo o para tus programas.
+- Parar todo con un botón. Si se corta la conexión, la placa para sola los motores y las bombas.
 - Guardar las tarjetas y las reglas en un archivo, y recuperarlas otro día.
 - Añadir sensores y actuadores que no vienen en los kits.
 

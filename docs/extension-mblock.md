@@ -1,6 +1,6 @@
 # Extensión de bloques para mBlock
 
-La extensión añade a la CyberPi siete bloques para preparar el panel sin escribir Python. Está probada con una placa real, por WiFi y por USB, con mBot2 y con mBuild. Tiene su propio número de versión, 0.1.0.
+La extensión añade a la CyberPi nueve bloques para preparar el panel sin escribir Python. Tiene su propio número de versión. Esta guía describe la 0.2.0.
 
 ## Instalar
 
@@ -12,7 +12,7 @@ En mBlock 5 para ordenador:
 4. Si no aparece el grupo Panel IoT, pulsa el botón de extensiones y añádelo.
 5. Pon la CyberPi en modo Subir. En vivo, los bloques no hacen nada.
 
-En mBlock web (ide.mblock.cc) no se puede arrastrar el archivo. La extensión aparecerá en su lista de extensiones cuando Makeblock la apruebe.
+En mBlock web (ide.mblock.cc) no se puede arrastrar el archivo. La extensión aparecerá en su lista de extensiones cuando Makeblock la apruebe. Puede que la lista muestre antes la 0.1.0: funciona con la misma página, sin los dos bloques nuevos.
 
 ## Los bloques
 
@@ -21,12 +21,16 @@ En mBlock web (ide.mblock.cc) no se puede arrastrar el archivo. La extensión ap
 | añadir de la placa [elemento] | Botones, joystick, luz, micrófono, movimiento, LED, pantalla y altavoz |
 | añadir de mBot2 [elemento] conector [1 a 4] | Ultrasonidos, siguelíneas, ruedas, servos, motor, bomba y batería |
 | añadir de mBuild [elemento] número [1 a 8] | Los módulos de la cadena; el número es su puesto entre los iguales |
-| clave del panel [1234] | La clave que pide la página por WiFi |
+| clave del panel [1234] | La clave que pide la página por WiFi, de hasta 20 letras o números, sin tildes ni ñ |
+| llamar a esta placa [Grupo 1] | El nombre que muestra la página al conectar y al buscar placas |
+| no parar [elemento] número [1 a 8] si se corta la conexión | Ese motor, bomba o tono sigue como está si la página calla |
 | usar la WiFi [red] contraseña [contraseña] | Conecta la placa a la WiFi de clase |
 | crear la WiFi [red] contraseña [contraseña] | La placa crea su propia red. La contraseña necesita 8 letras o más |
 | empezar el panel (último bloque) | Pone en marcha el panel y muestra la IP |
 
 Un elemento con varios valores los añade todos. Por ejemplo, «temperatura y humedad del aire» crea CTEMP1 y CHUME1.
+
+Si la página deja de comunicarse durante 15 segundos, la placa para sola los motores, las bombas y los tonos. Las pulsaciones cortas de los botones y del joystick no se pierden entre dos lecturas.
 
 El USB funciona siempre. Sin bloque de WiFi, la placa usa solo el USB. A diferencia del programa en Python, no hay que pulsar B al encender: la red se elige con el bloque.
 
@@ -51,3 +55,8 @@ La carpeta [fuente](../cyberpi/extension-mblock/fuente) contiene el programa que
 ```
 python3 generar.py ../../cyberpi_mbot2.py salida
 ```
+
+## Cambios
+
+- **0.2.0:** bloques para poner nombre a la placa y para elegir qué no se para. Parada automática a los 15 segundos, pulsaciones cortas y claves de hasta 20 caracteres.
+- **0.1.0:** primera versión.

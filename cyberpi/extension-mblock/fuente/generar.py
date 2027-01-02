@@ -4,7 +4,7 @@
 import ast, csv, io, json, sys, zipfile
 from pathlib import Path
 
-ID, VERSION = "panel_iot_escolar", "0.1.0"
+ID, VERSION = "panel_iot_escolar", "0.2.0"
 AQUI = Path(__file__).resolve().parent
 ORIGEN, SALIDA = Path(sys.argv[1]), Path(sys.argv[2])
 IDIOMAS = "zh de es fr id ja ja-jph ko pl uk zh-hant nl it hr ru pt fi tr tk en".split()
@@ -64,6 +64,14 @@ MBUILD = [
     ("BOMBA_AGUA", "BOMB", "bomba de agua", "water pump"),
     ("SERVO_B", "SERV", "servo", "servo"),
 ]
+# Lo que se para solo si la página calla 15 segundos.
+SE_PARA = [
+    ("RUEDA", "MENC", "motor de rueda EM", "wheel motor EM"),
+    ("MOTOR", "MOTO", "motor CC", "DC motor"),
+    ("BOMBA", "BOMB", "bomba de agua", "water pump"),
+    ("TONO", "TONO", "tono de la placa", "board tone"),
+    ("ALTAVOZ_TONO", "ATON", "tono del altavoz mBuild", "mBuild speaker tone"),
+]
 
 # ---------- Biblioteca de Python ----------
 EXTRA = '''
@@ -82,6 +90,8 @@ def anotar(e, n):
             if codigo[1:5] in ACTUADORES:
                 valores[codigo] = ACTUADORES[codigo[1:5]]
             usados.append(codigo)
+            if FIJOS.get(codigo[1:5], ("",))[0] == "controller.is_press":
+                vistos[codigo] = False
 
 
 def de_placa(e):
@@ -103,6 +113,15 @@ def de_mbuild(e, n):
 def clave(c):
     global CLAVE
     CLAVE = str(c).strip()
+
+
+def llamar(n):
+    global NOMBRE
+    NOMBRE = str(n).strip()
+
+
+def no_parar(e, n):
+    SIGUEN.append("C" + elegido(e) + str(int(float(n))))
 
 
 def wifi(r, c):
@@ -149,6 +168,7 @@ def empezar():
     servidores = preparar_red()
     while True:
         vigilar()
+        mirar_botones()
         for s in servidores:
             atender_wifi(s)
         if not servidores:
@@ -158,10 +178,10 @@ def empezar():
 
 def biblioteca():
     texto = ORIGEN.read_text(encoding="utf-8")
-    viejo = 'w.config(essid=RED_PROPIA, password="12345678", authmode=3)'
+    viejo = 'w.config(essid=RED_PROPIA, password=CONTRASENA_PROPIA if len(CONTRASENA_PROPIA) >= 8 else "12345678", authmode=3)'
     assert texto.count(viejo) == 1, "ha cambiado red_propia()"
     arbol = ast.parse(texto.replace(viejo, "w.config(essid=RED, password=CONTRASENA, authmode=3)"))
-    quitar = {"RED", "CONTRASENA", "CLAVE", "RED_PROPIA", "ELEMENTOS", "KIT",
+    quitar = {"RED", "CONTRASENA", "CLAVE", "NOMBRE", "RED_PROPIA", "CONTRASENA_PROPIA", "ELEMENTOS", "KIT",
               "preparar_lista", "preparar_red", "al_empezar"}
     cuerpo = []
     for n in arbol.body:
@@ -172,11 +192,13 @@ def biblioteca():
             cuerpo.append(n)
     assert not quitar, quitar
     cabeza = ("import cyberpi, time\n"
-              'RED = CONTRASENA = ""\nPROPIA = False\nCLAVE = ""\nKIT = "mBot2"\navisos = []\n'
+              'RED = CONTRASENA = ""\nPROPIA = False\nCLAVE = NOMBRE = ""\nKIT = "mBot2"\navisos = []\n'
               "TOPES = {'MENC': 2, 'VENC': 2, 'AENC': 2, 'MOTO': 2, 'BOMB': 2, 'SERV': 4,"
               " 'COLN': 4, 'ROJO': 4, 'VERD': 4, 'AZUL': 4, 'GRIS': 4}\nclass IOT:\n")
-    for lista in (PLACA, MBOT2, MBUILD):
-        cabeza += "".join('    %s = "%s"\n' % x[:2] for x in lista)
+    constantes = {}
+    for x in PLACA + MBOT2 + MBUILD + SE_PARA:
+        assert constantes.setdefault(x[0], x[1]) == x[1], x
+    cabeza += "".join('    %s = "%s"\n' % x for x in constantes.items())
     nuevo = ast.parse(cabeza).body + cuerpo + ast.parse(EXTRA).body
     propios = set()
     for n in nuevo:
@@ -244,6 +266,10 @@ BLOQUES = [
      [("ELEMENTO", "menu", MENU(MBUILD)), ("NUMERO", "menu", NUM(8))], "iot_de_mbuild({ELEMENTO}, {NUMERO})"),
     ("clave", "clave del panel [CLAVE]", "panel password [CLAVE]",
      [("CLAVE", "string", "1234")], "iot_clave({CLAVE})"),
+    ("nombre", "llamar a esta placa [NOMBRE]", "name this board [NOMBRE]",
+     [("NOMBRE", "string", "Grupo 1")], "iot_llamar({NOMBRE})"),
+    ("no_parar", "no parar [ELEMENTO] número [NUMERO] si se corta la conexión", "do not stop [ELEMENTO] number [NUMERO] if the connection is lost",
+     [("ELEMENTO", "menu", MENU(SE_PARA)), ("NUMERO", "menu", NUM(8))], "iot_no_parar({ELEMENTO}, {NUMERO})"),
     ("wifi", "usar la WiFi [RED] contraseña [CONTRASENA]", "use WiFi [RED] password [CONTRASENA]",
      [("RED", "string", ""), ("CONTRASENA", "string", "")], "iot_wifi({RED}, {CONTRASENA})"),
     ("propia", "crear la WiFi [RED] contraseña [CONTRASENA]", "create WiFi [RED] password [CONTRASENA]",
