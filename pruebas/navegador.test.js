@@ -1,8 +1,7 @@
-/* Recorrido completo con el simulador en Chromium. Necesita Playwright.
-   Con la variable PAGINA se puede probar otro archivo, como el de una versión anterior. */
+/* Recorrido completo con el simulador y placas de mentira en Chromium. Necesita Playwright. */
 const test = require("node:test"), ok = require("node:assert/strict"), fs = require("fs"), path = require("path");
 const {chromium} = require("playwright");
-const PAGINA = "file://" + path.resolve(process.env.PAGINA || path.join(__dirname, "../panel-iot.html"));
+const PAGINA = "file://" + path.resolve(path.join(__dirname, "../panel-iot.html"));
 
 let nav;
 test.before(async () => { nav = await chromium.launch(); });
@@ -14,7 +13,7 @@ const prueba = (nombre, hace, opciones = {}) => test(nombre, opciones, async () 
   const p = await c.newPage(), fallos = [];
   p.setDefaultTimeout(8000);
   p.on("pageerror", e => fallos.push(e.message));
-  p.on("request", r => { if (!/^(file|blob|data):/.test(r.url())) fallos.push("petición a " + r.url()); });
+  p.on("request", r => { if (!/^(file|blob|data):|^http:\/\/192\.168\.4\./.test(r.url())) fallos.push("petición a " + r.url()); });
   try { await p.goto(PAGINA); await hace(p); ok.deepEqual(fallos, []); } finally { await c.close(); }
 });
 async function conecta(p, placa = "A", kit) {
@@ -25,7 +24,7 @@ async function conecta(p, placa = "A", kit) {
 }
 const carta = (p, codigo) => p.locator(`.tarjeta[data-c=${codigo}]`);
 async function descarga(p, boton) {
-  const [d] = await Promise.all([p.waitForEvent("download"), p.click(boton)]);
+  const [d] = await Promise.all([p.waitForEvent("download"), (async () => { await p.click(boton); if (boton === "#bajarDatos") await p.click("#ventana .principal"); })()]);
   return fs.readFileSync(await d.path(), "utf8");
 }
 
@@ -53,7 +52,11 @@ prueba("un actuador se maneja a mano, con una regla y se para", async p => {
   ok.match(await led.locator(".frase").textContent(), /Temperatura|temperatura/);
   await p.click("#parar"); await vale("0");
   ok.match(await led.locator(".frase").textContent(), /En pausa/);
-  await p.click("#parar"); await vale("1");
+  await p.click("#pausar"); await vale("1");
+  // Pausar las reglas no toca el actuador.
+  await p.click("#pausar"); await p.waitForTimeout(700);
+  ok.equal(await p.evaluate(() => est.valores.ALEDM1), "1");
+  ok.match(await led.locator(".frase").textContent(), /En pausa/);
 });
 
 prueba("nombre, color y alerta se guardan al recargar la página", async p => {
@@ -85,13 +88,136 @@ prueba("los datos y el control se descargan, y el control se vuelve a cargar", a
   await p.getByText("El archivo no se puede leer").waitFor();
 });
 
-const sinAverias = process.env.PAGINA ? "esta página no es la del repositorio" : false;
 prueba("un sensor sin dato y una placa que no contesta se ven en la página", async p => {
-  await conecta(p);
-  await p.evaluate(() => { est.enlace.averias.sinDato.add("ATEMP1"); });
-  await carta(p, "ATEMP1").locator(".t-pie").getByText("sin dato").waitFor();
+  await conecta(p); await p.waitForFunction(() => est.registros.length > 2);
+  await p.evaluate(() => { const t = ajustes("ATEMP1"); t.vista = "grafica"; est.enlace.averias.sinDato.add("AHUME1"); });
+  await carta(p, "AHUME1").locator("strong").getByText("sin dato").waitFor();
+  await carta(p, "AHUME1").getByText(/El último dato llegó hace/).waitFor();
+  ok.equal(await p.locator("#tarjetas.antiguo").count(), 0, "un solo sensor no apaga las demás tarjetas");
   await p.evaluate(() => { est.enlace.averias.muda = true; });
+  await carta(p, "ATEMP1").getByText(/Dato de hace \d+ segundo/).waitFor();
   await p.getByText("La placa ha dejado de contestar").waitFor();
   await p.evaluate(() => { est.enlace.averias.muda = false; });
   await p.getByText("La placa vuelve a contestar").waitFor();
-}, {skip: sinAverias});
+  await p.waitForFunction(() => est.registros.filter(r => r.nota).length === 1 && !est.registros.at(-1).nota);
+  ok.equal(await p.locator("#tarjetas.antiguo").count(), 0);
+  await p.waitForFunction(() => document.querySelector("[data-c=ATEMP1] .linea").getAttribute("d").split("M").length === 3);
+  const csv = await descarga(p, "#bajarDatos");
+  ok.ok(csv.split("\r\n").some(l => /^[\d/]+ [\d:,]+;+$/.test(l)), "el corte sale en el CSV");
+});
+
+prueba("Intro y Escape cierran el recuadro del nombre", async p => {
+  await conecta(p);
+  const t = carta(p, "ATEMP1");
+  await t.locator(".t-nombre").click(); await p.keyboard.type("Aula"); await p.keyboard.press("Enter");
+  ok.equal(await t.locator("input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
+  await p.keyboard.press("Enter"); await p.keyboard.type("Otro"); await p.keyboard.press("Escape");
+  ok.equal(await t.locator("input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
+});
+
+const regla = (sensor, valor) => ({modo: "reglas", reglas: [{union: "Y", sensor, op: ">=", valor}], si: {tipo: "fijo", valor: "1"}, no: {tipo: "fijo", valor: "0"}});
+const guardado = (p, d) => p.evaluate(d => localStorage.setItem("panel-iot-escolar", JSON.stringify({version: 2, modo: "sim", muestreo: "0.5", ...d})), d);
+
+prueba("las reglas guardadas esperan en pausa al conectar y al cargar un control", async p => {
+  await guardado(p, {placa: "A", tarjetas: {ALEDM1: regla("ATEMP1", "0")}}); await p.reload(); await conecta(p);
+  await p.getByText("Hay reglas guardadas en 1 actuador.").waitFor();
+  await p.waitForFunction(() => est.registros.length > 2);
+  ok.equal(await p.evaluate(() => est.valores.ALEDM1), "0");
+  await p.click("#pausar"); await p.waitForFunction(() => est.valores.ALEDM1 === "1");
+  const control = await descarga(p, "#bajarControl");
+  await p.setInputFiles("#archivo", {name: "c.json", mimeType: "application/json", buffer: Buffer.from(control)});
+  ok.equal(await p.textContent("#pausar"), "Activar las reglas");
+});
+
+prueba("si falla el sensor, el motor se para, el LED sigue y todo vuelve con el dato", async p => {
+  await guardado(p, {placa: "C", tarjetas: {CMOTO1: regla("CLUZI1", "0"), CLEDR1: {...regla("CLUZI1", "0"), si: {tipo: "fijo", valor: "FF0000"}}}}); await p.reload(); await conecta(p, "C", "b");
+  await p.click("#pausar"); await p.waitForFunction(() => est.valores.CMOTO1 === "1" && est.valores.CLEDR1 === "FF0000");
+  await p.evaluate(() => { est.enlace.averias.sinDato.add("CLUZI1"); });
+  await p.waitForFunction(() => est.valores.CMOTO1 === "0");
+  await carta(p, "CMOTO1").getByText("Parado: el sensor no da dato").waitFor();
+  ok.equal(await p.evaluate(() => est.valores.CLEDR1), "FF0000");
+  await p.evaluate(() => { est.enlace.averias.sinDato.clear(); });
+  await p.waitForFunction(() => est.valores.CMOTO1 === "1");
+});
+
+prueba("un cambio a mano llega al momento, sin llenar el registro ni saturar la placa", async p => {
+  await conecta(p); await p.selectOption("#muestreo", "10"); await p.waitForTimeout(700);
+  const r = await p.evaluate(async () => {
+    const horas = [], pide = est.enlace.pide.bind(est.enlace), antes = est.registros.length;
+    est.enlace.pide = o => { horas.push(performance.now()); return pide(o); };
+    const i = document.querySelector("[data-c=ALEDV1] input[type=range]"), t0 = performance.now();
+    for (let n = 1; n <= 40; n++) { i.value = n * 2; i.oninput(); await new Promise(r => setTimeout(r, 20)); }
+    while (est.valores.ALEDV1 !== "80") await new Promise(r => setTimeout(r, 10));
+    return {tarda: performance.now() - t0, hueco: Math.min(...horas.slice(1).map((h, k) => h - horas[k])), nuevos: est.registros.length - antes};
+  });
+  ok.ok(r.tarda < 1600, `${r.tarda} ms`); ok.ok(r.hueco >= 145, `${r.hueco} ms`); ok.ok(r.nuevos <= 1, `${r.nuevos} registros`);
+});
+
+prueba("el registro avisa antes de llenarse, y parte de 1000", async p => {
+  ok.equal(await p.inputValue("#registros"), "1000"); ok.match(await p.textContent("#duracion"), /33 minutos/);
+  await conecta(p); await p.fill("#registros", "10"); await p.locator("#registros").blur();
+  await p.getByText("El registro está casi lleno").waitFor(); await p.getByText("El registro está lleno").waitFor();
+  await guardado(p, {version: undefined, registros: "100"}); await p.reload(); ok.equal(await p.inputValue("#registros"), "1000");
+  await guardado(p, {registros: "100"}); await p.reload(); ok.equal(await p.inputValue("#registros"), "100");
+});
+
+/* Una placa de mentira en la red: 192.168.4.1. */
+async function conRed(p, inventario) {
+  await p.route("http://192.168.4.1/**", r => r.fulfill({headers: {"Access-Control-Allow-Origin": "*"}, body: r.request().url().includes("inventario") ? inventario.lista : inventario.lista.split(",").map(c => c + "=1").join(",")}));
+  await p.selectOption("#modo", "red"); await p.selectOption("#muestreo", "0.5"); await p.fill("#ip", "192.168.4.1");
+  await p.click("#conectar"); await p.waitForFunction(() => est.registros.length > 1);
+}
+prueba("al reconectar se conservan las medidas, y con otra placa se pregunta", async p => {
+  const inv = {lista: "ATEMP1,ALEDM1"};
+  await conRed(p, inv); await p.click("#desconectar");
+  const n = await p.evaluate(() => est.registros.length);
+  await p.click("#conectar"); await p.getByText("Se conservan las medidas anteriores").waitFor();
+  await p.waitForFunction(n => est.registros.length > n + 1 && est.registros[n].nota, n);
+  await p.click("#desconectar"); inv.lista = "ATEMP1,ALUZA1";
+  await p.click("#conectar"); await p.getByText("Hay medidas sin descargar").waitFor(); await p.click("#ventana [data-que='']");
+  await p.getByText("Conexión cancelada").waitFor(); ok.ok(await p.evaluate(n => est.registros.length > n && est.elementos[1].codigo === "ALEDM1", n));
+  await p.click("#conectar");
+  const [d] = await Promise.all([p.waitForEvent("download"), p.click("#ventana [data-que=bajar]")]);
+  ok.match(fs.readFileSync(await d.path(), "utf8"), /ATEMP1;ALEDM1/);
+  await p.waitForFunction(() => est.fase === "conectado" && est.elementos[1].codigo === "ALUZA1" && est.registros.length > 0 && !est.registros.some(r => r.nota));
+  // Al cerrar la página con medidas sin descargar, el navegador pregunta.
+  const aviso = p.waitForEvent("dialog"); p.close({runBeforeUnload: true}).catch(() => {});
+  const a = await aviso; ok.equal(a.type(), "beforeunload"); await a.dismiss();
+});
+
+prueba("empezar de cero borra las medidas o todo", async p => {
+  await guardado(p, {placa: "A", tarjetas: {ATEMP1: {nombre: "De otro grupo"}}}); await p.reload(); await conecta(p); await p.waitForFunction(() => est.registros.length > 2);
+  await p.click("#deCero"); await p.click("#ventana [data-que=medidas]"); await p.getByText("Medidas borradas").waitFor();
+  ok.ok(await p.evaluate(() => est.registros.length < 3)); ok.equal(await carta(p, "ATEMP1").locator(".t-nombre").textContent(), "De otro grupo");
+  await p.click("#deCero"); await Promise.all([p.waitForEvent("load"), p.click("#ventana [data-que=todo]")]);
+  ok.equal(await p.evaluate(() => localStorage.getItem("panel-iot-escolar")), null); ok.equal(await p.inputValue("#muestreo"), "2");
+  await conecta(p); ok.equal(await carta(p, "ATEMP1").locator(".t-nombre").textContent(), "DHT11: temperatura");
+});
+
+prueba("sigue midiendo aunque el navegador frene los temporizadores de la página", async p => {
+  await p.addInitScript(() => { const s = window.setTimeout; window.setTimeout = (f, ms, ...a) => s(f, Math.max(60000, ms || 0), ...a); });
+  await p.reload();
+  await p.evaluate(() => { $("modo").value = "sim"; $("muestreo").value = "0.5"; $("conectar").click(); });
+  // Se espera desde fuera: los temporizadores de la página, también los de Playwright, están frenados.
+  for (let n = 0; n < 40 && await p.evaluate(() => est.registros.length) < 4; n++) await new Promise(r => setTimeout(r, 100));
+  ok.ok(await p.evaluate(() => est.registros.length) >= 4);
+});
+
+prueba("si se suelta el cable USB, la placa se conecta sola al volver y siguen las medidas", async p => {
+  await p.addInitScript(() => {
+    const puerto = new EventTarget(), serie = new EventTarget(); let c;
+    Object.assign(puerto, {getInfo: () => ({usbVendorId: 0x2341}), setSignals: async () => {}, close: async () => {}, open: async () => {
+      puerto.readable = new ReadableStream({start(x) { c = x; }});
+      puerto.writable = new WritableStream({write(d) { const o = new TextDecoder().decode(d); c.enqueue(new TextEncoder().encode(o.startsWith("inv") ? "ATEMP1,ALEDM1\n" : "ATEMP1=20,ALEDM1=0\n")); }});
+    }});
+    serie.requestPort = async () => puerto;
+    Object.defineProperty(navigator, "serial", {value: serie, configurable: true});
+    window.suelta = () => c.error(new Error("cable"));
+    window.enchufa = () => { const e = new Event("connect"); Object.defineProperty(e, "target", {value: puerto}); serie.dispatchEvent(e); };
+  });
+  await p.reload(); await p.selectOption("#modo", "usb"); await p.selectOption("#muestreo", "0.5"); await p.click("#conectar");
+  await p.waitForFunction(() => est.registros.length > 2);
+  await p.evaluate(() => suelta()); await p.getByText("Se ha perdido la conexión USB").waitFor();
+  const n = await p.evaluate(() => est.registros.length);
+  await p.evaluate(() => enchufa()); await p.waitForFunction(n => est.fase === "conectado" && est.registros.length > n + 1 && est.registros.some(r => r.nota), n);
+});

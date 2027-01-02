@@ -13,7 +13,7 @@ function bloquea() {
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
   $("todosPuertos").hidden = true;
   if (libre) adapta();
-  pintaParada(); pintaArchivos(); actualizaTarjetas();
+  pintaParada(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
 }
 
 function adapta() {
@@ -66,13 +66,30 @@ function escribeValor(td, e, v) {
 
 function pintaValores() {
   for (const e of est.elementos) { const tr = est.filas.get(e.codigo); if (tr) escribeValor(tr.querySelector(".valor"), e, est.valores[e.codigo]); }
-  pintaPie(); pintaArchivos(); actualizaTarjetas();
+  pintaPie(); pintaArchivos(); pintaAntiguos(); actualizaTarjetas();
 }
 function pintaPie() {
   const n = est.elementos.filter(e => !est.ocultos.has(e.codigo)).length;
-  pintaTarjetas();
-  const r = est.registros.at(-1);
-  $("pie").textContent = `Se mostrarán ${n} de ${est.elementos.length} elementos. Registros guardados: ${est.registros.length} de ${numRegistros()}.` + (r ? ` Última lectura: ${new Date(r.t).toLocaleTimeString("es-ES")}.` : "");
+  pintaTarjetas(); pintaCapacidad();
+  const r = est.registros.findLast(r => !r.nota);
+  $("pie").textContent = `Se mostrarán ${n} de ${est.elementos.length} elementos. Registros guardados: ${lecturas()} de ${numRegistros()}.` + (r ? ` Última lectura: ${new Date(r.t).toLocaleTimeString("es-ES")}.` : "");
+}
+const duracion = s => s < 120 ? `${Math.round(s)} ${Math.round(s) === 1 ? "segundo" : "segundos"}` : s < 7200 ? `${Math.round(s / 60)} minutos` : `${(s / 3600).toLocaleString("es-ES", {maximumFractionDigits: 1})} horas`;
+/* Cuánto tiempo cabe en el registro, y un aviso antes de que se borren las primeras medidas. */
+function pintaCapacidad() {
+  const max = numRegistros(), n = est.registros.length;
+  $("duracion").textContent = `Con este muestreo, unos ${duracion(max * periodo() / 1000)}`;
+  const p = $("lleno"), ahora = est.fase === "conectado" && n >= max * .9;
+  const texto = !ahora ? "" : n >= max ? "El registro está lleno: cada medida nueva borra la más antigua. Descarga los datos o aumenta los registros que se guardan." : "El registro está casi lleno. Descarga los datos o aumenta los registros que se guardan.";
+  if (p.textContent !== texto) p.textContent = texto;
+  p.hidden = !texto;
+}
+/* Con dos fallos seguidos, o si pasan tres veces el muestreo, lo que se ve ya no es actual. */
+function pintaAntiguos() {
+  const viejo = est.fase === "conectado" && (est.fallos >= 2 || Date.now() - est.leido > Math.max(3000, 3 * periodo()));
+  $("tarjetas").classList.toggle("antiguo", viejo);
+  est.antiguo = viejo;
+  for (const carta of est.cartas.values()) pintaPieTarjeta(carta);
 }
 /* Ordena moviendo las filas que ya existen. Los elementos sin dato van siempre al final. */
 function ordena() {
@@ -114,10 +131,29 @@ function marca(mostrar) {
   pintaPie(); guarda();
 }
 
+/* Pregunta en una ventana. Devuelve la clave del botón elegido, o "" si se cierra. */
+async function pregunta(titulo, parrafos, botones) {
+  const v = $("ventana");
+  if (v.open) await new Promise(r => { v.addEventListener("close", r, {once: true}); v.close(); });
+  v.innerHTML = `<h2 id="tv" tabindex="-1"></h2><div class="parrafos"></div><div class="botones"></div>`;
+  $("tv").textContent = titulo;
+  for (const x of parrafos) v.querySelector(".parrafos").append(Object.assign(document.createElement("p"), {textContent: x}));
+  return new Promise(r => {
+    let que = "";
+    for (const [clave, texto, clase = ""] of botones) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: texto, className: clase});
+      b.dataset.que = clave; b.onclick = () => { que = clave; v.close(); };
+      v.querySelector(".botones").append(b);
+    }
+    v.addEventListener("close", () => r(que), {once: true});
+    v.showModal(); $("tv").focus();
+  });
+}
+
 /* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
-  const d = {tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
   for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
@@ -125,6 +161,8 @@ function recupera() {
   let d;
   try { d = JSON.parse(localStorage.getItem(ALMACEN)); } catch (e) {}
   if (!d || typeof d !== "object") return;
+  // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
+  if (!d.version && d.registros === "100") delete d.registros;
   for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;

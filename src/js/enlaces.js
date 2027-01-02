@@ -1,8 +1,22 @@
 /* =====================================================================
    2. ENLACES: todos ofrecen abrir(), pide(texto, espera) y cerrar()
    ===================================================================== */
-const pausa = ms => new Promise(r => setTimeout(r, ms));
+/* El navegador frena los temporizadores de una pestaña oculta, pero no los de un Worker: así se sigue midiendo. */
+const pausa = (() => {
+  const esperan = new Map(), normal = ms => new Promise(r => setTimeout(r, ms));
+  let obrero = null, n = 0;
+  try {
+    const url = URL.createObjectURL(new Blob(["onmessage = e => setTimeout(() => postMessage(e.data[0]), e.data[1])"], {type: "text/javascript"}));
+    obrero = new Worker(url);
+    const acaba = id => { const r = esperan.get(id); esperan.delete(id); r?.(); };
+    obrero.onmessage = e => acaba(e.data);
+    obrero.onerror = () => { obrero = null; for (const id of [...esperan.keys()]) acaba(id); };
+  } catch (e) { obrero = null; }
+  return ms => obrero ? new Promise(r => { esperan.set(++n, r); obrero.postMessage([n, ms]); }) : normal(ms);
+})();
 class ErrorPanel extends Error {}
+class ErrorCable extends ErrorPanel { constructor() { super("Se ha perdido la conexión USB."); } }
+const esLinux = () => /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
 class EnlaceRed {
   constructor(ip, clave) { this.ip = ip; this.clave = clave; this.espera = 6000; this.corte = new AbortController(); }
@@ -23,7 +37,7 @@ class EnlaceUsb {
   constructor(puerto) { this.puerto = puerto; this.bytes = []; this.recibido = []; this.espera = 3000; }
   async abrir() {
     try { await this.puerto.open({baudRate: 115200, bufferSize: 8192}); }
-    catch (e) { throw new ErrorPanel("No se puede abrir el puerto USB. Cierra el IDE de Arduino, mBlock o MakeCode y vuelve a intentarlo."); }
+    catch (e) { throw new ErrorPanel("No se puede abrir el puerto USB. Cierra el IDE de Arduino, mBlock o MakeCode y vuelve a intentarlo." + (esLinux() ? " En Ubuntu puede faltar el permiso: escribe en un terminal «sudo usermod -aG dialout $USER», cierra la sesión del equipo y vuelve a entrar." : "")); }
     this.lector = this.puerto.readable.getReader();
     this.escritor = this.puerto.writable.getWriter();
     this.leer();
@@ -41,14 +55,14 @@ class EnlaceUsb {
     this.roto = true;
   }
   async espeta(datos, busca, espera) {
-    if (this.roto) throw new ErrorPanel("Se ha perdido la conexión USB.");
+    if (this.roto) throw new ErrorCable();
     this.bytes = [];
     await this.escritor.write(datos);
     const limite = performance.now() + espera;
     while (performance.now() < limite) {
       const r = busca(this.bytes);
       if (r !== null) return r;
-      if (this.roto) throw new ErrorPanel("Se ha perdido la conexión USB.");
+      if (this.roto) throw new ErrorCable();
       await pausa(8);
     }
     throw new Error("La placa no contesta");

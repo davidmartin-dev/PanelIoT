@@ -25,15 +25,19 @@ function aplicaReglas(cambios) {
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
     const r = evalua(t.reglas, est.valores);
-    est.memoria[c] = recuerda(est.memoria[c], r, est.registros.at(-1).t);
-    if (r.falta) continue;
+    const envio = r.cumple ? t.si : t.no, falta = faltaDato(r, r.falta ? null : envio, est.valores);
+    est.memoria[c] = recuerda(est.memoria[c], r, est.leido, falta);
+    // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
+    if (falta) { if (sensorPerdido(est.memoria[c], est.leido) && PARAN.includes(e.abr) && est.mando[c] !== "0") manda(c, "0"); continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
-    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio, est.valores);
+    const valor = envio && calculaEnvio(e, envio, est.valores);
     if (valor !== null && valor !== est.mando[c]) manda(c, valor);
   }
 }
 
+/* Se paran solos si falla el sensor de su regla. Los LED, los servos y las pantallas se quedan como están. */
+const PARAN = ["MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"];
 /* Los servos, los volúmenes y las pantallas se quedan como están: ponerlos a cero movería o borraría algo. */
 const PARADA_NO = ["SERV", "VOLU", "AVOL", "DISP", "MICO"];
 const valorParada = e => PARADA_NO.includes(e.abr) || e.clase === "t" ? null : e.clase === "c" ? "000000" : e.abr === "QLED" ? "negro" : e.clase === "o" ? "" : "0";
@@ -51,13 +55,15 @@ function paraOculto(codigo) {
   const valor = valorParada(e);
   if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
 }
+/* Dos botones: uno pausa las reglas y deja los actuadores como están; el otro los para y también pausa las reglas. */
 function pintaParada() {
-  const b = $("parar"), hay = actuadores().length > 0;
+  const hay = actuadores().length > 0, n = est.fase === "conectado" ? actuadoresConReglas().length : 0;
   $("barra3").hidden = !hay;
-  b.disabled = est.fase !== "conectado";
-  b.classList.toggle("reanuda", est.parado);
-  b.textContent = est.parado ? "Reanudar las reglas" : "Parar todos los actuadores";
-  $("textoParada").textContent = est.parado ? "Las reglas están en pausa." : "";
+  $("parar").disabled = est.fase !== "conectado";
+  $("pausar").hidden = !est.parado && !n;
+  $("pausar").textContent = est.parado ? "Activar las reglas" : "Pausar las reglas";
+  const texto = est.parado ? "Las reglas están en pausa." : "";
+  if ($("textoParada").textContent !== texto) $("textoParada").textContent = texto;
 }
 
 /* Al desconectar, los motores y las bombas no deben quedarse en marcha. */
@@ -151,9 +157,9 @@ function creaMando(carta) {
   for (const b of caja.querySelectorAll("[data-modo]")) b.onclick = () => {
     const t = ajustes(c);
     if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
-    t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta);
+    t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta); pintaParada();
   };
-  const envia = v => { manda(c, normaliza(e, v)); dibuja(carta); }, k = carta.control;
+  const envia = v => { manda(c, normaliza(e, v)); despierta(); dibuja(carta); }, k = carta.control;
   if (e.clase === "d") {
     k.innerHTML = '<label class="interruptor"><input type="checkbox" role="switch"><span></span></label>';
     const i = k.querySelector("input"), s = k.querySelector("span");
@@ -189,17 +195,18 @@ const textoEnvio = (e, x) => x.tipo === "fijo" ? textoValor(e, normaliza(e, x.va
 function pintaMando(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo], auto = t.modo === "reglas";
   const espera = Object.hasOwn(est.pendientes, e.codigo) || Object.hasOwn(est.enVuelo, e.codigo);
-  carta.raiz.querySelector(".t-pie span").textContent = espera ? "Valor actual · enviando un cambio" : "Valor actual";
   carta.mando.disabled = est.fase !== "conectado";
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
   const r = evalua(t.reglas, est.valores), vivo = est.fase === "conectado" && !est.parado;
-  const firma = JSON.stringify([t, r, vivo, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
+  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(est.memoria[e.codigo], est.leido);
+  const firma = JSON.stringify([t, r, vivo, perdido, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
   if (firma === carta.firmaFrase) return;
   carta.firmaFrase = firma;
   const p = (clase, texto) => Object.assign(document.createElement("p"), {className: clase, textContent: texto}), partes = [];
   if (est.parado) partes.push(p("pausa", "En pausa"));
+  if (perdido) partes.push(p("pausa", "Parado: el sensor no da dato"));
   if (!t.reglas.length) partes.push(p("", "Siempre:"));
   t.reglas.forEach((x, i) => {
     const d = document.createElement("div"), tres = t.reglas.length === 3;
@@ -321,7 +328,7 @@ function abreReglas(carta) {
       const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;
     }
     olvida(e.codigo); delete est.pendientes[e.codigo];
-    rotula(carta); dibuja(carta); guarda(); v.close();
+    rotula(carta); dibuja(carta); guarda(); pintaParada(); v.close();
   };
   v.querySelector("[data-cierra]").onclick = () => v.close();
   v.showModal();

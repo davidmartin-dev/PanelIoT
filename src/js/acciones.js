@@ -27,8 +27,9 @@ $("conectar").onclick = () => {
 };
 $("todosPuertos").onclick = () => conectarUsb(true);
 $("desconectar").onclick = despide;
-$("bajarDatos").onclick = () => descarga(nombreArchivo("datos", "csv"), creaCsv(), "text/csv;charset=utf-8");
-$("bajarControl").onclick = () => descarga(nombreArchivo("control", "json"), JSON.stringify(creaControl(), null, 1), "application/json");
+$("bajarDatos").onclick = abreDatos;
+$("bajarControl").onclick = bajaControl;
+$("deCero").onclick = empiezaDeCero;
 $("cargarControl").onclick = () => $("archivo").click();
 $("archivo").onchange = async () => {
   const f = $("archivo").files[0];
@@ -42,14 +43,16 @@ $("archivo").onchange = async () => {
     mensaje(e.message, "mal");
   }
 };
-$("parar").onclick = () => {
-  if (est.parado) { est.parado = false; olvida(); despierta(); }
-  else { para(actuadores()); est.parado = actuadores().some(e => ajustes(e.codigo).modo === "reglas" && !est.ocultos.has(e.codigo)); }
+$("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); pintaParada(); actualizaTarjetas(); };
+$("pausar").onclick = () => {
+  est.parado = !est.parado;
+  if (!est.parado) { olvida(); despierta(); }
   pintaParada(); actualizaTarjetas();
 };
 $("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
-$("muestreo").onchange = $("ip").onchange = $("prefijo").onchange = guarda;
-$("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); if (est.elementos.length) pintaPie(); guarda(); };
+$("ip").onchange = $("prefijo").onchange = guarda;
+$("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
+$("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };
 $("marcar").onclick = () => marca(true);
 $("desmarcar").onclick = () => marca(false);
@@ -102,6 +105,17 @@ $("buscar").onclick = async () => {
 /* La gráfica se dibuja a la medida de la tarjeta. */
 let anchoPrevio = innerWidth;
 addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; actualizaTarjetas(); } });
+
+/* El aviso de datos antiguos cuenta los segundos aunque la placa calle. */
+setInterval(() => { if (est.fase === "conectado") pintaAntiguos(); }, 1000);
+addEventListener("visibilitychange", () => { if (!document.hidden) pideDespierta(); });
+addEventListener("beforeunload", ev => { if (hayMedidas()) ev.preventDefault(); });
+/* Si se soltó el cable y se vuelve a enchufar la misma placa, se conecta sola. */
+navigator.serial?.addEventListener("connect", ev => {
+  const placa = est.cable, puerto = ev.target;
+  if (!placa || est.fase !== "desconectado" || $("placa").value !== placa || $("modo").value !== "usb" || !puerto.getInfo || !FABRICANTE[placa].includes(puerto.getInfo().usbVendorId)) return;
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+});
 
 /* Inicio */
 $("version").textContent = "v" + VERSION;

@@ -198,6 +198,7 @@ La página pide el nombre en inglés. Por ejemplo: hello, bye, wow, laugh, sad, 
 | Qué ocurre | Qué hacer |
 | --- | --- |
 | No se puede abrir el puerto USB o la placa no contesta | Cierra el IDE o su monitor serie y desconecta y conecta el cable |
+| En Ubuntu no se abre el puerto USB aunque todo lo demás esté cerrado | El usuario no tiene permiso. Escribe en un terminal `sudo usermod -aG dialout $USER`, cierra la sesión del equipo y vuelve a entrar |
 | La página no encuentra la placa por WiFi | Comprueba que el equipo está en la misma red que la placa |
 | Clave incorrecta | Escribe en la página la misma CLAVE del programa |
 | Un sensor aparece sin dato | Revisa el cable, el pin y el número del código |

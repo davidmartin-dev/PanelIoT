@@ -142,7 +142,8 @@ function editaNombre(carta) {
     if (foco) boton.focus();
   };
   caja.onblur = () => fin(true, false);
-  caja.onkeydown = ev => { if (ev.key === "Enter") fin(true, true); else if (ev.key === "Escape") fin(false, true); };
+  // Sin preventDefault, la misma pulsación llegaría al botón, que acaba de recibir el foco, y lo abriría otra vez.
+  caja.onkeydown = ev => { if (ev.key !== "Enter" && ev.key !== "Escape") return; ev.preventDefault(); fin(ev.key === "Enter", true); };
 }
 
 /* Crea o quita tarjetas según los elementos marcados en el inventario. */
@@ -171,6 +172,7 @@ function dibuja(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
   if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
+  pintaPieTarjeta(carta);
   if (e.tipo === "A") { pintaMando(carta); return; }
   const activas = t.alertas.filter(a => compara(v, a.op, a.valor)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia
@@ -182,6 +184,15 @@ function dibuja(carta) {
     p.lastChild.textContent = a.texto || DE_ALERTA[a.icono][0];
     return p;
   }) : [Object.assign(document.createElement("p"), {className: "nada", textContent: "Ninguna alerta activa"})]));
+}
+/* Encima del valor: si es actual, de cuándo es o si hay un cambio en camino. */
+function pintaPieTarjeta({e, raiz}) {
+  const c = e.codigo, hace = t => `hace ${duracion(Math.max(1, (Date.now() - t) / 1000))}`, v = est.valores[c];
+  const callado = est.fase === "conectado" && e.tipo === "S" && v === "" && est.conDato[c];
+  const texto = Object.hasOwn(est.pendientes, c) || Object.hasOwn(est.enVuelo, c) ? "Valor actual · enviando un cambio"
+    : callado ? `El último dato llegó ${hace(est.conDato[c])}` : est.antiguo && est.registros.length ? `Dato de ${hace(est.leido)}` : "Valor actual";
+  const s = raiz.querySelector(".t-pie span");
+  if (s.textContent !== texto) s.textContent = texto;
 }
 const vacia = (carta, texto) => { carta.vista.innerHTML = '<div class="vacia"></div>'; carta.vista.firstChild.textContent = texto; };
 const fija = (carta, clase, html) => { if (!carta.vista.firstElementChild?.classList.contains(clase)) carta.vista.innerHTML = html; };
@@ -236,7 +247,9 @@ function resume(pts, max = 220) {
     const tramo = pts.slice(i, i + paso), con = tramo.filter(p => p.y !== null);
     if (!con.length) { r.push(tramo[0]); continue; }
     const lo = con.reduce((a, p) => p.y < a.y ? p : a), hi = con.reduce((a, p) => p.y > a.y ? p : a);
-    r.push(...(lo === hi ? [lo] : lo.t < hi.t ? [lo, hi] : [hi, lo]));
+    // Un corte dentro del tramo también se conserva.
+    const hueco = tramo.find(p => p.y === null), elegidos = [...new Set([lo, hi, ...(hueco ? [hueco] : [])])];
+    r.push(...elegidos.sort((a, b) => a.t - b.t));
   }
   if (r.at(-1) !== pts.at(-1)) r.push(pts.at(-1));
   return r;
@@ -265,7 +278,7 @@ function vistaGrafica(carta) {
     if (p.y === null) { corte = true; continue; }
     const x = X(p.t).toFixed(1), y = Y(p.y).toFixed(1);
     if (dig && !corte && previo === p.y && p.t !== t1) continue;
-    d += corte ? `M${x} ${y}` : dig ? `H${x}V${y}` : `L${x} ${y}`;
+    d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
     corte = false; previo = p.y;
   }
   const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.map(a => numero(a.valor)))].filter(u => u !== null && u >= y0 && u <= y1);
@@ -309,7 +322,8 @@ function vistaHistorial(carta) {
   fija(carta, "t-hist", '<div class="t-hist" tabindex="0" role="region" aria-label="Últimos valores"><table><tbody></tbody></table></div>');
   carta.vista.querySelector("tbody").replaceChildren(...est.registros.slice(-50).reverse().map(r => {
     const tr = document.createElement("tr"), a = tr.insertCell(), b = tr.insertCell();
-    a.textContent = hora(r.t); escribeValor(b, carta.e, r.v[carta.e.codigo]);
+    a.textContent = hora(r.t);
+    if (r.nota) b.textContent = "corte"; else escribeValor(b, carta.e, r.v[carta.e.codigo]);
     return tr;
   }));
 }

@@ -51,10 +51,15 @@ function evalua(reglas, valores) {
   const cada = reglas.map(r => { const v = valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
   return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : reglas[i].union === "O" ? a || c : a && c, true)};
 }
+/* ¿Tiene la regla todos los datos que necesita? También los del sensor que se envía. */
+const faltaDato = (r, envio, valores) => r.falta || (envio?.tipo === "sensor" && (valores[envio.sensor] ?? "") === "");
 /* Memoria de las reglas de un actuador: cómo está cada condición y desde qué lectura. null = sin dato.
-   La usarán las reglas con histéresis y con tiempo. */
-function recuerda(previa, r, t) {
+   callado: lecturas seguidas sin algún dato y desde cuándo. Las reglas con histéresis y con tiempo usarán el resto. */
+function recuerda(previa, r, t, falta = r.falta) {
   const sigue = (antes, cumple) => antes && antes.cumple === cumple ? antes : {cumple, desde: t};
-  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c)), total: sigue(previa?.total, r.falta ? null : r.cumple)};
+  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c)), total: sigue(previa?.total, r.falta ? null : r.cumple),
+    callado: falta ? {veces: (previa?.callado?.veces || 0) + 1, desde: previa?.callado?.desde ?? t} : null};
 }
+/* Una lectura suelta sin dato no para nada: hacen falta tres seguidas y 5 segundos. */
+const sensorPerdido = (m, t) => !!m?.callado && m.callado.veces >= 3 && t - m.callado.desde >= 5000;
 

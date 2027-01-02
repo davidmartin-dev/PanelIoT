@@ -197,7 +197,18 @@ legend{padding:0 6px;font-weight:700}
 #parar{border-color:var(--mal);background:var(--mal);color:#fff}
 #parar:hover:not(:disabled){background:#8f1d17}
 #parar:disabled{border-color:var(--linea);background:#f0f4f4;color:#66797f}
-#parar.reanuda{border-color:var(--marca);background:var(--marca)}
+.nota-aviso{margin-top:12px;padding:10px 14px;border-radius:6px;background:#fdf3dc;color:#614000}
+#duracion{display:block;margin-top:4px}
+.antiguo .t-vista{opacity:.45}
+.antiguo .t-pie>span{font-weight:700;color:var(--c-tinta)}
+.formatos{display:grid;gap:8px;margin-top:14px}
+.formatos label{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:12px;border:1px solid var(--linea);border-radius:8px;font-weight:400;cursor:pointer}
+.formatos label:has(:checked){border-color:var(--marca);box-shadow:inset 0 0 0 1px var(--marca)}
+.formatos input{accent-color:var(--marca);width:20px;height:20px;min-height:0;margin:2px 0 0}
+.formatos b,.formatos .ayuda{display:block}
+.parrafos p{margin-top:12px}
+button.peligro{border-color:var(--mal);color:var(--mal)}
+button.peligro:hover:not(:disabled){background:#fbe9e7}
 .act{height:100%}
 .act .texto{fill:var(--c-tinta);font-size:13px;font-weight:600}
 .pantalla{display:grid;place-items:center;height:130px;margin-top:8px;padding:10px;border-radius:8px;background:#10222b;color:#8ff0d2;font:600 1.05rem/1.35 ui-monospace,"Cascadia Mono","Ubuntu Mono",monospace;text-align:center;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere}
@@ -227,7 +238,7 @@ legend{padding:0 6px;font-weight:700}
 <label data-solo="red">Clave de seguridad<input id="clave" maxlength="6" autocomplete="off" placeholder="De 0 a 6 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
-<label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="100"></label>
+<label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
 </div>
 <details data-solo="red" id="busqueda">
 <summary>No sé la dirección IP de la placa</summary>
@@ -241,6 +252,7 @@ legend{padding:0 6px;font-weight:700}
 <button id="cargarControl" type="button">Cargar control</button><input id="archivo" type="file" accept=".json,application/json" hidden>
 <button id="bajarControl" type="button" disabled>Descargar control</button>
 <button id="bajarDatos" type="button" disabled>Descargar datos</button>
+<button id="deCero" type="button">Empezar de cero</button>
 </div>
 <p id="mensaje" role="status"></p>
 <button id="todosPuertos" type="button" hidden style="margin-top:10px">Ver todos los puertos USB</button>
@@ -264,7 +276,8 @@ legend{padding:0 6px;font-weight:700}
 
 <section id="s3" aria-labelledby="t3" hidden>
 <div class="cab"><h2 id="t3">3. Tarjetas</h2><button type="button" class="plegar" aria-expanded="true" aria-controls="c3"><span>Ocultar</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 10.5 8 5.5l5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-<div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todos los actuadores</button><span id="textoParada" role="status"></span></div>
+<div id="barra3" class="barra3" hidden><button type="button" id="parar">Parar todo</button><button type="button" id="pausar" hidden>Pausar las reglas</button><span id="textoParada" role="status"></span></div>
+<p id="lleno" class="nota-aviso" role="status" hidden></p>
 <div id="c3" class="cuerpo">
 <p id="sinTarjetas" class="ayuda" hidden>No hay ninguna tarjeta. Marca en el inventario los elementos que quieres ver.</p>
 <div id="tarjetas"></div>
@@ -295,7 +308,7 @@ legend{padding:0 6px;font-weight:700}
 <li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
 <li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
-<li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas.</li>
+<li><strong>Guarda.</strong> «Descargar control» guarda tus tarjetas y reglas, y «Descargar datos» crea un archivo CSV con las medidas, en tres formatos.</li>
 </ol>
 <h3>Si algo falla</h3>
 <ul>
@@ -303,7 +316,9 @@ legend{padding:0 6px;font-weight:700}
 <li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
 <li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
 <li>Si un sensor aparece sin dato, revisa el cable, el conector y su código en el programa.</li>
-<li>«Parar todos los actuadores» detiene los motores y pone las reglas en pausa.</li>
+<li>«Parar todo» detiene los actuadores y pone las reglas en pausa. «Pausar las reglas» los deja como están.</li>
+<li>Las reglas guardadas esperan en pausa al conectar. Revísalas y pulsa «Activar las reglas».</li>
+<li>En un equipo compartido, usa «Empezar de cero» para borrar lo que dejó otro grupo.</li>
 </ul>
 </template>
 
@@ -332,7 +347,7 @@ legend{padding:0 6px;font-weight:700}
 
 <script>
 "use strict";
-const VERSION = "1.0.1";
+const VERSION = "1.1.0 en pruebas";
 
 /* =====================================================================
    1. CATÁLOGO DE IDENTIFICADORES
@@ -519,8 +534,22 @@ function describe(codigo) {
 /* =====================================================================
    2. ENLACES: todos ofrecen abrir(), pide(texto, espera) y cerrar()
    ===================================================================== */
-const pausa = ms => new Promise(r => setTimeout(r, ms));
+/* El navegador frena los temporizadores de una pestaña oculta, pero no los de un Worker: así se sigue midiendo. */
+const pausa = (() => {
+  const esperan = new Map(), normal = ms => new Promise(r => setTimeout(r, ms));
+  let obrero = null, n = 0;
+  try {
+    const url = URL.createObjectURL(new Blob(["onmessage = e => setTimeout(() => postMessage(e.data[0]), e.data[1])"], {type: "text/javascript"}));
+    obrero = new Worker(url);
+    const acaba = id => { const r = esperan.get(id); esperan.delete(id); r?.(); };
+    obrero.onmessage = e => acaba(e.data);
+    obrero.onerror = () => { obrero = null; for (const id of [...esperan.keys()]) acaba(id); };
+  } catch (e) { obrero = null; }
+  return ms => obrero ? new Promise(r => { esperan.set(++n, r); obrero.postMessage([n, ms]); }) : normal(ms);
+})();
 class ErrorPanel extends Error {}
+class ErrorCable extends ErrorPanel { constructor() { super("Se ha perdido la conexión USB."); } }
+const esLinux = () => /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent);
 
 class EnlaceRed {
   constructor(ip, clave) { this.ip = ip; this.clave = clave; this.espera = 6000; this.corte = new AbortController(); }
@@ -541,7 +570,7 @@ class EnlaceUsb {
   constructor(puerto) { this.puerto = puerto; this.bytes = []; this.recibido = []; this.espera = 3000; }
   async abrir() {
     try { await this.puerto.open({baudRate: 115200, bufferSize: 8192}); }
-    catch (e) { throw new ErrorPanel("No se puede abrir el puerto USB. Cierra el IDE de Arduino, mBlock o MakeCode y vuelve a intentarlo."); }
+    catch (e) { throw new ErrorPanel("No se puede abrir el puerto USB. Cierra el IDE de Arduino, mBlock o MakeCode y vuelve a intentarlo." + (esLinux() ? " En Ubuntu puede faltar el permiso: escribe en un terminal «sudo usermod -aG dialout $USER», cierra la sesión del equipo y vuelve a entrar." : "")); }
     this.lector = this.puerto.readable.getReader();
     this.escritor = this.puerto.writable.getWriter();
     this.leer();
@@ -559,14 +588,14 @@ class EnlaceUsb {
     this.roto = true;
   }
   async espeta(datos, busca, espera) {
-    if (this.roto) throw new ErrorPanel("Se ha perdido la conexión USB.");
+    if (this.roto) throw new ErrorCable();
     this.bytes = [];
     await this.escritor.write(datos);
     const limite = performance.now() + espera;
     while (performance.now() < limite) {
       const r = busca(this.bytes);
       if (r !== null) return r;
-      if (this.roto) throw new ErrorPanel("Se ha perdido la conexión USB.");
+      if (this.roto) throw new ErrorCable();
       await pausa(8);
     }
     throw new Error("La placa no contesta");
@@ -687,6 +716,11 @@ const est = {
   fase: "desconectado",      // desconectado | conectando | conectado
   sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
   enlace: null, placa: "", elementos: [], valores: {}, registros: [],
+  leido: 0,                  // hora de la última lectura correcta
+  conDato: {},               // hora del último dato de cada elemento
+  ritmo: -Infinity,          // comienzo de la última lectura del muestreo; las que adelanta un cambio a mano no se registran
+  simulado: false, sinBajar: false,       // ¿son medidas inventadas? ¿queda alguna sin descargar?
+  cable: null,               // placa cuyo cable USB se ha soltado, para volver a conectarla sola
   tarjetas: {},              // configuración de cada tarjeta, por código
   cartas: new Map(), claveTarjetas: "",   // tarjetas que están en pantalla
   ocultos: new Set(),        // códigos que el usuario ha decidido no mostrar
@@ -761,11 +795,23 @@ function analizaInventario(texto, placa) {
   return {elementos, avisos};
 }
 
+const CORTE = "Corte de comunicación";
+/* Un corte ocupa un sitio en el registro, sin valores: la gráfica se interrumpe y el CSV lo muestra. */
+function anotaCorte(t) {
+  const u = est.registros.at(-1);
+  if (u && !u.nota) { est.registros.push({t: Math.max(t, u.t + 1), v: {}, nota: CORTE}); recorta(); }
+}
+const lecturas = () => est.registros.reduce((n, r) => n + !r.nota, 0);
+const periodo = () => +$("muestreo").value * 1000;
+/* Medidas de una placa real que se perderían. */
+const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
+const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
+
 async function conectar(enlace, usb) {
-  const sesion = ++est.sesion, placa = $("placa").value;
+  const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
-  if (placa !== est.placa) { est.elementos = []; est.registros = []; $("s2").hidden = $("s3").hidden = true; }
-  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false});
+  if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
+  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
   mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
@@ -775,12 +821,27 @@ async function conectar(enlace, usb) {
     if (sesion !== est.sesion) return;
     const {elementos, avisos} = analizaInventario(texto, placa);
     if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
-    est.elementos = elementos; est.valores = {}; est.registros = [];
-    est.fase = "conectado";
+    const codigos = l => l.map(e => e.codigo).join();
+    const sigue = est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
+    if (!sigue && hayMedidas()) {
+      const que = await pregunta("Hay medidas sin descargar", ["Esta placa no tiene los mismos elementos que la anterior. Al conectarla se borran las medidas que hay."],
+        [["bajar", "Descargar las medidas y conectar"], ["borrar", "Borrar las medidas y conectar"], ["", "Cancelar"]]);
+      if (sesion !== est.sesion) return;
+      if (!que) { await desconectar("Conexión cancelada. Las medidas siguen aquí."); return; }
+      if (que === "bajar") bajaDatos("normal");
+    }
+    if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
+    else Object.assign(est, {registros: [], sinBajar: false});
+    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, leido: Date.now(), fase: "conectado"});
+    // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
+    const conReglas = actuadoresConReglas().length;
+    est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
     pintaEstado("conectado", `Conectado: ${NOMBRES[placa]}`);
-    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.` + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length ? "aviso" : "");
-    pintaInventario(); bloquea();
+    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+      + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
+      + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
+    pintaInventario(); bloquea(); pideDespierta();
     muestrea(sesion);
   } catch (e) {
     if (sesion !== est.sesion) return;
@@ -790,10 +851,12 @@ async function conectar(enlace, usb) {
       : "No se llega a la placa. Comprueba la dirección IP y que este equipo está en la misma WiFi. En un móvil o tablet, desactiva los datos móviles.", "mal");
   }
 }
+const textoReglas = n => `Hay reglas guardadas en ${n} ${n === 1 ? "actuador" : "actuadores"}. Revísalas y pulsa «Activar las reglas».`;
 
 async function muestrea(sesion) {
   while (sesion === est.sesion && est.fase === "conectado") {
-    const inicio = performance.now();
+    const inicio = performance.now(), toca = inicio - est.ritmo >= periodo() - 60;
+    if (toca) est.ritmo = inicio;
     const cambios = est.pendientes;
     est.pendientes = {}; est.enVuelo = cambios;
     try {
@@ -810,8 +873,9 @@ async function muestrea(sesion) {
       est.enVuelo = {};
       if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
       est.valores = leeValores(texto);
-      est.registros.push({t: Date.now(), v: est.valores});
-      recorta();
+      est.leido = Date.now();
+      for (const c in est.valores) if (est.valores[c] !== "") est.conDato[c] = est.leido;
+      if (toca) { est.registros.push({t: est.leido, v: est.valores}); est.sinBajar = true; recorta(); }
       if (est.fallos) { pintaEstado("conectado", `Conectado: ${NOMBRES[est.placa]}`); mensaje("La placa vuelve a contestar."); }
       est.fallos = 0;
       aplicaReglas(cambios);
@@ -820,12 +884,21 @@ async function muestrea(sesion) {
       if (sesion !== est.sesion) return;
       // Los cambios que no han llegado se envían de nuevo, salvo que ya haya otros más recientes.
       est.pendientes = {...cambios, ...est.pendientes}; est.enVuelo = {};
+      if (e instanceof ErrorCable) {
+        const placa = est.placa;
+        await desconectar("Se ha perdido la conexión USB. Las medidas siguen aquí. Vuelve a enchufar la placa y, si no se conecta sola, pulsa Conectar.", "mal");
+        est.cable = placa; return;
+      }
       if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
-      est.fallos++;
+      if (!est.fallos++) anotaCorte(Date.now() - Math.round(performance.now() - inicio));
+      pintaAntiguos();
       if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
     }
-    const resto = +$("muestreo").value * 1000 - (performance.now() - inicio);
+    const resto = periodo() - (performance.now() - est.ritmo);
     if (!est.prisa) await Promise.race([pausa(Math.max(50, resto)), new Promise(r => { est.suelta = r; })]);
+    // Al mover un deslizador hay muchos cambios seguidos: entre dos peticiones pasan al menos 150 ms.
+    const falta = 150 - (performance.now() - inicio);
+    if (est.prisa && falta > 0) await pausa(falta);
     est.prisa = false; est.suelta = null;
   }
 }
@@ -834,7 +907,7 @@ function recorta() {
   const max = numRegistros();
   if (est.registros.length > max) est.registros.splice(0, est.registros.length - max);
 }
-const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros").value) || 100));
+const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros").value) || 1000));
 
 async function desconectar(texto = "Desconectado de la placa.", clase = "") {
   est.sesion++;
@@ -842,9 +915,22 @@ async function desconectar(texto = "Desconectado de la placa.", clase = "") {
   const enlace = est.enlace; est.enlace = null;
   pintaEstado(clase === "mal" ? "fallo" : "", "Desconectado");
   mensaje(texto, clase);
-  bloquea();
+  if (est.elementos.length) $("s2").hidden = $("s3").hidden = false;
+  bloquea(); sueltaDespierta();
   if (enlace) await enlace.cerrar();
 }
+
+/* Con una placa real conectada, la pantalla no se apaga. El permiso se pierde al ocultar la página: se pide de nuevo al volver. */
+let despiertaPantalla = null;
+async function pideDespierta() {
+  if (est.fase !== "conectado" || est.simulado || despiertaPantalla || document.hidden || !navigator.wakeLock) return;
+  try {
+    const d = await navigator.wakeLock.request("screen");
+    if (est.fase !== "conectado") { d.release(); return; }
+    despiertaPantalla = d; d.addEventListener("release", () => { if (despiertaPantalla === d) despiertaPantalla = null; });
+  } catch (e) { /* sin batería suficiente, el equipo puede negarse */ }
+}
+function sueltaDespierta() { despiertaPantalla?.release(); despiertaPantalla = null; }
 
 /* =====================================================================
    4. PANTALLA
@@ -861,7 +947,7 @@ function bloquea() {
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
   $("todosPuertos").hidden = true;
   if (libre) adapta();
-  pintaParada(); pintaArchivos(); actualizaTarjetas();
+  pintaParada(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
 }
 
 function adapta() {
@@ -914,13 +1000,30 @@ function escribeValor(td, e, v) {
 
 function pintaValores() {
   for (const e of est.elementos) { const tr = est.filas.get(e.codigo); if (tr) escribeValor(tr.querySelector(".valor"), e, est.valores[e.codigo]); }
-  pintaPie(); pintaArchivos(); actualizaTarjetas();
+  pintaPie(); pintaArchivos(); pintaAntiguos(); actualizaTarjetas();
 }
 function pintaPie() {
   const n = est.elementos.filter(e => !est.ocultos.has(e.codigo)).length;
-  pintaTarjetas();
-  const r = est.registros.at(-1);
-  $("pie").textContent = `Se mostrarán ${n} de ${est.elementos.length} elementos. Registros guardados: ${est.registros.length} de ${numRegistros()}.` + (r ? ` Última lectura: ${new Date(r.t).toLocaleTimeString("es-ES")}.` : "");
+  pintaTarjetas(); pintaCapacidad();
+  const r = est.registros.findLast(r => !r.nota);
+  $("pie").textContent = `Se mostrarán ${n} de ${est.elementos.length} elementos. Registros guardados: ${lecturas()} de ${numRegistros()}.` + (r ? ` Última lectura: ${new Date(r.t).toLocaleTimeString("es-ES")}.` : "");
+}
+const duracion = s => s < 120 ? `${Math.round(s)} ${Math.round(s) === 1 ? "segundo" : "segundos"}` : s < 7200 ? `${Math.round(s / 60)} minutos` : `${(s / 3600).toLocaleString("es-ES", {maximumFractionDigits: 1})} horas`;
+/* Cuánto tiempo cabe en el registro, y un aviso antes de que se borren las primeras medidas. */
+function pintaCapacidad() {
+  const max = numRegistros(), n = est.registros.length;
+  $("duracion").textContent = `Con este muestreo, unos ${duracion(max * periodo() / 1000)}`;
+  const p = $("lleno"), ahora = est.fase === "conectado" && n >= max * .9;
+  const texto = !ahora ? "" : n >= max ? "El registro está lleno: cada medida nueva borra la más antigua. Descarga los datos o aumenta los registros que se guardan." : "El registro está casi lleno. Descarga los datos o aumenta los registros que se guardan.";
+  if (p.textContent !== texto) p.textContent = texto;
+  p.hidden = !texto;
+}
+/* Con dos fallos seguidos, o si pasan tres veces el muestreo, lo que se ve ya no es actual. */
+function pintaAntiguos() {
+  const viejo = est.fase === "conectado" && (est.fallos >= 2 || Date.now() - est.leido > Math.max(3000, 3 * periodo()));
+  $("tarjetas").classList.toggle("antiguo", viejo);
+  est.antiguo = viejo;
+  for (const carta of est.cartas.values()) pintaPieTarjeta(carta);
 }
 /* Ordena moviendo las filas que ya existen. Los elementos sin dato van siempre al final. */
 function ordena() {
@@ -962,10 +1065,29 @@ function marca(mostrar) {
   pintaPie(); guarda();
 }
 
+/* Pregunta en una ventana. Devuelve la clave del botón elegido, o "" si se cierra. */
+async function pregunta(titulo, parrafos, botones) {
+  const v = $("ventana");
+  if (v.open) await new Promise(r => { v.addEventListener("close", r, {once: true}); v.close(); });
+  v.innerHTML = `<h2 id="tv" tabindex="-1"></h2><div class="parrafos"></div><div class="botones"></div>`;
+  $("tv").textContent = titulo;
+  for (const x of parrafos) v.querySelector(".parrafos").append(Object.assign(document.createElement("p"), {textContent: x}));
+  return new Promise(r => {
+    let que = "";
+    for (const [clave, texto, clase = ""] of botones) {
+      const b = Object.assign(document.createElement("button"), {type: "button", textContent: texto, className: clase});
+      b.dataset.que = clave; b.onclick = () => { que = clave; v.close(); };
+      v.querySelector(".botones").append(b);
+    }
+    v.addEventListener("close", () => r(que), {once: true});
+    v.showModal(); $("tv").focus();
+  });
+}
+
 /* Los ajustes se recuerdan en este navegador. La clave no se guarda. */
 const ALMACEN = "panel-iot-escolar";
 function guarda() {
-  const d = {tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
+  const d = {version: 2, tarjetas: est.tarjetas, ocultos: [...est.ocultos], plegados: [...document.querySelectorAll(".plegar[aria-expanded=false]")].map(b => b.getAttribute("aria-controls"))};
   for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) d[id] = $(id).value;
   try { localStorage.setItem(ALMACEN, JSON.stringify(d)); } catch (e) {}
 }
@@ -973,6 +1095,8 @@ function recupera() {
   let d;
   try { d = JSON.parse(localStorage.getItem(ALMACEN)); } catch (e) {}
   if (!d || typeof d !== "object") return;
+  // Hasta la 1.0.1 se partía de 100 registros, que son pocos. Quien no lo cambió pasa a los de ahora.
+  if (!d.version && d.registros === "100") delete d.registros;
   for (const id of ["placa", "modo", "ip", "kit", "muestreo", "registros", "prefijo"]) if (typeof d[id] === "string" && d[id]) {
     const antes = $(id).value; $(id).value = d[id];
     if (!$(id).value) $(id).value = antes;
@@ -1126,7 +1250,8 @@ function editaNombre(carta) {
     if (foco) boton.focus();
   };
   caja.onblur = () => fin(true, false);
-  caja.onkeydown = ev => { if (ev.key === "Enter") fin(true, true); else if (ev.key === "Escape") fin(false, true); };
+  // Sin preventDefault, la misma pulsación llegaría al botón, que acaba de recibir el foco, y lo abriría otra vez.
+  caja.onkeydown = ev => { if (ev.key !== "Enter" && ev.key !== "Escape") return; ev.preventDefault(); fin(ev.key === "Enter", true); };
 }
 
 /* Crea o quita tarjetas según los elementos marcados en el inventario. */
@@ -1155,6 +1280,7 @@ function dibuja(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo];
   if (est.registros.length) escribeValor(carta.valor, e, v); else carta.valor.textContent = "…";
   ({icono: e.tipo === "A" ? vistaActuador : vistaIcono, medidor: vistaMedidor, grafica: vistaGrafica, historial: vistaHistorial})[t.vista](carta, v);
+  pintaPieTarjeta(carta);
   if (e.tipo === "A") { pintaMando(carta); return; }
   const activas = t.alertas.filter(a => compara(v, a.op, a.valor)), firma = JSON.stringify(activas);
   if (firma === carta.avisos) return;   // solo se toca si cambia
@@ -1166,6 +1292,15 @@ function dibuja(carta) {
     p.lastChild.textContent = a.texto || DE_ALERTA[a.icono][0];
     return p;
   }) : [Object.assign(document.createElement("p"), {className: "nada", textContent: "Ninguna alerta activa"})]));
+}
+/* Encima del valor: si es actual, de cuándo es o si hay un cambio en camino. */
+function pintaPieTarjeta({e, raiz}) {
+  const c = e.codigo, hace = t => `hace ${duracion(Math.max(1, (Date.now() - t) / 1000))}`, v = est.valores[c];
+  const callado = est.fase === "conectado" && e.tipo === "S" && v === "" && est.conDato[c];
+  const texto = Object.hasOwn(est.pendientes, c) || Object.hasOwn(est.enVuelo, c) ? "Valor actual · enviando un cambio"
+    : callado ? `El último dato llegó ${hace(est.conDato[c])}` : est.antiguo && est.registros.length ? `Dato de ${hace(est.leido)}` : "Valor actual";
+  const s = raiz.querySelector(".t-pie span");
+  if (s.textContent !== texto) s.textContent = texto;
 }
 const vacia = (carta, texto) => { carta.vista.innerHTML = '<div class="vacia"></div>'; carta.vista.firstChild.textContent = texto; };
 const fija = (carta, clase, html) => { if (!carta.vista.firstElementChild?.classList.contains(clase)) carta.vista.innerHTML = html; };
@@ -1220,7 +1355,9 @@ function resume(pts, max = 220) {
     const tramo = pts.slice(i, i + paso), con = tramo.filter(p => p.y !== null);
     if (!con.length) { r.push(tramo[0]); continue; }
     const lo = con.reduce((a, p) => p.y < a.y ? p : a), hi = con.reduce((a, p) => p.y > a.y ? p : a);
-    r.push(...(lo === hi ? [lo] : lo.t < hi.t ? [lo, hi] : [hi, lo]));
+    // Un corte dentro del tramo también se conserva.
+    const hueco = tramo.find(p => p.y === null), elegidos = [...new Set([lo, hi, ...(hueco ? [hueco] : [])])];
+    r.push(...elegidos.sort((a, b) => a.t - b.t));
   }
   if (r.at(-1) !== pts.at(-1)) r.push(pts.at(-1));
   return r;
@@ -1249,7 +1386,7 @@ function vistaGrafica(carta) {
     if (p.y === null) { corte = true; continue; }
     const x = X(p.t).toFixed(1), y = Y(p.y).toFixed(1);
     if (dig && !corte && previo === p.y && p.t !== t1) continue;
-    d += corte ? `M${x} ${y}` : dig ? `H${x}V${y}` : `L${x} ${y}`;
+    d += corte ? `M${x} ${y}h0` : dig ? `H${x}V${y}` : `L${x} ${y}`;
     corte = false; previo = p.y;
   }
   const umbrales = dig ? [] : [...new Set(ajustes(e.codigo).alertas.map(a => numero(a.valor)))].filter(u => u !== null && u >= y0 && u <= y1);
@@ -1293,7 +1430,8 @@ function vistaHistorial(carta) {
   fija(carta, "t-hist", '<div class="t-hist" tabindex="0" role="region" aria-label="Últimos valores"><table><tbody></tbody></table></div>');
   carta.vista.querySelector("tbody").replaceChildren(...est.registros.slice(-50).reverse().map(r => {
     const tr = document.createElement("tr"), a = tr.insertCell(), b = tr.insertCell();
-    a.textContent = hora(r.t); escribeValor(b, carta.e, r.v[carta.e.codigo]);
+    a.textContent = hora(r.t);
+    if (r.nota) b.textContent = "corte"; else escribeValor(b, carta.e, r.v[carta.e.codigo]);
     return tr;
   }));
 }
@@ -1419,12 +1557,17 @@ function evalua(reglas, valores) {
   const cada = reglas.map(r => { const v = valores[r.sensor]; return v === undefined || v === "" ? null : compara(v, r.op, r.valor); });
   return {cada, falta: cada.includes(null), cumple: cada.reduce((a, c, i) => i === 0 ? c : reglas[i].union === "O" ? a || c : a && c, true)};
 }
+/* ¿Tiene la regla todos los datos que necesita? También los del sensor que se envía. */
+const faltaDato = (r, envio, valores) => r.falta || (envio?.tipo === "sensor" && (valores[envio.sensor] ?? "") === "");
 /* Memoria de las reglas de un actuador: cómo está cada condición y desde qué lectura. null = sin dato.
-   La usarán las reglas con histéresis y con tiempo. */
-function recuerda(previa, r, t) {
+   callado: lecturas seguidas sin algún dato y desde cuándo. Las reglas con histéresis y con tiempo usarán el resto. */
+function recuerda(previa, r, t, falta = r.falta) {
   const sigue = (antes, cumple) => antes && antes.cumple === cumple ? antes : {cumple, desde: t};
-  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c)), total: sigue(previa?.total, r.falta ? null : r.cumple)};
+  return {cada: r.cada.map((c, i) => sigue(previa?.cada[i], c)), total: sigue(previa?.total, r.falta ? null : r.cumple),
+    callado: falta ? {veces: (previa?.callado?.veces || 0) + 1, desde: previa?.callado?.desde ?? t} : null};
 }
+/* Una lectura suelta sin dato no para nada: hacen falta tres seguidas y 5 segundos. */
+const sensorPerdido = (m, t) => !!m?.callado && m.callado.veces >= 3 && t - m.callado.desde >= 5000;
 
 /* =====================================================================
    7. ACTUADORES: ENVÍOS, TARJETAS Y VENTANA DE REGLAS
@@ -1453,15 +1596,19 @@ function aplicaReglas(cambios) {
     else if ("dnc".includes(e.clase) && est.eco[c] !== undefined && est.eco[c] !== v) { est.eco[c] = undefined; delete est.mando[c]; }
     if (est.parado || est.ocultos.has(c) || t.modo !== "reglas" || !t.si) continue;
     const r = evalua(t.reglas, est.valores);
-    est.memoria[c] = recuerda(est.memoria[c], r, est.registros.at(-1).t);
-    if (r.falta) continue;
+    const envio = r.cumple ? t.si : t.no, falta = faltaDato(r, r.falta ? null : envio, est.valores);
+    est.memoria[c] = recuerda(est.memoria[c], r, est.leido, falta);
+    // Sin el dato del sensor no se decide nada, pero un motor o una bomba no se quedan en marcha.
+    if (falta) { if (sensorPerdido(est.memoria[c], est.leido) && PARAN.includes(e.abr) && est.mando[c] !== "0") manda(c, "0"); continue; }
     // Un sonido suena una vez: al dejar de cumplirse la regla se olvida, para que vuelva a sonar.
     if (!r.cumple && !t.no && SONIDOS.includes(e.abr)) delete est.mando[c];
-    const envio = r.cumple ? t.si : t.no, valor = envio && calculaEnvio(e, envio, est.valores);
+    const valor = envio && calculaEnvio(e, envio, est.valores);
     if (valor !== null && valor !== est.mando[c]) manda(c, valor);
   }
 }
 
+/* Se paran solos si falla el sensor de su regla. Los LED, los servos y las pantallas se quedan como están. */
+const PARAN = ["MOTO", "MENC", "BOMB", "RELE", "ZACT", "ZPAS", "TONO", "ATON", "REPR", "ADIG", "AANA"];
 /* Los servos, los volúmenes y las pantallas se quedan como están: ponerlos a cero movería o borraría algo. */
 const PARADA_NO = ["SERV", "VOLU", "AVOL", "DISP", "MICO"];
 const valorParada = e => PARADA_NO.includes(e.abr) || e.clase === "t" ? null : e.clase === "c" ? "000000" : e.abr === "QLED" ? "negro" : e.clase === "o" ? "" : "0";
@@ -1479,13 +1626,15 @@ function paraOculto(codigo) {
   const valor = valorParada(e);
   if (valor !== null && (est.valores[codigo] !== valor || Object.hasOwn(est.enVuelo, codigo))) { manda(codigo, valor); despierta(); }
 }
+/* Dos botones: uno pausa las reglas y deja los actuadores como están; el otro los para y también pausa las reglas. */
 function pintaParada() {
-  const b = $("parar"), hay = actuadores().length > 0;
+  const hay = actuadores().length > 0, n = est.fase === "conectado" ? actuadoresConReglas().length : 0;
   $("barra3").hidden = !hay;
-  b.disabled = est.fase !== "conectado";
-  b.classList.toggle("reanuda", est.parado);
-  b.textContent = est.parado ? "Reanudar las reglas" : "Parar todos los actuadores";
-  $("textoParada").textContent = est.parado ? "Las reglas están en pausa." : "";
+  $("parar").disabled = est.fase !== "conectado";
+  $("pausar").hidden = !est.parado && !n;
+  $("pausar").textContent = est.parado ? "Activar las reglas" : "Pausar las reglas";
+  const texto = est.parado ? "Las reglas están en pausa." : "";
+  if ($("textoParada").textContent !== texto) $("textoParada").textContent = texto;
 }
 
 /* Al desconectar, los motores y las bombas no deben quedarse en marcha. */
@@ -1579,9 +1728,9 @@ function creaMando(carta) {
   for (const b of caja.querySelectorAll("[data-modo]")) b.onclick = () => {
     const t = ajustes(c);
     if (b.dataset.modo === "reglas" && !t.si) { abreReglas(carta); return; }
-    t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta);
+    t.modo = b.dataset.modo; olvida(c); guarda(); dibuja(carta); pintaParada();
   };
-  const envia = v => { manda(c, normaliza(e, v)); dibuja(carta); }, k = carta.control;
+  const envia = v => { manda(c, normaliza(e, v)); despierta(); dibuja(carta); }, k = carta.control;
   if (e.clase === "d") {
     k.innerHTML = '<label class="interruptor"><input type="checkbox" role="switch"><span></span></label>';
     const i = k.querySelector("input"), s = k.querySelector("span");
@@ -1617,17 +1766,18 @@ const textoEnvio = (e, x) => x.tipo === "fijo" ? textoValor(e, normaliza(e, x.va
 function pintaMando(carta) {
   const {e} = carta, t = ajustes(e.codigo), v = est.valores[e.codigo], auto = t.modo === "reglas";
   const espera = Object.hasOwn(est.pendientes, e.codigo) || Object.hasOwn(est.enVuelo, e.codigo);
-  carta.raiz.querySelector(".t-pie span").textContent = espera ? "Valor actual · enviando un cambio" : "Valor actual";
   carta.mando.disabled = est.fase !== "conectado";
   for (const b of carta.mando.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === t.modo));
   carta.control.hidden = auto; carta.frase.hidden = !auto;
   if (!auto) { if (!espera && v !== undefined) carta.sincroniza(v); return; }
   const r = evalua(t.reglas, est.valores), vivo = est.fase === "conectado" && !est.parado;
-  const firma = JSON.stringify([t, r, vivo, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
+  const perdido = vivo && PARAN.includes(e.abr) && sensorPerdido(est.memoria[e.codigo], est.leido);
+  const firma = JSON.stringify([t, r, vivo, perdido, est.parado, t.reglas.map(x => nombreDe(describe(x.sensor)))]);
   if (firma === carta.firmaFrase) return;
   carta.firmaFrase = firma;
   const p = (clase, texto) => Object.assign(document.createElement("p"), {className: clase, textContent: texto}), partes = [];
   if (est.parado) partes.push(p("pausa", "En pausa"));
+  if (perdido) partes.push(p("pausa", "Parado: el sensor no da dato"));
   if (!t.reglas.length) partes.push(p("", "Siempre:"));
   t.reglas.forEach((x, i) => {
     const d = document.createElement("div"), tres = t.reglas.length === 3;
@@ -1749,7 +1899,7 @@ function abreReglas(carta) {
       const p = v.querySelector(".error"); p.textContent = x.message; p.hidden = false; x.campo.focus(); return;
     }
     olvida(e.codigo); delete est.pendientes[e.codigo];
-    rotula(carta); dibuja(carta); guarda(); v.close();
+    rotula(carta); dibuja(carta); guarda(); pintaParada(); v.close();
   };
   v.querySelector("[data-cierra]").onclick = () => v.close();
   v.showModal();
@@ -1774,24 +1924,74 @@ function nombreArchivo(que, extension) {
   return `${que}-${placa}-${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}-${dos(f.getHours())}${dos(f.getMinutes())}.${extension}`;
 }
 
+const sinFormula = v => { const t = String(v); return /^[=+\-@\t\r]/.test(t) && numero(t) === null ? "'" + t : t; };
+const entreComillas = (t, separador) => t.includes(separador) || /["\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 /* Punto y coma y coma decimal: así lo abre bien un Excel en español. */
 function celda(e, v) {
   if (v === undefined || v === "") return "";
   if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v)).replace(".", ",");
   // Sin la almohadilla, Excel convertiría un color como 001E10 en un número.
   if (e.clase === "c") return "#" + v;
-  let t = String(v);
-  if (/^[=+\-@\t\r]/.test(t) && numero(t) === null) t = "'" + t;   // que no se tome por una fórmula
-  return /[;"\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  return entreComillas(sinFormula(v), ";");
 }
-function creaCsv() {
-  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos;
+/* Tres formatos. El normal no puede cambiar: lo lee el visualizador de la situación de aprendizaje 5.
+   «nombres» lleva el código al final de cada título y «tecnico» usa coma, punto decimal y fecha ISO: así se podrán volver a abrir. */
+const FORMATOS_CSV = {
+  normal: ["Hoja de cálculo, con códigos", "El de siempre. Punto y coma, coma decimal y el código de cada elemento."],
+  nombres: ["Hoja de cálculo, con nombres", "Igual, con el nombre de cada tarjeta, su unidad y una columna de notas."],
+  tecnico: ["Técnico, para programas", "Coma, punto decimal, fecha ISO 8601, segundos desde el inicio y notas."]
+};
+function creaCsv(formato = "normal") {
+  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos, reg = est.registros;
+  const tecnico = formato === "tecnico", notas = formato !== "normal";
   // Las décimas solo se escriben si hay más de una lectura por segundo.
-  const decimas = est.registros.some((r, i) => i && r.t - est.registros[i - 1].t < 950);
-  const fecha = t => { const f = new Date(t); return `${dos(f.getDate())}/${dos(f.getMonth() + 1)}/${f.getFullYear()} ${dos(f.getHours())}:${dos(f.getMinutes())}:${dos(f.getSeconds())}${decimas ? "," + Math.floor(f.getMilliseconds() / 100) : ""}`; };
-  const filas = [["Fecha y hora", ...columnas.map(e => e.codigo)].join(";")];
-  for (const r of est.registros) filas.push([fecha(r.t), ...columnas.map(e => celda(e, r.v[e.codigo]))].join(";"));
-  return MARCA_ORDEN + filas.join("\r\n") + "\r\n";
+  const decimas = reg.some((r, i) => i && !r.nota && !reg[i - 1].nota && r.t - reg[i - 1].t < 950);
+  const dia = f => [dos(f.getDate()), dos(f.getMonth() + 1), f.getFullYear()], hms = f => `${dos(f.getHours())}:${dos(f.getMinutes())}:${dos(f.getSeconds())}`, decima = f => Math.floor(f.getMilliseconds() / 100);
+  const fecha = t => { const f = new Date(t); return `${dia(f).join("/")} ${hms(f)}${decimas ? "," + decima(f) : ""}`; };
+  const iso = t => { const f = new Date(t), z = -f.getTimezoneOffset(), a = Math.abs(z); return `${dia(f).reverse().join("-")}T${hms(f)}${decimas ? "." + decima(f) : ""}${z < 0 ? "-" : "+"}${dos(Math.floor(a / 60))}:${dos(a % 60)}`; };
+  const escribe = (e, v) => {
+    if (!tecnico) return celda(e, v);
+    if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v));
+    return entreComillas(e.clase === "c" && v ? "#" + v : sinFormula(v ?? ""), ",");
+  };
+  const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${e.unidad ? ` (${e.unidad})` : ""} · ${e.codigo}`), ";") : e.codigo;
+  const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
+  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
+  return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
+}
+function bajaDatos(formato) {
+  descarga(nombreArchivo("datos" + {normal: "", nombres: "-nombres", tecnico: "-tecnico"}[formato], "csv"), creaCsv(formato), "text/csv;charset=utf-8");
+  est.sinBajar = false;
+}
+const bajaControl = () => descarga(nombreArchivo("control", "json"), JSON.stringify(creaControl(), null, 1), "application/json");
+
+/* Ventana para elegir el formato de los datos. */
+function abreDatos() {
+  const v = $("ventana");
+  v.innerHTML = `<form><h2 id="tv">Descargar datos</h2><div class="formatos">${Object.entries(FORMATOS_CSV).map(([k, [n, d]], i) => `<label><input type="radio" name="formato" value="${k}"${i ? "" : " checked"}><span><b>${n}</b><span class="ayuda">${d}</span></span></label>`).join("")}</div><div class="botones"><button class="principal">Descargar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
+  v.querySelector("form").onsubmit = ev => { ev.preventDefault(); bajaDatos(v.querySelector(":checked").value); v.close(); };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* Para equipos compartidos: borra lo que dejó otro grupo. */
+async function empiezaDeCero() {
+  const datos = lecturas() > 0, control = est.elementos.length > 0;
+  const que = await pregunta("Empezar de cero", ["«Borrar todo» quita de este equipo los nombres, los colores, las alertas, las reglas y las medidas, y desconecta la placa. No se puede deshacer.", "Antes puedes guardar lo que quieras conservar."],
+    [...(datos ? [["datos", "Descargar datos"]] : []), ...(control ? [["control", "Descargar control"]] : []), ...(datos ? [["medidas", "Borrar solo las medidas"]] : []), ["todo", "Borrar todo", "peligro"], ["", "Cancelar"]]);
+  if (que === "datos") { bajaDatos("normal"); return empiezaDeCero(); }
+  if (que === "control") { bajaControl(); return empiezaDeCero(); }
+  if (que === "medidas") {
+    Object.assign(est, {registros: [], sinBajar: false});
+    if (est.fase !== "conectado") est.valores = {};
+    pintaValores(); mensaje("Medidas borradas.");
+  }
+  if (que === "todo") {
+    await despide();
+    est.sinBajar = false;
+    try { localStorage.removeItem(ALMACEN); } catch (e) {}
+    location.reload();
+  }
 }
 
 function creaControl() {
@@ -1815,6 +2015,7 @@ function leeControl(texto) {
 }
 function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
+  if (est.fase === "desconectado" && est.placa && est.placa !== d.placa && hayMedidas()) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y hay medidas de ${NOMBRES[est.placa]} sin descargar. Descarga antes los datos.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
   olvida(); est.pendientes = {};
@@ -1827,10 +2028,13 @@ function aplicaControl(d) {
     if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; est.registros = []; est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
   }
   recorta();
+  // Como al conectar: las reglas del archivo esperan a que alguien las active.
+  const conReglas = est.fase === "conectado" ? actuadoresConReglas().length : 0;
+  if (est.fase === "conectado") est.parado = conReglas > 0;
   if (est.elementos.length) { pintaInventario(); if (est.registros.length) pintaValores(); }
   bloquea(); guarda();
   const faltan = est.elementos.length ? d.elementos.filter(([c, ver]) => ver && !est.elementos.some(e => e.codigo === c)).map(([c]) => c) : [];
-  mensaje(`Control cargado para ${NOMBRES[d.placa]}.` + (faltan.length ? ` La placa conectada no tiene: ${faltan.join(", ")}.` : est.elementos.length ? "" : " Se aplicará al conectar la placa."), faltan.length ? "aviso" : "");
+  mensaje(`Control cargado para ${NOMBRES[d.placa]}.` + (faltan.length ? ` La placa conectada no tiene: ${faltan.join(", ")}.` : est.elementos.length ? "" : " Se aplicará al conectar la placa.") + (conReglas ? ` ${textoReglas(conReglas)}` : ""), faltan.length || conReglas ? "aviso" : "");
 }
 function pintaArchivos() {
   $("bajarDatos").disabled = !est.registros.length;
@@ -1867,8 +2071,9 @@ $("conectar").onclick = () => {
 };
 $("todosPuertos").onclick = () => conectarUsb(true);
 $("desconectar").onclick = despide;
-$("bajarDatos").onclick = () => descarga(nombreArchivo("datos", "csv"), creaCsv(), "text/csv;charset=utf-8");
-$("bajarControl").onclick = () => descarga(nombreArchivo("control", "json"), JSON.stringify(creaControl(), null, 1), "application/json");
+$("bajarDatos").onclick = abreDatos;
+$("bajarControl").onclick = bajaControl;
+$("deCero").onclick = empiezaDeCero;
 $("cargarControl").onclick = () => $("archivo").click();
 $("archivo").onchange = async () => {
   const f = $("archivo").files[0];
@@ -1882,14 +2087,16 @@ $("archivo").onchange = async () => {
     mensaje(e.message, "mal");
   }
 };
-$("parar").onclick = () => {
-  if (est.parado) { est.parado = false; olvida(); despierta(); }
-  else { para(actuadores()); est.parado = actuadores().some(e => ajustes(e.codigo).modo === "reglas" && !est.ocultos.has(e.codigo)); }
+$("parar").onclick = () => { est.parado = est.parado || actuadoresConReglas().length > 0; para(actuadores()); pintaParada(); actualizaTarjetas(); };
+$("pausar").onclick = () => {
+  est.parado = !est.parado;
+  if (!est.parado) { olvida(); despierta(); }
   pintaParada(); actualizaTarjetas();
 };
 $("placa").onchange = $("modo").onchange = $("kit").onchange = () => { adapta(); guarda(); };
-$("muestreo").onchange = $("ip").onchange = $("prefijo").onchange = guarda;
-$("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); if (est.elementos.length) pintaPie(); guarda(); };
+$("ip").onchange = $("prefijo").onchange = guarda;
+$("muestreo").onchange = () => { pintaCapacidad(); guarda(); };
+$("registros").onchange = () => { $("registros").value = numRegistros(); recorta(); pintaCapacidad(); if (est.elementos.length) pintaPie(); guarda(); };
 $("filtros").onclick = e => { if (e.target.dataset.f !== undefined) { est.filtro = e.target.dataset.f; filtra(); } };
 $("marcar").onclick = () => marca(true);
 $("desmarcar").onclick = () => marca(false);
@@ -1942,6 +2149,17 @@ $("buscar").onclick = async () => {
 /* La gráfica se dibuja a la medida de la tarjeta. */
 let anchoPrevio = innerWidth;
 addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; actualizaTarjetas(); } });
+
+/* El aviso de datos antiguos cuenta los segundos aunque la placa calle. */
+setInterval(() => { if (est.fase === "conectado") pintaAntiguos(); }, 1000);
+addEventListener("visibilitychange", () => { if (!document.hidden) pideDespierta(); });
+addEventListener("beforeunload", ev => { if (hayMedidas()) ev.preventDefault(); });
+/* Si se soltó el cable y se vuelve a enchufar la misma placa, se conecta sola. */
+navigator.serial?.addEventListener("connect", ev => {
+  const placa = est.cable, puerto = ev.target;
+  if (!placa || est.fase !== "desconectado" || $("placa").value !== placa || $("modo").value !== "usb" || !puerto.getInfo || !FABRICANTE[placa].includes(puerto.getInfo().usbVendorId)) return;
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+});
 
 /* Inicio */
 $("version").textContent = "v" + VERSION;
