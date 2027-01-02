@@ -4,7 +4,6 @@
 
 - Conexión por Bluetooth con las tres placas, desde Chrome o Edge. Arduino y micro:bit necesitan un programa 1.1 con Bluetooth; CyberPi, el suyo de siempre. Solo el Arduino pide la clave.
 - Si el Bluetooth se corta, la página intenta volver a conectar sola y conserva las medidas.
-- micro:bit 1.1.1: el altavoz ya no usa la función de MakeCode que reinicia la placa (error 070) con Bluetooth. Hay que volver a cargar el programa. La tira de 30 LED debe usarse por USB, porque puede causar el mismo reinicio.
 - Dos niveles. El básico funciona como la 1.1; el avanzado añade lo marcado aquí con (A). Lo avanzado que ya se esté usando se ve en los dos.
 - Las reglas y las alertas comparan con un intervalo: «entre» y «fuera de». La página avisa si se usa «igual a» con un sensor que da decimales.
 - Cada regla muestra el valor medido, y la tarjeta, la hora del último cambio.
@@ -17,6 +16,13 @@
 - Simulador: cuatro escenarios (huerto, aula, invernadero y robot) en los que el actuador cambia lo que mide el sensor.
 - «Reproducir un archivo de datos» repite un CSV, con pausa, paso a paso y hasta 10 veces más rápido, para comparar reglas con las mismas medidas. Lee los tres formatos.
 - Los archivos de control pasan a la versión 2. Se abren los de la 1.0 y la 1.1, pero la 1.1 no abre los de la 1.2 y lo avisa.
+
+## 1.1.1 (enero de 2027)
+
+Solo cambian los programas de micro:bit. Para actualizar, vuelve a cargar el `.hex` en la placa, o sustituye `panel-iot.ts` en tu proyecto de MakeCode. La página, Arduino y CyberPi siguen en la 1.1.0.
+
+- El altavoz ya no reinicia la placa (error 070) cuando el programa usa Bluetooth.
+- La tira de 30 LED debe usarse con un programa sin Bluetooth, porque puede causar el mismo reinicio.
 
 ## 1.1.0 (enero de 2027)
 
