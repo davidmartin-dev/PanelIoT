@@ -25,7 +25,8 @@ pre{min-height:120px;margin:0;padding:14px;border:1px solid #cbd7da;border-radiu
 <p>Mide si una placa contesta bien por Bluetooth. No cambia nada de PanelIoT.</p>
 <label>Placa<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="M">micro:bit v2</option><option value="C">CyberPi</option></select></label>
 <label>Clave, solo para Arduino<input id="clave" value="1234" maxlength="20" autocomplete="off"></label>
-<div class="fila"><button id="conecta" class="principal">1. Conectar</button><button id="enciende" disabled>2. Encender</button><button id="apaga" disabled>Apagar</button><button id="mide" disabled>3. Medir 200 lecturas</button><button id="corta" disabled>Desconectar</button></div>
+<div class="fila"><button id="conecta" class="principal">1. Conectar</button><button id="enciende" disabled>2. Encender</button><button id="apaga" disabled>Apagar</button><button id="mide" disabled>3. Medir 200 lecturas</button><button type="button" id="compara" disabled>Comparar formas de enviar (CyberPi)</button>
+<button id="corta" disabled>Desconectar</button></div>
 <p id="estado" role="status">Elige la placa y pulsa Conectar.</p>
 <h2>Resultados</h2>
 <p>Prueba las placas que quieras, una detrás de otra. Al final, copia todo el texto.</p>
@@ -46,11 +47,12 @@ const apunta = t => { $("salida").textContent += t + "\n"; };
 function botones(libres) {
   const si = !!enlace && libres;
   for (const id of ["enciende", "apaga", "mide", "corta"]) $(id).disabled = !si;
+  $("compara").disabled = !si || enlace.placa !== "C";
   $("conecta").disabled = $("placa").disabled = !!enlace || !libres;
 }
 
 class EnlaceBle {
-  constructor(aparato, placa) { this.aparato = aparato; this.placa = placa; this.bytes = []; this.n = 0; }
+  constructor(aparato, placa) { this.aparato = aparato; this.placa = placa; this.bytes = []; this.n = 0; this.trozo = 20; this.espera = true; }
   async abrir() {
     const gatt = await this.aparato.gatt.connect();
     const s = await gatt.getPrimaryService(this.placa === "C" ? MAKEBLOCK : UART), lista = await s.getCharacteristics();
@@ -64,9 +66,9 @@ class EnlaceBle {
     await this.entra.startNotifications();
   }
   async escribe(datos) {
-    for (let i = 0; i < datos.length; i += 20) {
-      const trozo = datos.slice(i, i + 20);
-      if (this.sale.properties.write) await this.sale.writeValueWithResponse(trozo); else await this.sale.writeValueWithoutResponse(trozo);
+    for (let i = 0; i < datos.length; i += this.trozo) {
+      const trozo = datos.slice(i, i + this.trozo);
+      if (this.sale.properties.write && (this.espera || !this.sale.properties.writeWithoutResponse)) await this.sale.writeValueWithResponse(trozo); else await this.sale.writeValueWithoutResponse(trozo);
     }
   }
   async pide(orden, espera = 4000) {
@@ -156,6 +158,28 @@ $("mide").onclick = async () => {
   apunta(tiempos.length ? `Lecturas: ${tiempos.length} bien y ${malas} mal, de ${letras} letras. Mitad por debajo de ${q(.5)} ms, 95 % por debajo de ${q(.95)} ms, peor ${q(1)} ms. Total: ${Math.round((performance.now() - inicio) / 1000)} s.` : "Ninguna lectura ha llegado bien.");
   for (const [m, n] of Object.entries(fallos)) apunta(`  ${n} veces: ${m}`);
   if (enlace === e) { estado("Medida terminada. Ahora apaga la placa para ver si se detecta el corte."); botones(true); }
+};
+/* CyberPi: qué tamaño de trozo y qué forma de escribir contesta antes. Se para si una forma falla tres veces. */
+$("compara").onclick = async () => {
+  const e = enlace, corta = "datos", larga = "datos?" + ["CLEDT1=000000", "CLEDT1=000010"].join("&").padEnd(150, "&X=1");
+  botones(false);
+  apunta(`Comparación. Escritura: ${Object.keys(Object.getPrototypeOf(e.sale.properties)).filter(k => e.sale.properties[k] === true).join(", ")}`);
+  for (const espera of [true, false]) for (const trozo of [20, 64, 128, 180]) {
+    if (enlace !== e || !espera && !e.sale.properties.writeWithoutResponse) continue;
+    e.trozo = trozo; e.espera = espera;
+    for (const [n, orden] of [["corta", corta], ["larga", larga]]) {
+      const t = []; let mal = 0, error = "";
+      for (let i = 0; i < 15 && mal < 3 && enlace === e; i++) {
+        const a = performance.now();
+        try { await e.pide(orden, 3000); t.push(performance.now() - a); } catch (x) { mal++; error = x.message; }
+      }
+      t.sort((a, b) => a - b);
+      apunta(`  ${trozo} letras, ${espera ? "con" : "sin"} confirmación, orden ${n}: ${t.length ? Math.round(t[t.length >> 1]) + " ms" : "nada"}, ${mal} fallos${error ? " (" + error + ")" : ""}`);
+      estado(`Comparando: ${trozo} letras, ${espera ? "con" : "sin"} confirmación…`);
+    }
+  }
+  e.trozo = 20; e.espera = true;
+  if (enlace === e) { estado("Comparación terminada. Copia los resultados."); botones(true); }
 };
 $("corta").onclick = () => { enlace.pedido = true; enlace.aparato.gatt.disconnect(); };
 $("copia").onclick = async () => {

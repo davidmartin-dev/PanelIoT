@@ -18,9 +18,9 @@
 <div id="c1" class="cuerpo">
 <div class="campos" id="campos">
 <label>Microcontrolador<select id="placa"><option value="A">Arduino UNO R4 WiFi</option><option value="C">CyberPi</option><option value="M">micro:bit v2</option></select></label>
-<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="sim">Simulador, sin placa</option></select></label>
+<label>Tipo de conexión<select id="modo"><option value="red">Red (WiFi)</option><option value="usb">USB</option><option value="ble">Bluetooth</option><option value="sim">Simulador, sin placa</option></select></label>
 <label data-solo="red">Dirección IP<input id="ip" inputmode="decimal" autocomplete="off" placeholder="192.168.4.20"></label>
-<label data-solo="red">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
+<label data-solo="clave">Clave de seguridad<input id="clave" maxlength="20" autocomplete="off" placeholder="De 0 a 20 caracteres"></label>
 <label data-solo="kit">Kit simulado<select id="kit"><option value="b">mBot2</option><option value="d">mBuild AI &amp; IoT Scientist</option></select></label>
 <label>Tiempo de muestreo<select id="muestreo"></select></label>
 <label>Registros que se guardan<input id="registros" type="number" min="10" max="5000" step="10" value="1000"><span id="duracion" class="ayuda"></span></label>
@@ -89,7 +89,7 @@
 <h3>Ayuda rápida</h3>
 <ol>
 <li><strong>Prepara la placa.</strong> Carga en ella un programa de PanelIoT. Los programas y las guías están en GitHub.</li>
-<li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa.</li>
+<li><strong>Conecta.</strong> Elige la placa y la conexión. Por WiFi, escribe la dirección IP y la clave. Por USB, usa Chrome o Edge en un ordenador y cierra antes el programa con el que cargaste la placa. Por Bluetooth, pulsa Conectar y elige tu placa en la lista.</li>
 <li><strong>Revisa el inventario.</strong> Marca los elementos que quieres ver como tarjetas.</li>
 <li><strong>Personaliza las tarjetas.</strong> Pulsa el nombre para cambiarlo. Elige el color y la vista, y añade alertas a los sensores.</li>
 <li><strong>Maneja los actuadores.</strong> Prueba primero en Manual. Después crea reglas, como «si la luz es menor que 200, enciende el LED».</li>
@@ -99,6 +99,7 @@
 <ul>
 <li>Sin placa, elige «Simulador» para probar la página.</li>
 <li>Si no conecta por WiFi, comprueba que este equipo está en la misma red que la placa. En un móvil o una tableta, desactiva los datos móviles.</li>
+<li>Por Bluetooth, cada placa admite una sola página, y su programa tiene que llevarlo. En Ubuntu, Chrome pide activar <code>chrome://flags/#enable-experimental-web-platform-features</code>; es más cómodo el USB.</li>
 <li>El CyberPi por USB tarda unos 15 segundos en contestar, porque se reinicia al conectar.</li>
 <li>Si un sensor aparece sin dato, revisa el cable, el conector y su código en el programa.</li>
 <li>«Parar todo» detiene los actuadores y pone las reglas en pausa. «Pausar las reglas» los deja como están.</li>
@@ -112,7 +113,7 @@
 <p><strong>Finalidad.</strong> PanelIoT es una herramienta educativa y gratuita. No está pensada para controlar instalaciones reales, máquinas peligrosas ni sistemas de seguridad, de alarma o de salud.</p>
 <p><strong>Uso en el aula.</strong> El alumnado debe usarla con la supervisión de una persona adulta. Conecta los módulos con la placa apagada, respeta los límites eléctricos de cada kit y no conectes nada a la red eléctrica. Ten cuidado con los motores, las bombas de agua y los sensores de llama y gas.</p>
 <p><strong>Datos.</strong> La página no envía datos a internet ni usa cookies o estadísticas. Se comunica solo con la placa que elijas. Las tarjetas, las reglas y los ajustes se guardan en este navegador; la clave de la placa, no. Los archivos que descargas quedan en tu equipo. No escribas datos personales en los nombres ni en los mensajes.</p>
-<p><strong>Seguridad de la red.</strong> La conexión por WiFi no va cifrada y la clave es una protección sencilla. Usa una red de clase y no emplees contraseñas que uses en otros sitios.</p>
+<p><strong>Seguridad de la red.</strong> La conexión por WiFi no va cifrada y la clave es una protección sencilla. Por Bluetooth, solo el Arduino pide la clave: cualquiera que esté cerca puede conectarse a las otras dos placas mientras estén libres. Usa una red de clase y no emplees contraseñas que uses en otros sitios.</p>
 <p><strong>Medidas.</strong> Los valores son orientativos. Dependen del sensor, del montaje y de su calibración.</p>
 <p><strong>Sin garantía.</strong> El programa se ofrece tal cual, según la licencia MIT. El autor no responde de los daños que cause su uso, en la medida en que lo permita la ley.</p>
 <p><strong>Marcas.</strong> Arduino, micro:bit, MakeCode, Makeblock, mBlock, CyberPi, mBot2 y mBuild pertenecen a sus propietarios. PanelIoT es un proyecto independiente, sin relación con ellos.</p>

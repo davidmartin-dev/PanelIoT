@@ -21,14 +21,16 @@ function bloquea() {
 
 function adapta() {
   const placa = $("placa").value;
-  const red = $("modo").querySelector("[value=red]"), usb = $("modo").querySelector("[value=usb]");
+  const red = $("modo").querySelector("[value=red]"), usb = $("modo").querySelector("[value=usb]"), ble = $("modo").querySelector("[value=ble]");
   red.disabled = placa === "M";
   usb.disabled = !("serial" in navigator);
   usb.textContent = usb.disabled ? "USB (no disponible en este navegador)" : "USB";
-  if ($("modo").selectedOptions[0].disabled) $("modo").value = placa === "M" && !usb.disabled ? "usb" : placa === "M" ? "sim" : "red";
+  ble.disabled = !navigator.bluetooth;
+  ble.textContent = ble.disabled ? "Bluetooth (no disponible en este navegador)" : "Bluetooth";
+  if ($("modo").selectedOptions[0].disabled) $("modo").value = placa !== "M" ? "red" : !usb.disabled ? "usb" : !ble.disabled ? "ble" : "sim";
   const modo = $("modo").value;
   document.querySelectorAll("[data-solo]").forEach(e => {
-    e.hidden = e.dataset.solo === "red" ? modo !== "red" : !(modo === "sim" && placa === "C");
+    e.hidden = !{red: modo === "red", clave: modo === "red" || modo === "ble" && placa === "A", kit: modo === "sim" && placa === "C"}[e.dataset.solo];
   });
 }
 

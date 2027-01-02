@@ -10,23 +10,40 @@ async function conectarUsb(todos) {
   } catch (e) {
     mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos."
       + (/Android/.test(navigator.userAgent) ? " En una tableta o un móvil, el USB necesita Android 17 o posterior y que el aparato lo permita. Si no, usa la WiFi." : ""), "aviso");
-    $("todosPuertos").hidden = false;
+    $("todosPuertos").textContent = "Ver todos los puertos USB"; $("todosPuertos").hidden = false;
     return;
   }
-  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), "usb");
+}
+async function conectarBluetooth(todos) {
+  const placa = $("placa").value;
+  let aparato;
+  try { aparato = await navigator.bluetooth.requestDevice({...(todos ? {acceptAllDevices: true} : {filters: BUSCA_BLUETOOTH[placa]}), optionalServices: [SERVICIO_UART, SERVICIO_MAKEBLOCK]}); }
+  catch (e) {
+    const hay = await navigator.bluetooth.getAvailability?.().catch(() => true);
+    mensaje(hay === false ? "El Bluetooth de este equipo está apagado o no existe. Actívalo y vuelve a pulsar Conectar."
+      : "No se ha elegido ninguna placa. Si no aparece en la lista, comprueba que su programa lleva Bluetooth y que no está conectada a otra página, o mira todos los aparatos.", "aviso");
+    $("todosPuertos").textContent = "Ver todos los aparatos Bluetooth"; $("todosPuertos").hidden = hay === false;
+    return;
+  }
+  if (est.fase !== "desconectado") return;
+  // El CyberPi tarda cerca de un segundo en contestar por Bluetooth.
+  if (placa === "C" && +$("muestreo").value < 2) { $("muestreo").value = 2; pintaCapacidad(); guarda(); }
+  conectar(creaBluetooth(aparato, placa, $("clave").value), "ble");
 }
 $("conectar").onclick = () => {
   guarda();
   const modo = $("modo").value;
-  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value), false);
+  if (modo === "sim") conectar(new EnlaceSimulado($("placa").value, $("kit").value));
   else if (modo === "usb") conectarUsb(false);
+  else if (modo === "ble") conectarBluetooth(false);
   else {
     const ip = $("ip").value.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
     if (!/^[\w.-]+(:\d+)?$/.test(ip)) { mensaje("Escribe la dirección IP de la placa.", "mal"); $("ip").focus(); return; }
-    conectar(new EnlaceRed(ip, $("clave").value), false);
+    conectar(new EnlaceRed(ip, $("clave").value));
   }
 };
-$("todosPuertos").onclick = () => conectarUsb(true);
+$("todosPuertos").onclick = () => $("modo").value === "ble" ? conectarBluetooth(true) : conectarUsb(true);
 $("desconectar").onclick = despide;
 $("bajarDatos").onclick = abreDatos;
 $("bajarControl").onclick = bajaControl;
@@ -116,7 +133,7 @@ addEventListener("beforeunload", ev => { if (hayMedidas()) ev.preventDefault(); 
 navigator.serial?.addEventListener("connect", ev => {
   const placa = est.cable, puerto = ev.target;
   if (!placa || est.fase !== "desconectado" || $("placa").value !== placa || $("modo").value !== "usb" || !puerto.getInfo || !FABRICANTE[placa].includes(puerto.getInfo().usbVendorId)) return;
-  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), true);
+  conectar(placa === "C" ? new EnlaceCyberPi(puerto) : new EnlaceUsb(puerto), "usb");
 });
 
 /* Inicio */

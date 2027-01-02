@@ -61,6 +61,44 @@ test("CyberPi: la trama enviada y la recibida tienen el formato de Makeblock", a
   await e.cerrar();
 });
 
+/* Un aparato Bluetooth de mentira. contesta(todo lo recibido) devuelve los trozos del aviso, o nada si falta texto. */
+function aparato(contesta, {uuids = ["6e400002", "6e400003"], conRespuesta = true} = {}) {
+  const oyentes = {}, trozos = []; let llega, junto = [];
+  const escribe = async d => { trozos.push(d.length); junto.push(...d); const r = contesta(new Uint8Array(junto)); if (r) { junto = []; for (const x of r) { const b = typeof x === "string" ? bytes(x) : x; llega({target: {value: new DataView(b.buffer, b.byteOffset, b.byteLength)}}); } } };
+  const sale = {uuid: uuids[0], properties: {write: conRespuesta, writeWithoutResponse: true}, writeValueWithResponse: escribe, writeValueWithoutResponse: escribe};
+  const entra = {uuid: uuids[1], properties: {notify: true}, addEventListener: (_, f) => { llega = f; }, removeEventListener() {}, startNotifications: async () => {}};
+  const a = {trozos, pedido: null, addEventListener: (n, f) => { oyentes[n] = f; }, removeEventListener: n => { delete oyentes[n]; }, cae() { a.gatt.connected = false; oyentes.gattserverdisconnected?.(); },
+    gatt: {connected: false, connect: async () => { a.gatt.connected = true; return {getPrimaryService: async s => { a.pedido = s; return {getCharacteristics: async () => [entra, sale]}; }}; }, disconnect() { a.gatt.connected = false; }}};
+  return a;
+}
+test("Bluetooth: Arduino recibe la clave y trozos de 20 letras; la respuesta llega partida", async () => {
+  const ordenes = [], a = aparato(d => { const t = new TextDecoder().decode(d); if (!t.endsWith("\n")) return null; ordenes.push(t); return t.startsWith("info") ? ["NOMBRE=Grupo%203,VERS", "ION=1.1.0\n"] : ["ATEMP1=21.5,ALEDM1", "=1\n"]; });
+  const e = p.creaBluetooth(a, "A", "a&b"); await e.abrir();
+  ok.match(a.pedido, /^6e400001/);
+  ok.equal(await e.pide("datos?ALEDM1=1", 300), "ATEMP1=21.5,ALEDM1=1");
+  ok.equal(await e.pide("datos", 300), "ATEMP1=21.5,ALEDM1=1");
+  ok.equal(await e.pide("info", 300), "NOMBRE=Grupo%203,VERSION=1.1.0");
+  ok.deepEqual(ordenes, ["datos?clave=a%26b&ALEDM1=1\n", "datos?clave=a%26b\n", "info\n"]);
+  ok.ok(a.trozos.every(n => n <= 20));
+  await e.cerrar(); ok.equal(a.gatt.connected, false);
+});
+test("Bluetooth: micro:bit no lleva clave, y un corte se avisa al momento", async () => {
+  const ordenes = [], a = aparato(d => { ordenes.push(new TextDecoder().decode(d)); return ordenes.length > 1 ? [] : ["MBOTA1=0\n"]; }, {conRespuesta: false});
+  const e = p.creaBluetooth(a, "M", "1234"); await e.abrir();
+  ok.equal(await e.pide("datos", 300), "MBOTA1=0"); ok.deepEqual(ordenes, ["datos\n"]);
+  setTimeout(a.cae, 30);
+  await ok.rejects(e.pide("datos", 2000), /Se ha perdido la conexión Bluetooth/);
+});
+test("Bluetooth: CyberPi usa las mismas tramas que por USB", async () => {
+  const a = aparato(d => d.at(-1) === 0xF4 && d.length === 10 + (d[8] | d[9] << 8) + 2 ? [tramaCyberPi(d[6] | d[7] << 8, '{"ret":"CBATE1=80"}').slice(0, 20), tramaCyberPi(d[6] | d[7] << 8, '{"ret":"CBATE1=80"}').slice(20)] : null, {uuids: ["0000ffe3", "0000ffe2"]});
+  const e = p.creaBluetooth(a, "C", "1234"); await e.abrir();
+  ok.equal(a.pedido, 0xffe1); ok.equal(await e.pide("datos", 300), "CBATE1=80"); ok.equal(await e.pide("datos", 300), "CBATE1=80");
+});
+test("Bluetooth: otro aparato da un aviso que se entiende", async () => {
+  const a = aparato(() => null); a.gatt.connect = async () => ({getPrimaryService: async () => { throw Object.assign(new Error("No Services"), {name: "NotFoundError"}); }});
+  await ok.rejects(p.creaBluetooth(a, "A", "").abrir(), /no tiene el panel por Bluetooth/);
+});
+
 test("WiFi: la clave y los cambios van en la dirección", async () => {
   let url;
   const q = carga({fetch: async u => { url = u; return {text: async () => " ALEDM1=1\n"}; }});
