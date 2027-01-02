@@ -2,7 +2,29 @@
 
 ## 1.1.0 (en preparación)
 
-- El código de la página está dividido en archivos, en `src/`. `panel-iot.html` sigue siendo un único archivo y funciona igual que en la 1.0.1.
+Conexión y seguridad:
+
+- Las reglas guardadas esperan en pausa al conectar y al cargar un control, hasta que se pulsa «Activar las reglas».
+- Si el sensor de una regla deja de dar datos durante tres lecturas y 5 segundos, se paran los motores, las bombas, los relés, los zumbadores y los genéricos. La regla sigue cuando vuelve el dato.
+- «Parar todo» y «Pausar las reglas» son ahora dos botones.
+- Los cambios a mano se envían al momento, sin esperar al muestreo.
+- «Empezar de cero» borra las medidas o todo lo guardado en el equipo.
+- Si se suelta el cable USB, la placa se vuelve a conectar sola al enchufarla, cuando el navegador recuerda el permiso.
+- En Linux, el error del puerto USB explica cómo conseguir el permiso.
+- Al cambiar el nombre de una tarjeta, Intro ya no vuelve a abrir el recuadro.
+
+Medidas:
+
+- Las tarjetas se atenúan y dicen de cuándo es el dato si la placa deja de contestar.
+- Los cortes de comunicación quedan anotados y se ven en la gráfica, el historial y el CSV.
+- Al reconectar la misma placa se conservan las medidas. Antes de borrar medidas sin descargar, la página pregunta.
+- Se guardan 1000 registros en lugar de 100. La página dice cuánto tiempo caben y avisa antes de llenarse.
+- «Descargar datos» ofrece tres formatos. El de siempre no cambia.
+- La página sigue midiendo cuando está oculta, y la pantalla no se apaga con una placa conectada.
+
+Por dentro:
+
+- El código de la página está dividido en archivos, en `src/`. `panel-iot.html` sigue siendo un único archivo.
 - Pruebas automáticas de las reglas, las respuestas de las placas, los archivos y la página completa.
 - Prueba de Bluetooth para las tres placas, aparte de la página.
 

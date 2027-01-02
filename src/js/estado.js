@@ -6,6 +6,11 @@ const est = {
   fase: "desconectado",      // desconectado | conectando | conectado
   sesion: 0,                 // cambia en cada conexión: anula lo que quede pendiente de la anterior
   enlace: null, placa: "", elementos: [], valores: {}, registros: [],
+  leido: 0,                  // hora de la última lectura correcta
+  conDato: {},               // hora del último dato de cada elemento
+  ritmo: -Infinity,          // comienzo de la última lectura del muestreo; las que adelanta un cambio a mano no se registran
+  simulado: false, sinBajar: false,       // ¿son medidas inventadas? ¿queda alguna sin descargar?
+  cable: null,               // placa cuyo cable USB se ha soltado, para volver a conectarla sola
   tarjetas: {},              // configuración de cada tarjeta, por código
   cartas: new Map(), claveTarjetas: "",   // tarjetas que están en pantalla
   ocultos: new Set(),        // códigos que el usuario ha decidido no mostrar
@@ -80,11 +85,23 @@ function analizaInventario(texto, placa) {
   return {elementos, avisos};
 }
 
+const CORTE = "Corte de comunicación";
+/* Un corte ocupa un sitio en el registro, sin valores: la gráfica se interrumpe y el CSV lo muestra. */
+function anotaCorte(t) {
+  const u = est.registros.at(-1);
+  if (u && !u.nota) { est.registros.push({t: Math.max(t, u.t + 1), v: {}, nota: CORTE}); recorta(); }
+}
+const lecturas = () => est.registros.reduce((n, r) => n + !r.nota, 0);
+const periodo = () => +$("muestreo").value * 1000;
+/* Medidas de una placa real que se perderían. */
+const hayMedidas = () => est.sinBajar && !est.simulado && est.registros.length > 0;
+const actuadoresConReglas = () => actuadores().filter(e => ajustes(e.codigo).modo === "reglas" && ajustes(e.codigo).si && !est.ocultos.has(e.codigo));
+
 async function conectar(enlace, usb) {
-  const sesion = ++est.sesion, placa = $("placa").value;
+  const sesion = ++est.sesion, placa = $("placa").value, simulado = enlace instanceof EnlaceSimulado;
   // El inventario de otra placa no debe quedar a la vista mientras se conecta esta.
-  if (placa !== est.placa) { est.elementos = []; est.registros = []; $("s2").hidden = $("s3").hidden = true; }
-  Object.assign(est, {enlace, placa, fase: "conectando", fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false});
+  if (placa !== est.placa) $("s2").hidden = $("s3").hidden = true;
+  Object.assign(est, {enlace, fase: "conectando", cable: null, fallos: 0, pendientes: {}, enVuelo: {}, mando: {}, eco: {}, memoria: {}, parado: false, prisa: false, ritmo: -Infinity});
   pintaEstado("conectando", "Conectando…");
   mensaje(usb ? "Esperando a que la placa arranque. Puede tardar unos 15 segundos." : "Pidiendo el inventario a la placa…");
   bloquea();
@@ -94,12 +111,27 @@ async function conectar(enlace, usb) {
     if (sesion !== est.sesion) return;
     const {elementos, avisos} = analizaInventario(texto, placa);
     if (!elementos.length) throw new ErrorPanel("La placa ha contestado, pero su inventario no contiene ningún código válido.");
-    est.elementos = elementos; est.valores = {}; est.registros = [];
-    est.fase = "conectado";
+    const codigos = l => l.map(e => e.codigo).join();
+    const sigue = est.registros.length > 0 && placa === est.placa && simulado === est.simulado && codigos(elementos) === codigos(est.elementos);
+    if (!sigue && hayMedidas()) {
+      const que = await pregunta("Hay medidas sin descargar", ["Esta placa no tiene los mismos elementos que la anterior. Al conectarla se borran las medidas que hay."],
+        [["bajar", "Descargar las medidas y conectar"], ["borrar", "Borrar las medidas y conectar"], ["", "Cancelar"]]);
+      if (sesion !== est.sesion) return;
+      if (!que) { await desconectar("Conexión cancelada. Las medidas siguen aquí."); return; }
+      if (que === "bajar") bajaDatos("normal");
+    }
+    if (sigue) anotaCorte(Math.min(Date.now(), est.registros.at(-1).t + periodo()));
+    else Object.assign(est, {registros: [], sinBajar: false});
+    Object.assign(est, {placa, simulado, elementos, valores: {}, conDato: {}, leido: Date.now(), fase: "conectado"});
+    // Las reglas guardadas pueden ser de otro grupo o de otro día: no actúan hasta que alguien las active.
+    const conReglas = actuadoresConReglas().length;
+    est.parado = conReglas > 0;
     const s = elementos.filter(e => e.tipo === "S").length;
     pintaEstado("conectado", `Conectado: ${NOMBRES[placa]}`);
-    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.` + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length ? "aviso" : "");
-    pintaInventario(); bloquea();
+    mensaje(`Inventario recibido: ${s} ${s === 1 ? "sensor" : "sensores"} y ${elementos.length - s} ${elementos.length - s === 1 ? "actuador" : "actuadores"}.`
+      + (sigue ? ` Se conservan las medidas anteriores: ${lecturas()}.` : "") + (conReglas ? ` ${textoReglas(conReglas)}` : "")
+      + (avisos.length ? ` Atención: ${avisos.join("; ")}.` : ""), avisos.length || conReglas ? "aviso" : "");
+    pintaInventario(); bloquea(); pideDespierta();
     muestrea(sesion);
   } catch (e) {
     if (sesion !== est.sesion) return;
@@ -109,10 +141,12 @@ async function conectar(enlace, usb) {
       : "No se llega a la placa. Comprueba la dirección IP y que este equipo está en la misma WiFi. En un móvil o tablet, desactiva los datos móviles.", "mal");
   }
 }
+const textoReglas = n => `Hay reglas guardadas en ${n} ${n === 1 ? "actuador" : "actuadores"}. Revísalas y pulsa «Activar las reglas».`;
 
 async function muestrea(sesion) {
   while (sesion === est.sesion && est.fase === "conectado") {
-    const inicio = performance.now();
+    const inicio = performance.now(), toca = inicio - est.ritmo >= periodo() - 60;
+    if (toca) est.ritmo = inicio;
     const cambios = est.pendientes;
     est.pendientes = {}; est.enVuelo = cambios;
     try {
@@ -129,8 +163,9 @@ async function muestrea(sesion) {
       est.enVuelo = {};
       if (rechazo) mensaje(`La placa ha rechazado el cambio de ${rechazo}. Revisa su programa.`, "aviso");
       est.valores = leeValores(texto);
-      est.registros.push({t: Date.now(), v: est.valores});
-      recorta();
+      est.leido = Date.now();
+      for (const c in est.valores) if (est.valores[c] !== "") est.conDato[c] = est.leido;
+      if (toca) { est.registros.push({t: est.leido, v: est.valores}); est.sinBajar = true; recorta(); }
       if (est.fallos) { pintaEstado("conectado", `Conectado: ${NOMBRES[est.placa]}`); mensaje("La placa vuelve a contestar."); }
       est.fallos = 0;
       aplicaReglas(cambios);
@@ -139,12 +174,21 @@ async function muestrea(sesion) {
       if (sesion !== est.sesion) return;
       // Los cambios que no han llegado se envían de nuevo, salvo que ya haya otros más recientes.
       est.pendientes = {...cambios, ...est.pendientes}; est.enVuelo = {};
+      if (e instanceof ErrorCable) {
+        const placa = est.placa;
+        await desconectar("Se ha perdido la conexión USB. Las medidas siguen aquí. Vuelve a enchufar la placa y, si no se conecta sola, pulsa Conectar.", "mal");
+        est.cable = placa; return;
+      }
       if (e instanceof ErrorPanel) { await desconectar(e.message, "mal"); return; }
-      est.fallos++;
+      if (!est.fallos++) anotaCorte(Date.now() - Math.round(performance.now() - inicio));
+      pintaAntiguos();
       if (est.fallos === 3) { pintaEstado("fallo", "La placa no contesta"); mensaje("La placa ha dejado de contestar. La página sigue intentándolo.", "aviso"); }
     }
-    const resto = +$("muestreo").value * 1000 - (performance.now() - inicio);
+    const resto = periodo() - (performance.now() - est.ritmo);
     if (!est.prisa) await Promise.race([pausa(Math.max(50, resto)), new Promise(r => { est.suelta = r; })]);
+    // Al mover un deslizador hay muchos cambios seguidos: entre dos peticiones pasan al menos 150 ms.
+    const falta = 150 - (performance.now() - inicio);
+    if (est.prisa && falta > 0) await pausa(falta);
     est.prisa = false; est.suelta = null;
   }
 }
@@ -153,7 +197,7 @@ function recorta() {
   const max = numRegistros();
   if (est.registros.length > max) est.registros.splice(0, est.registros.length - max);
 }
-const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros").value) || 100));
+const numRegistros = () => Math.min(5000, Math.max(10, Math.round(+$("registros").value) || 1000));
 
 async function desconectar(texto = "Desconectado de la placa.", clase = "") {
   est.sesion++;
@@ -161,7 +205,20 @@ async function desconectar(texto = "Desconectado de la placa.", clase = "") {
   const enlace = est.enlace; est.enlace = null;
   pintaEstado(clase === "mal" ? "fallo" : "", "Desconectado");
   mensaje(texto, clase);
-  bloquea();
+  if (est.elementos.length) $("s2").hidden = $("s3").hidden = false;
+  bloquea(); sueltaDespierta();
   if (enlace) await enlace.cerrar();
 }
+
+/* Con una placa real conectada, la pantalla no se apaga. El permiso se pierde al ocultar la página: se pide de nuevo al volver. */
+let despiertaPantalla = null;
+async function pideDespierta() {
+  if (est.fase !== "conectado" || est.simulado || despiertaPantalla || document.hidden || !navigator.wakeLock) return;
+  try {
+    const d = await navigator.wakeLock.request("screen");
+    if (est.fase !== "conectado") { d.release(); return; }
+    despiertaPantalla = d; d.addEventListener("release", () => { if (despiertaPantalla === d) despiertaPantalla = null; });
+  } catch (e) { /* sin batería suficiente, el equipo puede negarse */ }
+}
+function sueltaDespierta() { despiertaPantalla?.release(); despiertaPantalla = null; }
 

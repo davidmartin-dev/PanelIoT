@@ -17,24 +17,74 @@ function nombreArchivo(que, extension) {
   return `${que}-${placa}-${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}-${dos(f.getHours())}${dos(f.getMinutes())}.${extension}`;
 }
 
+const sinFormula = v => { const t = String(v); return /^[=+\-@\t\r]/.test(t) && numero(t) === null ? "'" + t : t; };
+const entreComillas = (t, separador) => t.includes(separador) || /["\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 /* Punto y coma y coma decimal: así lo abre bien un Excel en español. */
 function celda(e, v) {
   if (v === undefined || v === "") return "";
   if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v)).replace(".", ",");
   // Sin la almohadilla, Excel convertiría un color como 001E10 en un número.
   if (e.clase === "c") return "#" + v;
-  let t = String(v);
-  if (/^[=+\-@\t\r]/.test(t) && numero(t) === null) t = "'" + t;   // que no se tome por una fórmula
-  return /[;"\r\n]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  return entreComillas(sinFormula(v), ";");
 }
-function creaCsv() {
-  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos;
+/* Tres formatos. El normal no puede cambiar: lo lee el visualizador de la situación de aprendizaje 5.
+   «nombres» lleva el código al final de cada título y «tecnico» usa coma, punto decimal y fecha ISO: así se podrán volver a abrir. */
+const FORMATOS_CSV = {
+  normal: ["Hoja de cálculo, con códigos", "El de siempre. Punto y coma, coma decimal y el código de cada elemento."],
+  nombres: ["Hoja de cálculo, con nombres", "Igual, con el nombre de cada tarjeta, su unidad y una columna de notas."],
+  tecnico: ["Técnico, para programas", "Coma, punto decimal, fecha ISO 8601, segundos desde el inicio y notas."]
+};
+function creaCsv(formato = "normal") {
+  const visibles = est.elementos.filter(e => !est.ocultos.has(e.codigo)), columnas = visibles.length ? visibles : est.elementos, reg = est.registros;
+  const tecnico = formato === "tecnico", notas = formato !== "normal";
   // Las décimas solo se escriben si hay más de una lectura por segundo.
-  const decimas = est.registros.some((r, i) => i && r.t - est.registros[i - 1].t < 950);
-  const fecha = t => { const f = new Date(t); return `${dos(f.getDate())}/${dos(f.getMonth() + 1)}/${f.getFullYear()} ${dos(f.getHours())}:${dos(f.getMinutes())}:${dos(f.getSeconds())}${decimas ? "," + Math.floor(f.getMilliseconds() / 100) : ""}`; };
-  const filas = [["Fecha y hora", ...columnas.map(e => e.codigo)].join(";")];
-  for (const r of est.registros) filas.push([fecha(r.t), ...columnas.map(e => celda(e, r.v[e.codigo]))].join(";"));
-  return MARCA_ORDEN + filas.join("\r\n") + "\r\n";
+  const decimas = reg.some((r, i) => i && !r.nota && !reg[i - 1].nota && r.t - reg[i - 1].t < 950);
+  const dia = f => [dos(f.getDate()), dos(f.getMonth() + 1), f.getFullYear()], hms = f => `${dos(f.getHours())}:${dos(f.getMinutes())}:${dos(f.getSeconds())}`, decima = f => Math.floor(f.getMilliseconds() / 100);
+  const fecha = t => { const f = new Date(t); return `${dia(f).join("/")} ${hms(f)}${decimas ? "," + decima(f) : ""}`; };
+  const iso = t => { const f = new Date(t), z = -f.getTimezoneOffset(), a = Math.abs(z); return `${dia(f).reverse().join("-")}T${hms(f)}${decimas ? "." + decima(f) : ""}${z < 0 ? "-" : "+"}${dos(Math.floor(a / 60))}:${dos(a % 60)}`; };
+  const escribe = (e, v) => {
+    if (!tecnico) return celda(e, v);
+    if ((e.clase === "n" || e.clase === "d") && numero(v) !== null) return String(numero(v));
+    return entreComillas(e.clase === "c" && v ? "#" + v : sinFormula(v ?? ""), ",");
+  };
+  const titulo = e => formato === "nombres" ? entreComillas(sinFormula(`${nombreDe(e)}${e.unidad ? ` (${e.unidad})` : ""} · ${e.codigo}`), ";") : e.codigo;
+  const filas = [[...(tecnico ? ["fecha", "segundos"] : ["Fecha y hora"]), ...columnas.map(titulo), ...(notas ? [tecnico ? "nota" : "Notas"] : [])]];
+  for (const r of reg) filas.push([...(tecnico ? [iso(r.t), String(Math.round((r.t - reg[0].t) / 100) / 10)] : [fecha(r.t)]), ...columnas.map(e => escribe(e, r.v[e.codigo])), ...(notas ? [r.nota || ""] : [])]);
+  return (tecnico ? "" : MARCA_ORDEN) + filas.map(f => f.join(tecnico ? "," : ";")).join("\r\n") + "\r\n";
+}
+function bajaDatos(formato) {
+  descarga(nombreArchivo("datos" + {normal: "", nombres: "-nombres", tecnico: "-tecnico"}[formato], "csv"), creaCsv(formato), "text/csv;charset=utf-8");
+  est.sinBajar = false;
+}
+const bajaControl = () => descarga(nombreArchivo("control", "json"), JSON.stringify(creaControl(), null, 1), "application/json");
+
+/* Ventana para elegir el formato de los datos. */
+function abreDatos() {
+  const v = $("ventana");
+  v.innerHTML = `<form><h2 id="tv">Descargar datos</h2><div class="formatos">${Object.entries(FORMATOS_CSV).map(([k, [n, d]], i) => `<label><input type="radio" name="formato" value="${k}"${i ? "" : " checked"}><span><b>${n}</b><span class="ayuda">${d}</span></span></label>`).join("")}</div><div class="botones"><button class="principal">Descargar</button><button type="button" data-cierra>Cancelar</button></div></form>`;
+  v.querySelector("form").onsubmit = ev => { ev.preventDefault(); bajaDatos(v.querySelector(":checked").value); v.close(); };
+  v.querySelector("[data-cierra]").onclick = () => v.close();
+  v.showModal();
+}
+
+/* Para equipos compartidos: borra lo que dejó otro grupo. */
+async function empiezaDeCero() {
+  const datos = lecturas() > 0, control = est.elementos.length > 0;
+  const que = await pregunta("Empezar de cero", ["«Borrar todo» quita de este equipo los nombres, los colores, las alertas, las reglas y las medidas, y desconecta la placa. No se puede deshacer.", "Antes puedes guardar lo que quieras conservar."],
+    [...(datos ? [["datos", "Descargar datos"]] : []), ...(control ? [["control", "Descargar control"]] : []), ...(datos ? [["medidas", "Borrar solo las medidas"]] : []), ["todo", "Borrar todo", "peligro"], ["", "Cancelar"]]);
+  if (que === "datos") { bajaDatos("normal"); return empiezaDeCero(); }
+  if (que === "control") { bajaControl(); return empiezaDeCero(); }
+  if (que === "medidas") {
+    Object.assign(est, {registros: [], sinBajar: false});
+    if (est.fase !== "conectado") est.valores = {};
+    pintaValores(); mensaje("Medidas borradas.");
+  }
+  if (que === "todo") {
+    await despide();
+    est.sinBajar = false;
+    try { localStorage.removeItem(ALMACEN); } catch (e) {}
+    location.reload();
+  }
 }
 
 function creaControl() {
@@ -58,6 +108,7 @@ function leeControl(texto) {
 }
 function aplicaControl(d) {
   if (est.fase !== "desconectado" && d.placa !== est.placa) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y ahora está conectado ${NOMBRES[est.placa]}.`);
+  if (est.fase === "desconectado" && est.placa && est.placa !== d.placa && hayMedidas()) throw new ErrorPanel(`Este control es para ${NOMBRES[d.placa]} y hay medidas de ${NOMBRES[est.placa]} sin descargar. Descarga antes los datos.`);
   const otra = c => c[0] !== d.placa;
   est.tarjetas = {...Object.fromEntries(Object.entries(est.tarjetas).filter(([c]) => otra(c))), ...Object.fromEntries(d.tarjetas)};
   olvida(); est.pendientes = {};
@@ -70,10 +121,13 @@ function aplicaControl(d) {
     if (est.placa !== d.placa) { est.placa = d.placa; est.elementos = []; est.registros = []; est.cartas = new Map(); est.claveTarjetas = ""; $("s2").hidden = $("s3").hidden = true; }
   }
   recorta();
+  // Como al conectar: las reglas del archivo esperan a que alguien las active.
+  const conReglas = est.fase === "conectado" ? actuadoresConReglas().length : 0;
+  if (est.fase === "conectado") est.parado = conReglas > 0;
   if (est.elementos.length) { pintaInventario(); if (est.registros.length) pintaValores(); }
   bloquea(); guarda();
   const faltan = est.elementos.length ? d.elementos.filter(([c, ver]) => ver && !est.elementos.some(e => e.codigo === c)).map(([c]) => c) : [];
-  mensaje(`Control cargado para ${NOMBRES[d.placa]}.` + (faltan.length ? ` La placa conectada no tiene: ${faltan.join(", ")}.` : est.elementos.length ? "" : " Se aplicará al conectar la placa."), faltan.length ? "aviso" : "");
+  mensaje(`Control cargado para ${NOMBRES[d.placa]}.` + (faltan.length ? ` La placa conectada no tiene: ${faltan.join(", ")}.` : est.elementos.length ? "" : " Se aplicará al conectar la placa.") + (conReglas ? ` ${textoReglas(conReglas)}` : ""), faltan.length || conReglas ? "aviso" : "");
 }
 function pintaArchivos() {
   $("bajarDatos").disabled = !est.registros.length;

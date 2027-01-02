@@ -26,13 +26,23 @@ test("sin el dato de un sensor, la regla queda en duda", () => {
   ok.equal(r.falta, true);
 });
 
+test("un sensor está perdido tras tres lecturas sin dato y 5 segundos", () => {
+  const reglas = [regla("ATEMP1", ">", "25")];
+  let m;
+  const pasa = (t, temp) => { const r = p.evalua(reglas, {ATEMP1: temp}); m = p.recuerda(m, r, t, p.faltaDato(r, null, {})); return p.sensorPerdido(m, t); };
+  ok.deepEqual([pasa(0, ""), pasa(500, ""), pasa(1000, ""), pasa(4500, ""), pasa(5000, "")], [false, false, false, false, true]);
+  ok.equal(pasa(6000, "20"), false);
+  ok.deepEqual([pasa(20000, ""), pasa(30000, ""), pasa(40000, "")], [false, false, true]);
+  ok.equal(p.faltaDato(p.evalua([], {}), {tipo: "sensor", sensor: "APOTE1"}, {APOTE1: ""}), true, "también cuenta el sensor que se envía");
+});
+
 test("la memoria guarda desde cuándo se cumple cada condición", () => {
   const reglas = [regla("ATEMP1", ">", "25"), regla("APULS1", "==", "1", "O")];
   let m;
   const lee = (t, temp, puls) => plano(m = p.recuerda(m, p.evalua(reglas, {ATEMP1: temp, APULS1: puls}), t));
-  ok.deepEqual(lee(1000, "20", "0"), {cada: [{cumple: false, desde: 1000}, {cumple: false, desde: 1000}], total: {cumple: false, desde: 1000}});
-  ok.deepEqual(lee(2000, "26", "0"), {cada: [{cumple: true, desde: 2000}, {cumple: false, desde: 1000}], total: {cumple: true, desde: 2000}});
-  ok.deepEqual(lee(3000, "27", "1"), {cada: [{cumple: true, desde: 2000}, {cumple: true, desde: 3000}], total: {cumple: true, desde: 2000}});
+  ok.deepEqual(lee(1000, "20", "0"), {cada: [{cumple: false, desde: 1000}, {cumple: false, desde: 1000}], total: {cumple: false, desde: 1000}, callado: null});
+  ok.deepEqual(lee(2000, "26", "0"), {cada: [{cumple: true, desde: 2000}, {cumple: false, desde: 1000}], total: {cumple: true, desde: 2000}, callado: null});
+  ok.deepEqual(lee(3000, "27", "1"), {cada: [{cumple: true, desde: 2000}, {cumple: true, desde: 3000}], total: {cumple: true, desde: 2000}, callado: null});
   ok.deepEqual(lee(4000, "", "1").total, {cumple: null, desde: 4000});
   ok.deepEqual(lee(5000, "27", "1").cada[0], {cumple: true, desde: 5000});
 });
@@ -63,7 +73,7 @@ test("solo se envía lo que cambia, y nada si falta el dato", () => {
   const lectura = temp => {
     const cambios = plano(est.pendientes); est.pendientes = {};
     led = cambios.ALEDM1 ?? led;
-    est.valores = {ATEMP1: temp, ALEDM1: led}; est.registros.push({t: t += 1000, v: est.valores});
+    est.valores = {ATEMP1: temp, ALEDM1: led}; est.leido = t += 1000;
     q.aplicaReglas(cambios);
     return plano(est.pendientes);
   };

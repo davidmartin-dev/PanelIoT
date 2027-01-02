@@ -11,6 +11,18 @@ test("CSV: formato para la hoja de cálculo en español", () => {
   ok.match(p.creaCsv(), /10:35:12,0;.*\r\n.*10:35:12,5;/, "con medio segundo de muestreo se escriben las décimas");
 });
 
+test("CSV: con nombres, técnico y con cortes", () => {
+  const p = carga(), {est} = p, t = Date.UTC(2026, 11, 31, 9, 35, 12);
+  est.elementos = ["ATEMP1", "CLEDR1", "AOLED1"].map(p.describe);
+  est.tarjetas.ATEMP1 = p.limpiaTarjeta({nombre: "Aula; planta 1"});
+  est.registros = [{t, v: {ATEMP1: "21.5", CLEDR1: "001E10", AOLED1: "a, b"}}, {t: t + 2000, v: {}, nota: "Corte de comunicación"}, {t: t + 2500, v: {ATEMP1: "22", CLEDR1: "000000", AOLED1: ""}}];
+  ok.deepEqual(p.creaCsv().split("\r\n"), ["\uFEFFFecha y hora;ATEMP1;CLEDR1;AOLED1", "31/12/2026 10:35:12;21,5;#001E10;a, b", "31/12/2026 10:35:14;;;", "31/12/2026 10:35:14;22;#000000;", ""]);
+  const n = p.creaCsv("nombres").split("\r\n");
+  ok.equal(n[0], '\uFEFFFecha y hora;"Aula; planta 1 (°C) · ATEMP1";LED RGB 1 · CLEDR1;Pantalla OLED 128×64 · AOLED1;Notas');
+  ok.equal(n[2], "31/12/2026 10:35:14;;;;Corte de comunicación");
+  ok.deepEqual(p.creaCsv("tecnico").split("\r\n"), ["fecha,segundos,ATEMP1,CLEDR1,AOLED1,nota", '2026-12-31T10:35:12+01:00,0,21.5,#001E10,"a, b",', "2026-12-31T10:35:14+01:00,2,,,,Corte de comunicación", "2026-12-31T10:35:14+01:00,2.5,22,#000000,,", ""]);
+});
+
 for (const version of ["1.0.0", "1.0.1"]) test(`un control guardado con la ${version} se abre completo`, () => {
   const p = carga(), texto = fs.readFileSync(path.join(__dirname, `datos/control-${version}.json`), "utf8"), d = plano(p.leeControl(texto)), original = JSON.parse(texto);
   ok.equal(d.placa, "A"); ok.equal(d.muestreo, "0.5"); ok.equal(d.registros, 300);
