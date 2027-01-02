@@ -14,7 +14,7 @@ Cada placa necesita un programa que diga a la página qué tiene conectado. Se c
 
 Cada elemento tiene un código de seis caracteres, como ALEDM1: la placa (A), el módulo (LEDM) y el número (1). Están todos en la [lista de códigos](codigos.md). El programa solo tiene que nombrar los códigos de lo que hay conectado.
 
-Por USB la página necesita Chrome o Edge en un ordenador. Un programa a la vez puede usar el cable: cierra el IDE, o su monitor serie, antes de conectar la página.
+Por USB la página necesita Chrome o Edge en un ordenador. En tabletas y móviles solo puede funcionar con Android 17 o posterior, y si el fabricante lo permite: allí usa la WiFi. Un programa a la vez puede usar el cable: cierra el IDE, o su monitor serie, antes de conectar la página.
 
 ## Arduino UNO R4 WiFi
 

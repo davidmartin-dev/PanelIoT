@@ -11,11 +11,12 @@ Conexión y seguridad:
 - «Empezar de cero» borra las medidas o todo lo guardado en el equipo.
 - Si se suelta el cable USB, la placa se vuelve a conectar sola al enchufarla, cuando el navegador recuerda el permiso.
 - En Linux, el error del puerto USB explica cómo conseguir el permiso.
+- Accesibilidad: el foco del teclado no se pierde al conectar, los lectores de pantalla dicen de qué tarjeta es cada botón y los textos atenuados mantienen el contraste.
 - Al cambiar el nombre de una tarjeta, Intro ya no vuelve a abrir el recuadro.
 
 Medidas:
 
-- Las tarjetas se atenúan y dicen de cuándo es el dato si la placa deja de contestar.
+- Las tarjetas pierden el color y dicen de cuándo es el dato si la placa deja de contestar.
 - Los cortes de comunicación quedan anotados y se ven en la gráfica, el historial y el CSV.
 - Al reconectar la misma placa se conservan las medidas. Antes de borrar medidas sin descargar, la página pregunta.
 - Se guardan 1000 registros en lugar de 100. La página dice cuánto tiempo caben y avisa antes de llenarse.

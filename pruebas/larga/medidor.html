@@ -1,0 +1,46 @@
+<style>
+#larga{position:fixed;inset:auto 0 0 0;z-index:9;padding:10px 16px;background:#17313a;color:#fff;font-size:.9rem}
+#larga div{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+#larga button{min-height:36px;padding:4px 14px}
+body{padding-bottom:110px}
+</style>
+<aside id="larga" aria-label="Medidor de la prueba larga"><div><strong>Prueba larga</strong><button type="button" id="lEmpieza">Empezar de nuevo</button><button type="button" id="lCopia">Copiar resultados</button><span id="lTexto">Conecta la placa: la medida empieza sola.</span></div></aside>
+<script>
+/* Mide cada petición de datos sin cambiar el funcionamiento de la página. Solo está en la copia para pruebas. */
+{
+  let m;
+  const nuevo = () => { m = {inicio: 0, ultimo: 0, tiempos: [], fallos: 0, seguidos: 0, peor: 0, hueco: 0, conexiones: 0, filas: [], siguiente: 10}; };
+  const memoria = () => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
+  const centil = (l, p) => l.length ? Math.round([...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * p))]) : 0;
+  const reloj = ms => `${Math.floor(ms / 60000)} min ${String(Math.floor(ms / 1000) % 60).padStart(2, "0")} s`;
+  const resumen = () => `${reloj(performance.now() - m.inicio)} · ${m.tiempos.length} lecturas · ${m.fallos} fallos, ${m.peor} seguidos como mucho · respuesta ${centil(m.tiempos, .5)} ms, 95 % en ${centil(m.tiempos, .95)} ms, máxima ${centil(m.tiempos, 1)} ms · mayor hueco ${(m.hueco / 1000).toFixed(1)} s · ${m.conexiones} ${m.conexiones === 1 ? "conexión" : "conexiones"}${memoria() === null ? "" : ` · memoria ${memoria()} MB`}`;
+  nuevo();
+  for (const E of [EnlaceRed, EnlaceUsb, EnlaceCyberPi, EnlaceSimulado]) {
+    const pide = E.prototype.pide;
+    E.prototype.pide = async function (orden, ...resto) {
+      if (orden === "info") m.conexiones++;
+      if (!orden.startsWith("datos")) return pide.call(this, orden, ...resto);
+      const t = performance.now();
+      if (!m.inicio) m.inicio = t;
+      try {
+        const r = await pide.call(this, orden, ...resto), ahora = performance.now();
+        m.tiempos.push(ahora - t); m.seguidos = 0;
+        if (m.ultimo) m.hueco = Math.max(m.hueco, ahora - m.ultimo);
+        m.ultimo = ahora;
+        return r;
+      } catch (e) { m.fallos++; m.peor = Math.max(m.peor, ++m.seguidos); throw e; }
+    };
+  }
+  setInterval(() => {
+    if (!m.inicio) return;
+    $("lTexto").textContent = resumen();
+    if (performance.now() - m.inicio >= m.siguiente * 60000) { m.filas.push(resumen()); m.siguiente += 10; }
+  }, 1000);
+  $("lEmpieza").onclick = () => { nuevo(); $("lTexto").textContent = "Medida a cero."; };
+  $("lCopia").onclick = async () => {
+    const texto = [`== ${est.titulo || "Sin conectar"} · ${$("modo").selectedOptions[0].textContent} · muestreo ${$("muestreo").value} s · ${est.registros.length} registros`, ...m.filas, m.inicio ? "Final: " + resumen() : "Sin medidas", navigator.userAgent].join("\n");
+    try { await navigator.clipboard.writeText(texto); $("lCopia").textContent = "Copiado"; setTimeout(() => { $("lCopia").textContent = "Copiar resultados"; }, 1500); }
+    catch (e) { prompt("Copia este texto:", texto); }
+  };
+}
+</script>

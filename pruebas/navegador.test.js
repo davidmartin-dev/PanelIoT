@@ -115,6 +115,14 @@ prueba("Intro y Escape cierran el recuadro del nombre", async p => {
   ok.equal(await t.locator("input").count(), 0); ok.equal(await t.locator(".t-nombre").textContent(), "Aula");
 });
 
+prueba("con el teclado, el foco no se pierde al conectar ni al desconectar", async p => {
+  const foco = () => p.evaluate(() => document.activeElement.id);
+  await p.selectOption("#modo", "sim"); await p.focus("#conectar"); await p.keyboard.press("Enter");
+  await p.waitForFunction(() => est.registros.length > 0); ok.equal(await foco(), "desconectar");
+  ok.equal(await p.getByRole("article", {name: "DHT11: temperatura"}).count(), 1);
+  await p.keyboard.press("Enter"); await p.waitForFunction(() => est.fase === "desconectado"); ok.equal(await foco(), "conectar");
+});
+
 const regla = (sensor, valor) => ({modo: "reglas", reglas: [{union: "Y", sensor, op: ">=", valor}], si: {tipo: "fijo", valor: "1"}, no: {tipo: "fijo", valor: "0"}});
 const guardado = (p, d) => p.evaluate(d => localStorage.setItem("panel-iot-escolar", JSON.stringify({version: 2, modo: "sim", muestreo: "0.5", ...d})), d);
 

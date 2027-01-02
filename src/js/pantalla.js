@@ -8,9 +8,12 @@ function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje
 }
 
 function bloquea() {
-  const libre = est.fase === "desconectado";
+  const libre = est.fase === "desconectado", foco = document.activeElement;
   for (const id of ["placa", "modo", "ip", "clave", "kit", "buscar", "prefijo"]) $(id).disabled = !libre;
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
+  // El botón que se acaba de pulsar se desactiva: con el teclado, el foco pasa al otro.
+  if (foco === $("conectar") && foco.disabled) $("desconectar").focus();
+  if (foco === $("desconectar") && foco.disabled) $("conectar").focus();
   $("todosPuertos").hidden = true;
   if (libre) adapta();
   pintaParada(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();

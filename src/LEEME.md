@@ -7,6 +7,7 @@
 | `node construir.js` | Une los archivos en `panel-iot.html` |
 | `npm run prueba` | Prueba las reglas, los enlaces, los archivos y los programas de las placas, con placas de mentira. Los de las placas necesitan g++ y python3 |
 | `npm run prueba-navegador` | Recorre la página con el simulador. Necesita Playwright con Chromium |
+| `node construir.js --larga prueba-larga.html` | Crea una copia de la página con un medidor de fallos, tiempos y memoria |
 
 | Archivo | Contenido |
 | --- | --- |

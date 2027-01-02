@@ -61,7 +61,7 @@ th.ver{text-align:center}
 [hidden]{display:none!important}
 .marca{display:flex;align-items:center;gap:12px}
 .marca svg{flex:none}
-#version,.version{font-size:.85rem;font-weight:400;opacity:.85;white-space:nowrap}
+#version,.version{font-size:.85rem;font-weight:400;white-space:nowrap}
 .cab{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cab h2{margin:0}
 .cuerpo{margin-top:16px}
@@ -199,7 +199,8 @@ legend{padding:0 6px;font-weight:700}
 #parar:disabled{border-color:var(--linea);background:#f0f4f4;color:#66797f}
 .nota-aviso{margin-top:12px;padding:10px 14px;border-radius:6px;background:#fdf3dc;color:#614000}
 #duracion{display:block;margin-top:4px}
-.antiguo .t-vista{opacity:.45}
+.antiguo .tarjeta{border:2px dashed var(--suave);padding:13px}
+.antiguo .t-vista{filter:grayscale(1)}
 .antiguo .t-pie>span{font-weight:700;color:var(--c-tinta)}
 .formatos{display:grid;gap:8px;margin-top:14px}
 .formatos label{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;padding:12px;border:1px solid var(--linea);border-radius:8px;font-weight:400;cursor:pointer}
@@ -966,9 +967,12 @@ function mensaje(texto, clase = "") { $("mensaje").className = clase; $("mensaje
 }
 
 function bloquea() {
-  const libre = est.fase === "desconectado";
+  const libre = est.fase === "desconectado", foco = document.activeElement;
   for (const id of ["placa", "modo", "ip", "clave", "kit", "buscar", "prefijo"]) $(id).disabled = !libre;
   $("conectar").disabled = !libre; $("desconectar").disabled = libre;
+  // El botón que se acaba de pulsar se desactiva: con el teclado, el foco pasa al otro.
+  if (foco === $("conectar") && foco.disabled) $("desconectar").focus();
+  if (foco === $("desconectar") && foco.disabled) $("conectar").focus();
   $("todosPuertos").hidden = true;
   if (libre) adapta();
   pintaParada(); pintaArchivos(); pintaCapacidad(); pintaAntiguos(); actualizaTarjetas();
@@ -1236,7 +1240,8 @@ function creaTarjeta(e) {
   const t = ajustes(e.codigo), raiz = document.createElement("article");
   if (!vistasDe(e).includes(t.vista)) t.vista = "icono";
   raiz.className = "tarjeta"; raiz.dataset.c = e.codigo;
-  raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" title="Cambiar el nombre"></button><div class="t-cod"></div></div>
+  raiz.setAttribute("aria-labelledby", `n-${e.codigo}`);   // un lector de pantalla dice de qué tarjeta es cada botón
+  raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
 <button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
 <div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button></div>
 <div class="t-vista"></div><div class="t-alertas" role="status"></div>
@@ -2076,7 +2081,8 @@ async function conectarUsb(todos) {
   try {
     puerto = await navigator.serial.requestPort(todos ? {} : {filters: FABRICANTE[placa].map(usbVendorId => ({usbVendorId}))});
   } catch (e) {
-    mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos.", "aviso");
+    mensaje("No se ha elegido ningún puerto. Si la lista sale vacía, revisa el cable o mira todos los puertos."
+      + (/Android/.test(navigator.userAgent) ? " En una tableta o un móvil, el USB necesita Android 17 o posterior y que el aparato lo permita. Si no, usa la WiFi." : ""), "aviso");
     $("todosPuertos").hidden = false;
     return;
   }

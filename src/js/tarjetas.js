@@ -104,7 +104,8 @@ function creaTarjeta(e) {
   const t = ajustes(e.codigo), raiz = document.createElement("article");
   if (!vistasDe(e).includes(t.vista)) t.vista = "icono";
   raiz.className = "tarjeta"; raiz.dataset.c = e.codigo;
-  raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" title="Cambiar el nombre"></button><div class="t-cod"></div></div>
+  raiz.setAttribute("aria-labelledby", `n-${e.codigo}`);   // un lector de pantalla dice de qué tarjeta es cada botón
+  raiz.innerHTML = `<div class="t-cab"><div class="t-id"><button type="button" class="t-nombre" id="n-${e.codigo}" title="Cambiar el nombre" aria-description="Pulsa para cambiar el nombre"></button><div class="t-cod"></div></div>
 <button type="button" class="t-color" title="Color de fondo"><svg viewBox="0 0 48 48" width="26" height="26" class="ico" aria-hidden="true">${ICONOS.color}</svg><span class="oculto">Color de fondo</span></button></div>
 <div class="t-ctrl"><select aria-label="Representación"></select><button type="button" class="t-alerta"></button></div>
 <div class="t-vista"></div><div class="t-alertas" role="status"></div>
